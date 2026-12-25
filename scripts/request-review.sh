@@ -39,7 +39,7 @@ case "$(grep -v '^[[:space:]]*$' "$report" | tail -n 1)" in
 esac
 # The report is public, so take out folder names from the owner's Mac.
 public="$work/public.md"
-"$scripts/clean-report.sh" "$work" < "$report" > "$public"
+node "$scripts/clean-report.mjs" "$work" < "$report" > "$public"
 gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$public"
 gh api "repos/{owner}/{repo}/statuses/$commit" --silent \
   -f state="$state" -f context=cross-review -f description="Reviewed by $reviewer"
