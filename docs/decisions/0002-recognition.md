@@ -26,8 +26,11 @@ Near twins are products that look almost the same but are not the same item: ano
 
 **Decision (agreed with the owner):**
 - The phone answers alone only when the best match has no near twin.
-- Claude Opus 5.6 at low effort decides between near twins. It gets the crop and the five nearest looks, with two photos each, and may answer "none" or "unsure".
+- Claude Opus 5.6 at low effort decides between near twins. It gets the crop and the five nearest looks by name, with up to two reference photos each, and may answer "none" or "unsure".
 - If Claude is not sure, or paid calls are paused, the app shows up to three choices (S3.5).
+- We store no reference photos and our server does not open their links (0003). The server gives Claude the links, and Anthropic fetches the pictures. On 25 December 2026 this worked for all 44 links tried from six makers' and shops' sites, usually in about a second. Wikimedia refuses it, so its photos can be used for fingerprints but not here.
+- If a link fails, that photo is left out and the question is asked once more without it. A look with no working photo is sent by name only. If fewer than two of the five looks have a photo, Claude is not asked and the app shows the choices.
+- Record the size of every reference picture and prefer a link to a small version, about 500 pixels. Makers' full-size pictures took 350 to 3,200 tokens each, so ten of them could cost five times as much as the test below. The server leaves out pictures that would break the limit for one call.
 - A near twin counts even when it is not in the database. Whoever adds an item also records whether look-alike versions of it exist.
 
 **The test:** 27 photos of nine of the owner's items, matched against product photos of those items and 18 look-alikes among 1,149 items. In 33 more questions the right product was left out. The phone's five nearest looks held the right one in 25 of the 27.
@@ -40,7 +43,7 @@ Near twins are products that look almost the same but are not the same item: ano
 | Opus 5.6, low effort | 20 of 27 | 20 of 20 | 33 of 33 | 2.1 s | $0.016 |
 
 - This is a small test: three photos per item, one prompt. A perfect 20 of 20 still allows a true rate of about 86%. It does not replace the full test in SPEC.md.
-- The times leave out the phone's upload and our own server.
+- The times leave out the phone's upload, our own server and fetching the reference photos. In this test the photos were sent along, at most 448 pixels wide or high.
 - **Open conflict:** SPEC.md asks for one answer for at least 80% of known items with paid AI off. Under this rule an item with a near twin gets up to three choices then, so that goal may be missed. Measure the share of known items with a near twin on the practice set. If the goal cannot be met, the owner decides.
 - Tried first, and not enough: four larger fingerprint models, comparing photos patch by patch, and better item descriptions. One item never came first with any of them.
 - PE-Core base at 224 pixels is better than the small model (public objects 93% against 90% right first, cars 79% against 75%), but takes about 94 MB in 8 bit. The limit is 60 MB for everything. Look at it again if too many taps need Claude.
