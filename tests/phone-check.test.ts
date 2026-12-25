@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { followCamera, type Camera } from "../src/phone-check/camera";
 import { startClient, type Client } from "../src/phone-check/client";
 import * as engine from "../src/phone-check/engine";
-import { agreement, boxesWork, boxGap, downloads, fingerprintWorks, percentile, totalMegabytes, updatesPerSecond, type Box } from "../src/phone-check/numbers";
+import { agreement, boxesWork, boxGap, downloads, fingerprintWorks, percentile, sizesKnown, totalMegabytes, updatesPerSecond, type Box } from "../src/phone-check/numbers";
 import stored from "../src/phone-check/reference.json";
 import { measure, report } from "../src/phone-check/run";
 import { startClue } from "../src/phone-check/clue";
@@ -93,6 +93,17 @@ describe("downloads", () => {
     expect(engine.runtime().file).toContain("jspi");
     vi.stubGlobal("WebAssembly", {});
     expect(engine.runtime()).toEqual({ name: "asyncify", file: "/runtime/ort.webgpu.min.mjs" });
+  });
+
+  it("explains how to get a missing runtime", async () => {
+    await expect(engine.loadRuntime("/runtime/not-there.mjs")).rejects.toThrow("run node scripts/get-models.mjs");
+  });
+
+  it("knows when the browser hid the size of even one big file", () => {
+    const [model, wasm] = [{ url: "/models/a.onnx", size: 5, sent: 5 }, { url: "/runtime/x.wasm", size: 3, sent: 0 }];
+    expect(sizesKnown([model, wasm], ["a.onnx", ".wasm"])).toBe(true);
+    expect(sizesKnown([model, { ...wasm, size: 0 }], ["a.onnx", ".wasm"])).toBe(false);
+    expect(sizesKnown([model], ["a.onnx", ".wasm"])).toBe(false);
   });
 
   it("explains how to get missing model files", async () => {
@@ -301,7 +312,7 @@ describe("measure", () => {
   afterEach(() => void vi.useRealTimers());
 
   /** A camera with a fixed number of pictures a second, and models with fixed times. */
-  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null | (number | null)[] = 1, print = stored.fingerprint, slowBoxAt = Infinity) {
+  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null | (number | null)[] = 1, print = stored.fingerprint, slowBoxAt = Infinity, speeds: Client["speeds"] = async () => []) {
     const gap = 1000 / perSecond;
     let used = -1;
     const picture = {} as ImageBitmap;
@@ -317,7 +328,7 @@ describe("measure", () => {
       stop: () => {},
     };
     let calls = 0;
-    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => Array.isArray(found) ? found[calls++ % found.length] : found), tap: () => wait(tapMs).then(() => print), speeds: async () => [] } as unknown as Client;
+    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => Array.isArray(found) ? found[calls++ % found.length] : found), tap: () => wait(tapMs).then(() => print), speeds } as unknown as Client;
     const result = measure(client, camera, () => {});
     await vi.advanceTimersByTimeAsync(40_000);
     return result;
@@ -357,8 +368,24 @@ describe("measure", () => {
     const mixed = await run(30, 50, 20, [1, null]);
     expect(mixed.withBoxes).toBeCloseTo(0.5, 2);
     expect(mixed.boxTimes.length).toBeGreaterThan(mixed.brokenBoxes);
-    expect(mixed.boxTimes.length - mixed.brokenBoxes).toBeCloseTo(mixed.boxTimes.length * mixed.withBoxes);
+    const counted = mixed.modelSeconds.reduce((sum, value) => sum + value, 0);
+    expect(counted - mixed.brokenBoxes).toBeCloseTo(counted * mixed.withBoxes);
     expect(mixed.modelSeconds.reduce((sum, value) => sum + value, 0)).toBeGreaterThan(mixed.seconds.reduce((sum, value) => sum + value, 0));
+  });
+
+  it("keeps the test when the extra speed check fails", async () => {
+    const kept = await run(30, 50, 20, 1, stored.fingerprint, Infinity, async () => Promise.reject(new Error("the models stopped answering")));
+    expect(kept.speeds).toEqual([]);
+    expect(kept.tapTimes).toHaveLength(14);
+  });
+
+  it("leaves a late answer out of the speed and the share of pictures with a box", async () => {
+    const late = await run(30, 50, 20, 0, stored.fingerprint, 29_000);
+    const answers = late.modelSeconds.reduce((sum, value) => sum + value, 0);
+    expect(late.boxTimes).toHaveLength(answers + 1);
+    expect(Math.max(...late.boxTimes)).toBeGreaterThan(2000);
+    const boxedLate = await run(30, 50, 20, [...new Array<number>(answers).fill(0), 1], stored.fingerprint, 29_000);
+    expect(boxedLate.withBoxes).toBe(0);
   });
 
   it("counts a tap that waited past the end", async () => {
@@ -379,6 +406,7 @@ describe("report", () => {
   const client = (sample: Client["sample"]): Client => ({
     where: "worker",
     megabytes: 54.96,
+    sizeKnown: true,
     seconds: 8,
     halfPrecision: true,
     runtime: "JSPI",
@@ -427,7 +455,7 @@ describe("report", () => {
   });
 
   it("says when the browser hid the download size, and when it ended the page earlier", () => {
-    const kept = report({ ...client(reference), megabytes: 0 }, undefined, measured, "testing, 12 s in", "test");
+    const kept = report({ ...client(reference), sizeKnown: false }, undefined, measured, "testing, 12 s in", "test");
     expect(kept).toContain("Loading: size not told by this browser, in 8.0 s");
     expect(kept).toContain("Page ended by the browser before this: testing, 12 s in");
     const fresh = report(client(reference), undefined, measured, undefined, "test");

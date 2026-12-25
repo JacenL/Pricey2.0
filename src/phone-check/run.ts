@@ -1,7 +1,6 @@
 import type { Camera } from "./camera";
 import type { Client } from "./client";
 import type { Speed } from "./engine";
-import models from "./models.json";
 import { agreement, BOX_ROWS, boxesWork, boxGap, fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
 import type { Box } from "./numbers";
 import reference from "./reference.json";
@@ -40,8 +39,10 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     if (began >= end) break;
     const found = await client.boxes(await camera.nextPicture());
     const now = performance.now();
-    runs.push(now);
     boxTimes.push(now - began);
+    // An answer after the end counts for neither the speed nor the share of pictures with a box.
+    if (now >= end) continue;
+    runs.push(now);
     if (found === null) {
       brokenBoxes += 1;
     } else {
@@ -64,7 +65,8 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     withBoxes: runs.length ? withBoxes / runs.length : 0,
     brokenPrints,
     brokenBoxes,
-    speeds: await client.speeds(),
+    // Only extra information, so a failure here must not lose the test.
+    speeds: await client.speeds().catch(() => []),
     camera: `${camera.size}, ${pictures.toFixed(0)} pictures a second`,
   };
 }
@@ -81,19 +83,17 @@ export function report(client: Client, workerError: string | undefined, m: Measu
   const gap = boxesWork(client.sample.boxes, BOX_ROWS)
     ? boxGap(client.sample.boxes, reference.boxes as Box[]) : { score: NaN, place: NaN };
   const proven = m.seconds.length > 0 && m.mostBoxes > 0 && m.withBoxes >= ENOUGH;
-  // Safari gives a size of 0 for files it kept from an earlier visit.
-  const sizeKnown = client.megabytes * 1e6 >= models.boxes.bytes + models.fingerprint.bytes;
   return [
     `Box updates per second: ${rate(m.seconds)}. ${proven ? "Goal: 10" : "NOT PROVEN, too few pictures had a box. Try again with more things in view."}`,
     `Box model runs per second: ${rate(m.modelSeconds)}`,
     `Time per box model run, waiting for the camera included: ${ms(percentile(m.boxTimes, 0.5))} (middle), ${ms(percentile(m.boxTimes, 0.95))} (95%)`,
-    `Box model alone, by picture size: ${m.speeds.map(({ size, ms: time }) => `${size}: ${ms(time)}`).join(", ")}`,
+    `Box model alone, by picture size: ${m.speeds.map(({ size, ms: time }) => `${size}: ${ms(time)}`).join(", ") || "not measured"}`,
     `From tap to fingerprint, waiting included: ${ms(percentile(m.tapTimes, 0.5))} (middle), ${ms(percentile(m.tapTimes, 0.95))} (95%), ${m.tapTimes.length} taps. The database lookup is not included`,
     `Same fingerprint as the Mac: ${same > 0.999 ? "yes" : "NO"} (${Number.isFinite(same) ? same.toFixed(5) : "invalid answer"})`,
     `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (${Number.isFinite(gap.score) && Number.isFinite(gap.place) ? `largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)}` : "invalid answer"})`,
     `Useless answers: ${m.brokenBoxes} box answers, ${m.brokenPrints} fingerprints. Broken box answers count against the share below`,
     `Pictures with at least one box: ${Math.round(m.withBoxes * 100)}%. Most at once: ${m.mostBoxes}`,
-    `Loading: ${sizeKnown ? `${client.megabytes.toFixed(1)} MB in all, page included,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
+    `Loading: ${client.sizeKnown ? `${client.megabytes.toFixed(1)} MB in all, page included,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
     `Page ended by the browser before this: ${ended ?? "no"}`,
     `Runs in: ${client.where}${workerError ? ` (worker failed: ${workerError})` : ""}. Runtime: ${client.runtime}. Half precision: ${client.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
     `Device: ${device}`,

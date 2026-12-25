@@ -14,7 +14,7 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 - Giving Claude the nearest matches should beat asking it to name an item from nothing.
 
 ## Not known yet
-- Whether the iPhone reaches the speed goals after the changes under "First iPhone test".
+- Whether the iPhone stays fast enough once outlines are drawn, the covering tools are loaded and the database is asked. The margin for boxes is thin (see "iPhone tests").
 - Whether fingerprints can tell lookalikes apart, such as two black keyboards. This is the biggest risk to accuracy. Published tests of exact-item matching show even larger models struggle in very big collections (ILIAS, 2025). Ours is far smaller. If they cannot, more taps go to step 4, which is slower and costs money.
 - Whether the models chosen below reach the targets on the owner's own items, and on watches, sneakers and electronics, which are untested.
 - If fingerprints made on the phone are not good enough: run a larger model on our own server. The picture would then reach our server, not an AI company, and would not be kept. That changes S3.1, so the owner decides.
@@ -46,17 +46,21 @@ What we learned:
 - Any trained layer must work for looks added later, so it is tested on whole looks kept out of its training.
 - The iPhone speed check comes before the big database is built, because every stored fingerprint depends on the model.
 
-## First iPhone test (25 December 2026, the owner's iPhone, Safari 27.0.1)
-| | Measured | Goal |
-|---|---|---|
-| Box updates per second | 3 (middle), 1 (worst) | 10 |
-| Tap to fingerprint, without the database | 0.48 s (middle), 0.85 s (95%) | 0.5 s and 1 s for the whole answer |
-| Same answers as the Mac | yes | yes |
+## iPhone tests (25 December 2026, the owner's iPhone, Safari 27.0.1)
+| | First version | After the two changes below | Goal |
+|---|---|---|---|
+| Box updates per second | 3 (middle), 1 (worst) | 11 (middle), 8 (worst) | 10 (middle) |
+| One box model run, with the camera | 241 ms | 79 ms | |
+| Tap to fingerprint, without the database | 0.48 s (middle), 0.85 s (95%) | 0.27 s, 0.38 s | 0.5 s and 1 s for the whole answer |
+| Pictures with at least one box | 99% | 99% | |
+| Same answers as the Mac | yes | yes | yes |
+| Reloads by Safari | 3 in three tries | none in one try | none |
 
-Two earlier tries ended with Safari reloading the page, once while loading and once at the start of the test. It reloaded again after the third.
+In the first version, two earlier tries ended with Safari reloading the page, once while loading and once at the start of the test. It reloaded again after the third.
 
-- Likely cause of the reloads: the browser runtime we used pauses WebAssembly with "asyncify". Safari's memory then grows until it ends the page, even when idle (WebKit bug 304810, ONNX Runtime issue 26827). Safari 27 has a newer way, JSPI, and the runtime has a build for it. The page now uses that build when the browser can. Not yet confirmed on the phone. Older Safari versions still get the old build and may crash.
-- Boxes are now found in a 448 pixel picture instead of 640. On 257 labelled objects in cluttered photos, a box that fits was found (at least 30% sure) for 67% at 640, 68% at 512, 70% at 448, 57% at 384 and 42% at 320. On the Mac, 448 takes 19 ms instead of 31.
+- Cause of the reloads, as far as we can tell: the browser runtime we used pauses WebAssembly with "asyncify". Safari's memory then grows until it ends the page, even when idle (WebKit bug 304810, ONNX Runtime issue 26827). Safari 27 has a newer way, JSPI, and the runtime has a build for it. The page now uses that build when the browser can, and the reloads were gone in the next test. We changed two things at once, so the picture size may have helped too. Older Safari versions still get the old build and may crash.
+- Boxes are now found in a 448 pixel picture instead of 640. On 257 labelled objects in cluttered photos, a box that fits was found (at least 30% sure) for 67% at 640, 68% at 512, 70% at 448, 57% at 384 and 42% at 320. On the Mac, 448 takes 19 ms instead of 31. On the iPhone the model alone takes 74 ms at 448, 63 at 384 and 51 at 320.
+- Safari does not tell the size of files it already has, so the download size comes from the Mac: 54.4 MB with gzip, everything included.
 - Half precision does not help the box model: on the graphics chip it was wrong in every mix we tried, and slower in most.
 
 ## Rules that are hard to change later

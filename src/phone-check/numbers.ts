@@ -75,6 +75,11 @@ export function downloads(timings: Timings): Download[] {
   });
 }
 
+/** Whether the browser told the size of each of these files. Safari gives 0 for files it kept from an earlier visit. */
+export function sizesKnown(files: Download[], needed: string[]): boolean {
+  return needed.every((part) => files.some(({ url, size }) => url.includes(part) && size > 0));
+}
+
 /** The size of every file once, plus whatever was really sent again. */
 export function totalMegabytes(files: Download[]): number {
   const seen = new Set<string>();
