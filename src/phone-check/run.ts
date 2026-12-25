@@ -28,15 +28,32 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     const began = performance.now();
     // A tap that came before the end still counts when its answer arrives late.
     if (nextTap <= began && nextTap < end) {
-      const print = await client.tap(await camera.currentPicture());
-      // From the moment of the tap, so waiting for the boxes to finish counts too.
-      if (fingerprintWorks(print, reference.fingerprint.length)) tapTimes.push(performance.now() - nextTap);
-      else brokenPrints += 1;
+      try {
+        const print = await client.tap(await camera.currentPicture());
+        // From the moment of the tap, so waiting for the boxes to finish counts too.
+        if (fingerprintWorks(print, reference.fingerprint.length)) tapTimes.push(performance.now() - nextTap);
+        else brokenPrints += 1;
+      } catch (error) {
+        if (performance.now() < end) throw error;
+        brokenPrints += 1;
+      }
       nextTap += TAP_EVERY;
       continue;
     }
     if (began >= end) break;
-    const found = await client.boxes(await camera.nextPicture());
+    let found;
+    try {
+      const frame = await camera.nextPicture();
+      // Waiting for the camera may have crossed a tap or the end. Check before starting more work.
+      if (performance.now() >= end || performance.now() >= nextTap) {
+        frame.close();
+        continue;
+      }
+      found = await client.boxes(frame);
+    } catch (error) {
+      if (performance.now() < end) throw error;
+      continue;
+    }
     const now = performance.now();
     boxTimes.push(now - began);
     // An answer after the end counts for neither the speed nor the share of pictures with a box.

@@ -38,11 +38,28 @@ function only(tensor: Ort.Tensor | undefined) {
   return tensor;
 }
 
-export async function loadRuntime(file: string): Promise<typeof Ort> {
+/** Read runtime files ourselves so a slow, moving download keeps the loading timeout alive. */
+export async function downloadRuntime(file: string, onProgress: OnProgress): Promise<Blob> {
+  const answer = await fetch(file);
+  if (!answer.ok || !answer.body) throw new Error(`${file} answered ${answer.status}`);
+  const reader = answer.body.getReader();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    parts.push(new Uint8Array(part.value));
+    onProgress(part.value.length);
+  }
+  return new Blob(parts, { type: file.endsWith(".wasm") ? "application/wasm" : "text/javascript" });
+}
+
+export async function loadRuntime(file: string, onProgress: OnProgress = () => {}): Promise<typeof Ort> {
+  let url: string | undefined;
   try {
-    return await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ file);
+    url = URL.createObjectURL(await downloadRuntime(file, onProgress));
+    return await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
   } catch (error) {
     throw new Error(`${file} did not load (${error instanceof Error ? error.message : error}). On a new local copy, run node scripts/get-models.mjs, then reload the page.`);
+  } finally {
+    if (url) URL.revokeObjectURL(url);
   }
 }
 
@@ -52,7 +69,7 @@ export const madeUp = {
   boxes: () => Float32Array.from({ length: 3 * BOX_SIZE * BOX_SIZE }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
 };
 
-/** Called with the size of each piece of a model file as it arrives. */
+/** Called with the size of each piece of a runtime or model file as it arrives. */
 export type OnProgress = (bytes: number) => void;
 export type Sample = { fingerprint: number[]; boxes: Box[] };
 
@@ -62,13 +79,22 @@ export async function startEngine(onProgress: OnProgress) {
   const adapter = await gpu?.requestAdapter();
   if (!adapter) throw new Error("no access to the graphics chip (WebGPU) here");
 
-  const ort = await loadRuntime(runtime().file);
-  ort.env.wasm.wasmPaths = "/runtime/";
+  const ort = await loadRuntime(runtime().file, onProgress);
   ort.env.wasm.numThreads = 1;
   const open = async (model: { file: string; bytes: number; sha256: string }) =>
     ort.InferenceSession.create(await download(`/models/${model.file}`, model.bytes, model.sha256, onProgress), { executionProviders: ["webgpu"] });
   // One after the other, so the phone never holds both files twice.
-  const boxes = await open(models.boxes);
+  const base = `/runtime/ort-wasm-simd-threaded.${runtime().name === "JSPI" ? "jspi" : "asyncify"}`;
+  const glue = URL.createObjectURL(await downloadRuntime(`${base}.mjs`, onProgress));
+  let boxes: Ort.InferenceSession;
+  try {
+    ort.env.wasm.wasmPaths = { mjs: glue };
+    ort.env.wasm.wasmBinary = await (await downloadRuntime(`${base}.wasm`, onProgress)).arrayBuffer();
+    boxes = await open(models.boxes);
+  } finally {
+    URL.revokeObjectURL(glue);
+    ort.env.wasm.wasmBinary = undefined;
+  }
   const fingerprint = await open(models.fingerprint);
 
   const canvases = new Map<number, OffscreenCanvasRenderingContext2D>();

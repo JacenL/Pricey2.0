@@ -38,6 +38,43 @@ describe("boxGap", () => {
   it("accepts equal boxes in another order", () => {
     expect(boxGap([boxes[1]!, boxes[0]!], boxes)).toEqual({ score: 0, place: 0 });
   });
+  it("keeps a valid match when a less sure extra box is closer", () => {
+    const expected: Box[] = [[1, 0.5, 0.5, 0.2, 0.2], [0.85, 0.5, 0.5, 0.2, 0.2]];
+    const found: Box[] = [[0.95, 0.5, 0.5, 0.2, 0.2], [1.1, 0.5, 0.5, 0.2, 0.2], [-5, 0.5, 0.5, 0.2, 0.2]];
+    for (const want of [expected, [...expected].reverse()]) {
+      for (const have of [found, [...found].reverse()]) {
+        const gap = boxGap(have, want);
+        expect(gap.score).toBeLessThan(0.2);
+        expect(gap.place).toBeLessThan(0.02);
+      }
+    }
+  });
+  it("does not trade a failed place tolerance for a closer score", () => {
+    const want: Box[] = [[1, 0.5, 0.5, 0.2, 0.2]];
+    const gap = boxGap([[1, 0.521, 0.5, 0.2, 0.2], [0.81, 0.519, 0.5, 0.2, 0.2]], want);
+    expect(gap.score).toBeLessThan(0.2);
+    expect(gap.place).toBeLessThan(0.02);
+  });
+  it("agrees with trying every assignment of small ambiguous sets", () => {
+    let seed = 17;
+    const box = (): Box => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return [1 + (seed % 7) * 0.09, 0.5 + ((seed >>> 8) % 5) * 0.009, 0.5, 0.2, 0.2];
+    };
+    function possible(found: Box[], expected: Box[], floor: number): boolean {
+      if (!expected.length) return found.every(([score]) => score - floor <= 0.2);
+      const want = expected[0]!;
+      return found.some((have, i) =>
+        Math.abs(have[0] - want[0]) < 0.2 && Math.abs(have[1] - want[1]) < 0.02 &&
+        possible(found.filter((_, j) => i !== j), expected.slice(1), floor));
+    }
+    for (let i = 0; i < 250; i++) {
+      const found = Array.from({ length: 4 }, box);
+      const expected = Array.from({ length: 3 }, box);
+      const gap = boxGap(found, expected);
+      expect(gap.score < 0.2 && gap.place < 0.02).toBe(possible(found, expected, Math.min(...expected.map(([score]) => score))));
+    }
+  });
   it("notices a box in the wrong place, even when the scores match", () => {
     expect(boxGap([[2, 0.9, 0.5, 0.2, 0.2], boxes[1]!], boxes).place).toBeCloseTo(0.4);
   });
@@ -51,6 +88,8 @@ describe("boxGap", () => {
   it("never calls broken or missing boxes equal", () => {
     expect(boxGap(boxes.map(([score]) => [score, NaN, NaN, NaN, NaN]), boxes).place).toBeNaN();
     expect(boxGap([], boxes).score).toBeNaN();
+    expect(boxGap(boxes, [[NaN, 0.5, 0.5, 0.2, 0.2]]).score).toBeNaN();
+    expect(boxGap([[2, 0.5] as unknown as Box, boxes[1]!], boxes).score).toBeNaN();
   });
 });
 
@@ -179,6 +218,60 @@ describe("startClient", () => {
     expect(worker.terminate).toHaveBeenCalled();
   });
 
+  it.each(["/runtime/slow.mjs", "/runtime/glue.mjs", "/runtime/code.wasm"])("keeps a slow runtime download alive on real byte progress: %s", async (file) => {
+    const worker = fakeWorker();
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream<Uint8Array>({ start: (controller) => { body = controller; } }))));
+    const totals: number[] = [];
+    const starting = startClient((total) => totals.push(total));
+    // Observe the rejection now so the old premature timeout is reported by assertions.
+    const result = starting.catch((error: unknown) => error);
+    const read = file.includes("slow") ? engine.loadRuntime : engine.downloadRuntime;
+    const loading = read(file, (progress: number) => worker.say({ progress })).catch(() => {});
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(40_000);
+      body?.enqueue(new TextEncoder().encode("// a piece of the runtime\n"));
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(worker.terminate).not.toHaveBeenCalled();
+    expect(totals).toHaveLength(3);
+    body.close();
+    await loading;
+    worker.say(good);
+    expect(await result).toHaveProperty("runtime", "JSPI");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("ends a runtime download that stops moving and ignores late progress", async () => {
+    const worker = fakeWorker();
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream<Uint8Array>({ start: (controller) => { body = controller; } }))));
+    const failing = expect(startClient(() => {})).rejects.toThrow("loading got stuck");
+    const loading = engine.downloadRuntime("/runtime/hung.wasm", (progress) => worker.say({ progress }));
+    await vi.advanceTimersByTimeAsync(40_000);
+    body.enqueue(new Uint8Array([1]));
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(worker.terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await failing;
+    body.enqueue(new Uint8Array([2]));
+    body.close();
+    await loading;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not let empty progress keep loading alive or late progress start another timer", async () => {
+    const worker = fakeWorker();
+    const failing = expect(startClient(() => {})).rejects.toThrow("loading got stuck");
+    await vi.advanceTimersByTimeAsync(59_999);
+    worker.say({ progress: 0 });
+    await vi.advanceTimersByTimeAsync(1);
+    await failing;
+    const { worker: loaded } = await ready();
+    loaded.say({ progress: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("says why loading failed, and ends the worker", async () => {
     const worker = fakeWorker();
     const failing = expect(startClient(() => {})).rejects.toThrow("no graphics chip");
@@ -294,17 +387,17 @@ describe("measure", () => {
   afterEach(() => void vi.useRealTimers());
 
   /** A camera with a fixed number of pictures a second, and models with fixed times. */
-  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null | (number | null)[] = 1, print = stored.fingerprint, slowBoxAt = Infinity) {
+  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null | (number | null)[] = 1, print = stored.fingerprint, slowBoxAt = Infinity, phase = 0) {
     const gap = 1000 / perSecond;
     let used = -1;
-    const picture = {} as ImageBitmap;
+    const picture = { close: vi.fn() } as unknown as ImageBitmap;
     const camera: Camera = {
       size: "test",
-      delivered: () => Math.floor(performance.now() / gap),
+      delivered: () => Math.floor((performance.now() + phase) / gap),
       currentPicture: async () => picture,
       async nextPicture() {
-        while (Math.floor(performance.now() / gap) === used) await wait(1);
-        used = Math.floor(performance.now() / gap);
+        while (Math.floor((performance.now() + phase) / gap) === used) await wait(1);
+        used = Math.floor((performance.now() + phase) / gap);
         return picture;
       },
       stop: () => {},
@@ -375,6 +468,57 @@ describe("measure", () => {
     expect(tapTimes.length).toBeGreaterThanOrEqual(13);
     expect(Math.min(...tapTimes)).toBeGreaterThanOrEqual(470);
     expect(Math.max(...tapTimes)).toBeGreaterThan(500);
+  });
+
+  it.each([0, 50])("does not start another box run ahead of a tap due during the camera wait (phase %s)", async (phase) => {
+    const { tapTimes } = await run(10, 20, 450, 1, stored.fingerprint, Infinity, phase);
+    expect(tapTimes).toHaveLength(14);
+    expect(tapTimes).toEqual(new Array(14).fill(450 + phase));
+  });
+
+  it.each(["picture", "picture at end", "camera error", "box error", "tap error", "snapshot error"])("keeps collected results after the end: %s", async (late) => {
+    const delay = late === "picture at end" ? 30_000 : 30_001;
+    const picture = { close: vi.fn() } as unknown as ImageBitmap;
+    let frames = 0;
+    const camera: Camera = {
+      size: "test", delivered: () => frames, stop: () => {},
+      currentPicture: async () => {
+        if (late === "snapshot error") throw new Error("late snapshot failure");
+        return picture;
+      },
+      nextPicture: async () => {
+        if (frames++ > 0 && (late.startsWith("picture") || late === "camera error")) {
+          await wait(delay);
+          if (late === "camera error") throw new Error("late camera failure");
+        }
+        return picture;
+      },
+    };
+    const starts: number[] = [];
+    const client = {
+      boxes: async () => {
+        starts.push(performance.now());
+        if (starts.length > 1) {
+          await wait(delay);
+          if (late === "box error") throw new Error("late model failure");
+        }
+        return 1;
+      },
+      tap: async () => {
+        if (late === "tap error") throw new Error("late tap failure");
+        return stored.fingerprint;
+      },
+    } as unknown as Client;
+    const result = measure(client, camera, () => {}).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(starts.every((at) => at < 30_000)).toBe(true);
+    const measured = await result;
+    expect(measured).toHaveProperty("withBoxes", 1);
+    expect(measured).toHaveProperty("mostBoxes", 1);
+    const brokenTap = late === "tap error" || late === "snapshot error";
+    expect(measured).toHaveProperty("tapTimes", brokenTap ? [] : Array.from({ length: 14 }, (_, i) => delay - (i + 1) * 2000));
+    if (late.startsWith("picture")) expect(picture.close).toHaveBeenCalledTimes(1);
+    if (brokenTap) expect(measured).toHaveProperty("brokenPrints", 14);
   });
 });
 

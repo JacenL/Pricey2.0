@@ -63,6 +63,12 @@ In the first version, two earlier tries ended with Safari reloading the page, on
 - Safari does not tell the size of files it already has, so the download size comes from the Mac: 54.4 MB with gzip, everything included.
 - Half precision does not help the box model: on the graphics chip it was wrong in every mix we tried, and slower in most.
 
+The test page rechecks the clock after waiting for a camera picture: a due tap takes priority over a new box run, and no box run starts at or after 30 seconds. Taps due before the end still count when their answers arrive late. Failures after the end preserve the measurements already collected; failed late taps count as useless fingerprints.
+
+Runtime JavaScript and WebAssembly downloads report arriving bytes, just like model files. A full minute without new bytes still ends a stuck load, including runtime setup. Loaded JavaScript uses temporary object URLs and WebAssembly uses the downloaded bytes directly, so the runtime does not silently download them again. The progress text reports bytes received without a fixed total, since the two runtime builds differ in size and compression.
+
+The Mac box comparison first tries a complete one-to-one match within both existing tolerances (sureness below 0.2 and place below 0.02). It considers surer boxes first and can reassign earlier matches. Extra confident boxes, missing boxes and invalid numbers still fail the comparison. These changes have automated regressions and a desktop browser runtime smoke check; the iPhone measurements above have not been rerun.
+
 ## Rules that are hard to change later
 - Two levels from day one: a look holds references and fingerprints; a version holds prices. Items are discovered, checked or known (see SPEC.md).
 - Every fingerprint records its model, model version and picture preparation. Each model version gets its own table, because the number of values can differ.

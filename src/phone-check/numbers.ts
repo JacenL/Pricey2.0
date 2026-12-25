@@ -19,21 +19,41 @@ export type Box = [score: number, x: number, y: number, w: number, h: number];
 export const BOX_ROWS = 300;
 
 /**
- * How far the boxes are from the expected ones, in sureness and in place. Each expected box takes the closest
- * one that is left, because nearly equal boxes may swap places. A box that is left over must not be surer than
- * the expected list goes. NaN means something is broken.
+ * How far the boxes are from the expected ones. Try a complete match within both tolerances first;
+ * closest remaining boxes explain the difference when no match exists. NaN means something is broken.
  */
 export function boxGap(found: Box[], expected: Box[]): { score: number; place: number } {
-  if (expected.length === 0 || found.length < expected.length || !found.flat().every(Number.isFinite)) return { score: NaN, place: NaN };
-  const left = [...found];
+  if (expected.length === 0 || found.length < expected.length || ![...found, ...expected].every((box) => box.length === 5 && box.every(Number.isFinite))) return { score: NaN, place: NaN };
+  // Start with the surest boxes so a less sure extra cannot leave a confident one unmatched.
+  const left = [...found].sort((a, b) => b[0] - a[0]);
+  const gap = (box: Box, want: Box) => ({
+    score: Math.abs(box[0] - want[0]),
+    place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(box[i]! - want[i]!))),
+  });
+  const matches = new Map<number, Box>();
+  function fit(box: Box, seen: Set<number>): boolean {
+    for (let i = 0; i < expected.length; i++) {
+      const distance = gap(box, expected[i]!);
+      if (seen.has(i) || distance.score >= 0.2 || distance.place >= 0.02) continue;
+      seen.add(i);
+      const previous = matches.get(i);
+      if (!previous || fit(previous, seen)) {
+        matches.set(i, box);
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const box of left) fit(box, new Set());
   const worst = { score: 0, place: 0 };
-  for (const want of expected) {
+  for (const [i, want] of expected.entries()) {
     const gaps = left.map((box, at) => ({
       at,
-      score: Math.abs(box[0] - want[0]),
-      place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(box[i]! - want[i]!))),
+      ...gap(box, want),
     }));
-    const closest = gaps.reduce((a, b) => (b.score + b.place * 10 < a.score + a.place * 10 ? b : a));
+    const closest = matches.size === expected.length
+      ? gaps[left.indexOf(matches.get(i)!)]!
+      : gaps.reduce((a, b) => (b.score + b.place * 10 < a.score + a.place * 10 ? b : a));
     left.splice(closest.at, 1);
     worst.score = Math.max(worst.score, closest.score);
     worst.place = Math.max(worst.place, closest.place);
