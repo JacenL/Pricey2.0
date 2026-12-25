@@ -1,18 +1,18 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { boxesWork, type Box } from "./numbers";
+import { BOX_ROWS, boxesWork, type Box } from "./numbers";
 
 const RUNTIME = "/runtime/ort.webgpu.min.mjs";
 const BOX_SIZE = 640;
 const PRINT_SIZE = 384;
-const BOX_ROWS = 300;
 
 /** How many things were found, or null when the model gave a useless answer. */
 export type Found = number | null;
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
-async function download(url: string, bytes: number, sha256: string, onProgress: OnProgress) {
+export async function download(url: string, bytes: number, sha256: string, onProgress: OnProgress) {
   const answer = await fetch(url);
+  if (answer.status === 404) throw new Error(`${url} is missing. Run node scripts/get-models.mjs, then reload the page.`);
   if (!answer.ok || !answer.body) throw new Error(`${url} answered ${answer.status}`);
   const data = new Uint8Array(bytes);
   let at = 0;
@@ -105,8 +105,7 @@ export async function startEngine(onProgress: OnProgress) {
   // The first run of each model is slow, because the graphics chip prepares itself.
   const sampleBoxes = await allBoxes(new ort.Tensor("float32", madeUp.boxes(), [1, 3, BOX_SIZE, BOX_SIZE]));
   const sample: Sample = {
-    // An unusable answer must not look like the right one, so it becomes an empty list.
-    boxes: boxesWork(sampleBoxes, BOX_ROWS) ? sampleBoxes.slice(0, 50) : [],
+    boxes: sampleBoxes,
     fingerprint: await print(new ort.Tensor("float32", madeUp.fingerprint(), [1, 3, PRINT_SIZE, PRINT_SIZE])),
   };
 

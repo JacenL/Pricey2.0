@@ -12,6 +12,18 @@ export type Client = Models & { where: "worker" | "page"; megabytes: number; sec
 
 const PATIENCE = 20_000;
 
+/** Loading may take long on slow Wi-Fi, but one picture may not. */
+function withinTime<T>(work: () => Promise<T>, onTimeout: () => void = () => {}): Promise<T> {
+  let late: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, fail) => {
+    late = setTimeout(() => {
+      onTimeout();
+      fail(new Error("the models stopped answering"));
+    }, PATIENCE);
+  });
+  return Promise.race([Promise.resolve().then(work), timeout]).finally(() => clearTimeout(late));
+}
+
 /** `files` fills up with what the worker loaded, also when the worker fails. */
 async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Models> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -23,6 +35,7 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
     stopped = new Error(reason);
     for (const { fail } of waiting.values()) fail(stopped);
     waiting.clear();
+    worker.terminate();
   };
   worker.onerror = (event) => {
     // It stopped without a list of files, so count the pieces it had reported.
@@ -51,18 +64,24 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
         return fail(stopped);
       }
       const id = next++;
-      // Loading may take long on slow Wi-Fi, but one picture may not.
-      const late = job === "start" ? undefined : setTimeout(() => stop("the models stopped answering"), PATIENCE);
       waiting.set(id, {
-        done: (result) => (clearTimeout(late), done(result as T)),
-        fail: (error) => (clearTimeout(late), fail(error)),
+        done: (result) => done(result as T),
+        fail,
       });
-      worker.postMessage({ id, job, frame }, frame ? [frame] : []);
+      try {
+        worker.postMessage({ id, job, frame }, frame ? [frame] : []);
+      } catch (error) {
+        waiting.delete(id);
+        frame?.close();
+        fail(error);
+      }
     });
   try {
     const started = await ask<Started>("start");
     files.push(...started.downloads);
-    return { halfPrecision: started.halfPrecision, sample: started.sample, boxes: (frame) => ask("boxes", frame), tap: (frame) => ask("tap", frame) };
+    const picture = <T>(job: "boxes" | "tap", frame: ImageBitmap) =>
+      withinTime(() => ask<T>(job, frame), () => stop("the models stopped answering"));
+    return { halfPrecision: started.halfPrecision, sample: started.sample, boxes: (frame) => picture("boxes", frame), tap: (frame) => picture("tap", frame) };
   } catch (error) {
     worker.terminate();
     throw error;
@@ -70,12 +89,12 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
 }
 
 function onPage(engine: Engine): Models {
-  const closing = async <T>(frame: ImageBitmap, work: Promise<T>) => work.finally(() => frame.close());
+  const closing = <T>(frame: ImageBitmap, work: () => Promise<T>) => withinTime(work).finally(() => frame.close());
   return {
     halfPrecision: engine.halfPrecision,
     sample: engine.sample,
-    boxes: (frame) => closing(frame, engine.findBoxes(frame)),
-    tap: (frame) => closing(frame, engine.tap(frame)),
+    boxes: (frame) => closing(frame, () => engine.findBoxes(frame)),
+    tap: (frame) => closing(frame, () => engine.tap(frame)),
   };
 }
 
