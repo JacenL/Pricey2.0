@@ -1,13 +1,13 @@
 {
   "boxes": {
     "file": "dfine-small-objects365-8bit.onnx",
-    "source": null,
+    "source": "https://github.com/JacenL/Pricey2.0/releases/download/models-1/dfine-small-objects365-8bit.onnx",
     "bytes": 16441889,
     "sha256": "c63636b890d779b9b8d3ca927a7a88bad7ce13a4af29bb393d6007b0b1225ed5"
   },
   "fingerprint": {
     "file": "pe-core-small-384-8bit.onnx",
-    "source": null,
+    "source": "https://github.com/JacenL/Pricey2.0/releases/download/models-1/pe-core-small-384-8bit.onnx",
     "bytes": 33379416,
     "sha256": "34afdc552d588b3c39b455e3a9abee1e0f57f8eb0342a697ab1739b379ec4321"
   }
