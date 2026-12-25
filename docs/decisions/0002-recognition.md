@@ -47,18 +47,18 @@ What we learned:
 - The iPhone speed check comes before the big database is built, because every stored fingerprint depends on the model.
 
 ## iPhone tests (25 December 2026, the owner's iPhone, Safari 27.0.1)
-| | First version | After the two changes below | Goal |
-|---|---|---|---|
-| Box updates per second | 3 (middle), 1 (worst) | 11 (middle), 8 (worst) | 10 (middle) |
-| One box model run, with the camera | 241 ms | 79 ms | |
-| Tap to fingerprint, without the database | 0.48 s (middle), 0.85 s (95%) | 0.27 s, 0.38 s | 0.5 s and 1 s for the whole answer |
-| Pictures with at least one box | 99% | 99% | |
-| Same answers as the Mac | yes | yes | yes |
-| Reloads by Safari | 3 in three tries | none in one try | none |
+| | First version | After the two changes below | Final version (`4d6944f`) | Goal |
+|---|---|---|---|---|
+| Box updates per second | 3 (middle), 1 (worst) | 11 (middle), 8 (worst) | 11 (middle), 8 (worst) | 10 (middle) |
+| One box model run, with the camera | 241 ms | 79 ms | 79 ms | |
+| Tap to fingerprint, without the database | 0.48 s (middle), 0.85 s (95%) | 0.27 s, 0.38 s | 0.25 s, 0.37 s | 0.5 s and 1 s for the whole answer |
+| Pictures with at least one box | 99% | 99% | 98% | |
+| Same answers as the Mac | yes | yes | yes | yes |
+| Reloads by Safari | 3 in three tries | none in one try | none in one try | none |
 
 In the first version, two earlier tries ended with Safari reloading the page, once while loading and once at the start of the test. It reloaded again after the third.
 
-- Cause of the reloads, as far as we can tell: the browser runtime we used pauses WebAssembly with "asyncify". Safari's memory then grows until it ends the page, even when idle (WebKit bug 304810, ONNX Runtime issue 26827). Safari 27 has a newer way, JSPI, and the runtime has a build for it. The page now uses that build when the browser can, and the reloads were gone in the next test. We changed two things at once, so the picture size may have helped too. Older Safari versions still get the old build and may crash.
+- Cause of the reloads, as far as we can tell: the browser runtime we used pauses WebAssembly with "asyncify". Safari's memory then grows until it ends the page, even when idle (WebKit bug 304810, ONNX Runtime issue 26827). Safari 27 has a newer way, JSPI, and the runtime has a build for it. The page now uses that build when the browser can, and the reloads were gone in the next two tests. We changed two things at once, so the picture size may have helped too. Older Safari versions still get the old build and may crash.
 - Boxes are now found in a 448 pixel picture instead of 640. On 257 labelled objects in cluttered photos, a box that fits was found (at least 30% sure) for 67% at 640, 68% at 512, 70% at 448, 57% at 384 and 42% at 320. On the Mac, 448 takes 19 ms instead of 31. On the iPhone the model alone takes 74 ms at 448, 63 at 384 and 51 at 320.
 - Safari can hide the sizes of cached files. The whole download from the Vercel test site, measured in desktop Chromium at `e9d202f`, is 44.0 MB. The earlier 54.4 MB measurement, everything included, came from the local Mac server, which sends the `.onnx` files without compression; Vercel compresses them. Gzip and Brotli give nearly the same model sizes: about 39.9 MB and 39.4 MB for the two models together.
 - Half precision does not help the box model: on the graphics chip it was wrong in every mix we tried, and slower in most.
@@ -69,7 +69,7 @@ The saved crash note follows the displayed activity, including starting the came
 
 Runtime JavaScript and WebAssembly downloads report arriving bytes, just like model files. A full minute without new bytes still ends a stuck load, including runtime setup. Loaded JavaScript uses temporary object URLs and WebAssembly uses the downloaded bytes directly, so the runtime does not silently download them again. The progress text counts decoded runtime and model bytes read, including cached responses; it is not the compressed network transfer size and does not include the page scripts.
 
-The Mac box comparison first tries a complete one-to-one match within both existing tolerances (sureness below 0.2 and place below 0.02). It considers surer boxes first and can reassign earlier matches. Extra boxes more than 0.2 surer than the least sure reference box, missing boxes and invalid numbers fail the comparison. These changes have automated regressions and a desktop browser runtime smoke check; the iPhone measurements above have not been rerun.
+The Mac box comparison first tries a complete one-to-one match within both existing tolerances (sureness below 0.2 and place below 0.02). It considers surer boxes first and can reassign earlier matches. Extra boxes more than 0.2 surer than the least sure reference box, missing boxes and invalid numbers fail the comparison. These changes have automated tests, and the final version was run on the iPhone (last column above).
 
 ## Rules that are hard to change later
 - Two levels from day one: a look holds references and fingerprints; a version holds prices. Items are discovered, checked or known (see SPEC.md).
