@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { followCamera, type Camera } from "../src/phone-check/camera";
 import { startClient, type Client } from "../src/phone-check/client";
 import * as engine from "../src/phone-check/engine";
@@ -7,7 +8,8 @@ import stored from "../src/phone-check/reference.json";
 import { measure, report } from "../src/phone-check/run";
 import type { Answer } from "../src/phone-check/worker";
 
-const reference = { fingerprint: stored.fingerprint, boxes: stored.boxes as Box[] };
+// The model returns 300 rows; the Mac reference keeps only the surest ones.
+const reference = { fingerprint: stored.fingerprint, boxes: [...stored.boxes as Box[], ...Array.from({ length: 300 - stored.boxes.length }, (): Box => [-100, 0.5, 0.5, 0, 0])] };
 
 describe("numbers", () => {
   it("finds the middle and the 95% value without changing the list", () => {
@@ -49,6 +51,22 @@ describe("boxGap", () => {
 });
 
 describe("useless answers", () => {
+  it.each([
+    [-0.1, 0.5, 0.1, 0.1], [1.1, 0.5, 0.1, 0.1],
+    [0.5, -0.1, 0.1, 0.1], [0.5, 1.1, 0.1, 0.1],
+    [-0.05, 0.5, 0.1, 0.1], [1.05, 0.5, 0.1, 0.1],
+    [0.5, -0.05, 0.1, 0.1], [0.5, 1.05, 0.1, 0.1],
+  ])("rejects a box with no visible area (%s, %s, %s, %s)", (x, y, w, h) => {
+    expect(boxesWork([[2, x, y, w, h], [-4, 0.5, 0.5, 0, 0]], 2)).toBe(false);
+  });
+
+  it.each([
+    [-0.04, 0.5, 0.1, 0.1], [1.04, 0.5, 0.1, 0.1], [0.5, -0.04, 0.1, 0.1], [0.5, 1.04, 0.1, 0.1],
+    [-0.2, 0.5, 0.6, 0.1], [1.2, 0.5, 0.6, 0.1], [0.5, -0.2, 0.1, 0.6], [0.5, 1.2, 0.1, 0.6],
+  ])("accepts a partly visible box (%s, %s, %s, %s)", (x, y, w, h) => {
+    expect(boxesWork([[2, x, y, w, h], [-4, 0.5, 0.5, 0, 0]], 2)).toBe(true);
+  });
+
   it("knows boxes that cannot be drawn", () => {
     const good: Box[] = [[2, 0.5, 0.5, 0.1, 0.1], [-4, 0.5, 0.5, 0, 0]];
     expect(boxesWork(good, 2)).toBe(true);
@@ -67,6 +85,15 @@ describe("useless answers", () => {
 });
 
 describe("downloads", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("explains how to get missing model files", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    await expect(engine.download("/models/missing.onnx", 1, "unused", () => {})).rejects.toThrow("node scripts/get-models.mjs");
+    const decision = readFileSync(new URL("../docs/decisions/0002-recognition.md", import.meta.url), "utf8");
+    expect(decision.split("## Where the model files live")[1]?.split("\n## ")[0]).toContain("node scripts/get-models.mjs");
+  });
+
   it("counts the page, every file once, and only what was really sent again", () => {
     const entries: Record<string, object[]> = {
       navigation: [{ name: "/", encodedBodySize: 1e6, transferSize: 1e6 }],
@@ -81,7 +108,7 @@ describe("downloads", () => {
 });
 
 describe("startClient", () => {
-  afterEach(() => void (vi.unstubAllGlobals(), vi.restoreAllMocks()));
+  afterEach(() => void (vi.unstubAllGlobals(), vi.restoreAllMocks(), vi.useRealTimers()));
   const models = { halfPrecision: true, sample: reference, findBoxes: async () => 0, tap: async () => [] };
   const file = { url: "/model", size: 16e6, sent: 16e6 };
   function workerThatSays(answer: (id: number) => Answer) {
@@ -100,6 +127,47 @@ describe("startClient", () => {
   const workers: { onerror?: (event: { message: string }) => void }[] = [];
   const crash = (message: string) => workers.at(-1)!.onerror!({ message });
   const frame = () => ({ close: vi.fn() }) as unknown as ImageBitmap;
+
+  it.each([
+    ["boxes", "success"], ["boxes", "failure"], ["tap", "success"], ["tap", "failure"],
+  ] as const)("times out page %s and closes its picture once, even after late %s", async (job, outcome) => {
+    workerThatSays((id) => ({ id, error: "no worker", downloads: [] }));
+    let finish!: () => void;
+    const answer = new Promise<void>((resolve, reject) => { finish = () => outcome === "success" ? resolve() : reject(new Error("late failure")); });
+    vi.spyOn(engine, "startEngine").mockResolvedValue({ ...models, findBoxes: () => answer.then(() => 1), tap: () => answer.then(() => stored.fingerprint) });
+    const { client } = await startClient(() => {});
+    vi.useFakeTimers();
+    const picture = frame();
+    let failure: unknown;
+    const pending = client[job](picture).catch((error: unknown) => { failure = error; });
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(failure).toBeUndefined();
+    expect(picture.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain("stopped answering");
+    expect(picture.close).toHaveBeenCalledTimes(1);
+    await pending;
+    finish();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(picture.close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["success", "rejection", "throw"])("closes page pictures once after %s", async (outcome) => {
+    workerThatSays((id) => ({ id, error: "no worker", downloads: [] }));
+    const findBoxes = () => {
+      if (outcome === "throw") throw new Error("broken");
+      return outcome === "rejection" ? Promise.reject(new Error("broken")) : Promise.resolve(1);
+    };
+    vi.spyOn(engine, "startEngine").mockResolvedValue({ ...models, findBoxes });
+    const { client } = await startClient(() => {});
+    const picture = frame();
+    const result = Promise.resolve().then(() => client.boxes(picture));
+    if (outcome === "success") await expect(result).resolves.toBe(1);
+    else await expect(result).rejects.toThrow("broken");
+    expect(picture.close).toHaveBeenCalledTimes(1);
+  });
 
   it("counts a crashed worker's file once when the page reuses it", async () => {
     vi.stubGlobal("location", { href: "https://test.example/phone-check" });
@@ -195,7 +263,7 @@ describe("measure", () => {
   afterEach(() => void vi.useRealTimers());
 
   /** A camera with a fixed number of pictures a second, and models with fixed times. */
-  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null = 1, print = stored.fingerprint, slowBoxAt = Infinity) {
+  async function run(perSecond: number, boxMs: number, tapMs: number, found: number | null | (number | null)[] = 1, print = stored.fingerprint, slowBoxAt = Infinity) {
     const gap = 1000 / perSecond;
     let used = -1;
     const picture = {} as ImageBitmap;
@@ -210,7 +278,8 @@ describe("measure", () => {
       },
       stop: () => {},
     };
-    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => found), tap: () => wait(tapMs).then(() => print) } as unknown as Client;
+    let calls = 0;
+    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => Array.isArray(found) ? found[calls++ % found.length] : found), tap: () => wait(tapMs).then(() => print) } as unknown as Client;
     const result = measure(client, camera, () => {});
     await vi.advanceTimersByTimeAsync(40_000);
     return result;
@@ -234,6 +303,24 @@ describe("measure", () => {
   it("knows how many pictures had a box", async () => {
     expect((await run(30, 50, 20, 0)).withBoxes).toBe(0);
     expect((await run(30, 50, 20, 2)).withBoxes).toBe(1);
+  });
+
+  it("counts only pictures with boxes toward the speed goal, and all model runs separately", async () => {
+    const mixed = await run(30, 90, 20, [1, 1, 1, 1, 0]);
+    expect(mixed.withBoxes).toBeCloseTo(0.8, 2);
+    expect(percentile(mixed.seconds, 0.5)).toBeLessThan(10);
+    expect(percentile(mixed.modelSeconds, 0.5)).toBeGreaterThanOrEqual(10);
+    const empty = await run(30, 50, 20, 0);
+    expect(Math.max(...empty.seconds)).toBe(0);
+    expect(percentile(empty.modelSeconds, 0.5)).toBeGreaterThan(10);
+  });
+
+  it("counts broken answers against the share of pictures with boxes and includes their run time", async () => {
+    const mixed = await run(30, 50, 20, [1, null]);
+    expect(mixed.withBoxes).toBeCloseTo(0.5, 2);
+    expect(mixed.boxTimes.length).toBeGreaterThan(mixed.brokenBoxes);
+    expect(mixed.boxTimes.length - mixed.brokenBoxes).toBeCloseTo(mixed.boxTimes.length * mixed.withBoxes);
+    expect(mixed.modelSeconds.reduce((sum, value) => sum + value, 0)).toBeGreaterThan(mixed.seconds.reduce((sum, value) => sum + value, 0));
   });
 
   it("counts a tap that waited past the end", async () => {
@@ -260,7 +347,19 @@ describe("report", () => {
     boxes: async () => 0,
     tap: async () => [],
   });
-  const measured = { seconds: [12, 9, 11], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, withBoxes: 1, brokenPrints: 0, brokenBoxes: 0, camera: "1280 x 720" };
+  const measured = { seconds: [12, 9, 11], modelSeconds: [15, 13, 14], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, withBoxes: 1, brokenPrints: 0, brokenBoxes: 0, camera: "1280 x 720" };
+
+  it("rejects invalid startup answers even when their comparison would pass", () => {
+    const tiny = reference.fingerprint.map((value) => value * 1e-9);
+    expect(fingerprintWorks(tiny, reference.fingerprint.length)).toBe(false);
+    expect(agreement(tiny, reference.fingerprint)).toBeCloseTo(1);
+    const extra: Box[] = [...reference.boxes, [-100, 0.5, 0.5, 0, 0]];
+    expect(boxesWork(extra, reference.boxes.length)).toBe(false);
+    expect(boxGap(extra, reference.boxes)).toEqual({ score: 0, place: 0 });
+    const text = report(client({ fingerprint: tiny, boxes: extra }), undefined, measured, "test");
+    expect(text).toContain("Same fingerprint as the Mac: NO");
+    expect(text).toContain("Same boxes as the Mac: NO");
+  });
 
   it("says yes only when the phone gives the Mac's answer", () => {
     const right = report(client(reference), undefined, measured, "test");
@@ -281,11 +380,16 @@ describe("report", () => {
     expect(empty).not.toContain("Goal: 10");
     expect(empty).toContain("From tap to fingerprint, waiting included: not measured");
     expect(empty).not.toContain("NaN");
+    const missing = report(client(reference), undefined, { ...measured, seconds: [], modelSeconds: [], boxTimes: [], tapTimes: [], mostBoxes: 0, withBoxes: 0 }, "test");
+    expect(missing).toContain("Box updates per second: not measured. NOT PROVEN");
+    expect(missing).toContain("Box model runs per second: not measured");
+    expect(missing).not.toMatch(/NaN|Infinity|Goal: 10/);
   });
 
   it("shows the middle and the worst second, and why the worker failed", () => {
     const text = report(client(reference), "no graphics chip", measured, "test");
     expect(text).toContain("Box updates per second: 11 (middle), 9 (worst)");
+    expect(text).toContain("Box model runs per second: 14 (middle), 13 (worst)");
     expect(text).toContain("worker failed: no graphics chip");
   });
 });

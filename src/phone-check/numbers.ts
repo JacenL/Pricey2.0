@@ -16,6 +16,7 @@ export function updatesPerSecond(arrivals: number[], start: number, seconds: num
 
 /** How sure the model is, then the middle, width and height of the box as shares of the picture. */
 export type Box = [score: number, x: number, y: number, w: number, h: number];
+export const BOX_ROWS = 300;
 
 /**
  * How far the boxes are from the expected ones, in sureness and in place. Each expected box is compared with
@@ -42,14 +43,16 @@ export function boxGap(found: Box[], expected: Box[]): { score: number; place: n
   return worst;
 }
 
-/** A box that could be drawn: it has a size and lies in the picture, give or take a tenth. */
-const drawable = ([, x, y, w, h]: Box) => w > 0 && h > 0 && [x, y, w, h].every((value) => value >= -0.1 && value <= 1.1);
+/** A box needs visible area; touching an edge from outside is not enough. */
+const drawable = ([, x, y, w, h]: Box) =>
+  w > 0 && h > 0 &&
+  x + w / 2 > 0 && x - w / 2 < 1 && y + h / 2 > 0 && y - h / 2 < 1;
 
 /** Useless boxes: a wrong count, a missing number, a confident box that cannot be drawn, or the same answer in every row. */
 export function boxesWork(boxes: Box[], count: number): boolean {
   return (
     boxes.length === count &&
-    boxes.every((box) => box.every(Number.isFinite)) &&
+    boxes.every((box) => box.length === 5 && box.every(Number.isFinite)) &&
     boxes.every((box) => box[0] <= 0 || drawable(box)) &&
     boxes.some((box) => box.some((value, i) => value !== boxes[0]![i]))
   );

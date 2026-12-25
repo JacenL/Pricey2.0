@@ -59,7 +59,7 @@ What we learned:
 - Only what people tap spends credit. Refreshes and bulk additions are done by agents.
 
 ## Where the model files live
-Not in git, and not behind a server route. The page downloads a fixed version of each file and checks its SHA-256 before using it. Both files are our own compressed copies of public Apache 2.0 models, so they have a public home of their own: the release `models-1` of this repo, with the licences and a note of what we changed. The build copies them into the site (`scripts/get-models.mjs`), because a web page may not read release files directly. Never replace a file in a release: make a new release, so older copies of the site keep working. These files are public, so the password rule in 0004 does not cover them.
+Not in git, and not behind a server route. The page downloads a fixed version of each file and checks its SHA-256 before using it. Both files are our own compressed copies of public Apache 2.0 models, so they have a public home of their own: the release `models-1` of this repo, with the licences and a note of what we changed. A clean local build has no model files. Run `node scripts/get-models.mjs` to copy them into the site, then reload the page. The page cannot read release files directly. Never replace a file in a release: make a new release, so older copies of the site keep working. These files are public, so the password rule in 0004 does not cover them.
 
 ## Speed and size
 - Download budget before the first tap: detector, fingerprint model, runtime and page together, 60 MB. The covering tools load after that, within 80 MB in all. The two models are 50 MB together and the browser runtime is about 5 MB when compressed by the host. Feature 1 measures it, and missing the limit counts as a miss (S1.8).
