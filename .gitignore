@@ -11,3 +11,5 @@ next-env.d.ts
 *.tsbuildinfo
 public/models/
 public/runtime/
+.neon
+.mcp.json
