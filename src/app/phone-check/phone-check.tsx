@@ -25,7 +25,7 @@ export default function PhoneCheck() {
   async function load() {
     setStep("loading");
     try {
-      clue.current ??= startClue(localStorage, window);
+      clue.current ??= startClue(sessionStorage, window);
       clue.current.now("loading");
       setEnded(clue.current.ended ?? "");
       started.current = await startClient((megabytes) => setText(`Loading: ${megabytes.toFixed(0)} of 50 MB`));

@@ -3,6 +3,7 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
  * Remembers what the page was doing, because Safari ends a page that uses too much memory without telling it.
+ * Give it sessionStorage: each tab has its own, so a second open tab is not mistaken for a crash.
  * Leaving or reloading the page normally wipes the note, so a note that is still there means the page was ended.
  */
 export function startClue(store: Store, page: Pick<Window, "addEventListener">) {

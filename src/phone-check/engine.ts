@@ -41,6 +41,14 @@ function only(tensor: Ort.Tensor | undefined) {
   return tensor;
 }
 
+export async function loadRuntime(file: string): Promise<typeof Ort> {
+  try {
+    return await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ file);
+  } catch (error) {
+    throw new Error(`${file} did not load (${error instanceof Error ? error.message : error}). On a new local copy, run node scripts/get-models.mjs, then reload the page.`);
+  }
+}
+
 /** Fixed made-up pictures. Every device should give the same answers for them as the Mac did. */
 export const madeUp = {
   fingerprint: () => Float32Array.from({ length: 3 * PRINT_SIZE * PRINT_SIZE }, (_, i) => Math.sin(i / 97)),
@@ -57,7 +65,7 @@ export async function startEngine(onProgress: OnProgress) {
   const adapter = await gpu?.requestAdapter();
   if (!adapter) throw new Error("no access to the graphics chip (WebGPU) here");
 
-  const ort: typeof Ort = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ runtime().file);
+  const ort = await loadRuntime(runtime().file);
   ort.env.wasm.wasmPaths = "/runtime/";
   ort.env.wasm.numThreads = 1;
   const open = async (model: { file: string; bytes: number; sha256: string }) =>
@@ -129,7 +137,7 @@ export async function startEngine(onProgress: OnProgress) {
         const picture = new ort.Tensor("float32", madeUp.boxes(size), [1, 3, size, size]);
         await allBoxes(picture); // The first run of a new size is slow.
         const times: number[] = [];
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 5; i++) {
           const began = performance.now();
           await allBoxes(picture);
           times.push(performance.now() - began);

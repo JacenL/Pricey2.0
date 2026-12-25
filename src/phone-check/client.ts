@@ -1,5 +1,6 @@
 import { startEngine, type Engine, type Found, type OnProgress, type Sample, type Speed } from "./engine";
-import { downloads, totalMegabytes, type Download } from "./numbers";
+import models from "./models.json";
+import { downloads, sizesKnown, totalMegabytes, type Download } from "./numbers";
 import type { Answer, Started } from "./worker";
 
 type Models = {
@@ -10,9 +11,10 @@ type Models = {
   boxes(frame: ImageBitmap): Promise<Found>;
   tap(frame: ImageBitmap): Promise<number[]>;
 };
-export type Client = Models & { where: "worker" | "page"; megabytes: number; seconds: number };
+export type Client = Models & { where: "worker" | "page"; megabytes: number; sizeKnown: boolean; seconds: number };
 
 const PATIENCE = 20_000;
+const BIG_FILES = [models.boxes.file, models.fingerprint.file, ".wasm"];
 
 /** Loading may take long on slow Wi-Fi, but one picture may not. */
 function withinTime<T>(work: () => Promise<T>, onTimeout: () => void = () => {}): Promise<T> {
@@ -114,12 +116,10 @@ export async function startClient(onMegabytes: (total: number) => void): Promise
     let total = 0;
     return (_, bytes) => onMegabytes((total += bytes) / 1e6);
   };
-  const ready = (models: Models, where: Client["where"]): Client => ({
-    ...models,
-    where,
-    megabytes: totalMegabytes([...files, ...downloads(performance)]),
-    seconds: (performance.now() - began) / 1000,
-  });
+  const ready = (ways: Models, where: Client["where"]): Client => {
+    const all = [...files, ...downloads(performance)];
+    return { ...ways, where, megabytes: totalMegabytes(all), sizeKnown: sizesKnown(all, BIG_FILES), seconds: (performance.now() - began) / 1000 };
+  };
   try {
     return { client: ready(await inWorker(counter(), files), "worker") };
   } catch (error) {
