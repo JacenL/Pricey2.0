@@ -41,7 +41,7 @@ for (const model of Object.values(models)) {
   console.log(`Ready: ${model.file}`);
 }
 
-for (const file of ["ort.webgpu.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]) {
+for (const file of ["ort.jspi.min.mjs", "ort-wasm-simd-threaded.jspi.mjs", "ort-wasm-simd-threaded.jspi.wasm", "ort.webgpu.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]) {
   copyFileSync(join("node_modules/onnxruntime-web/dist", file), join("public/runtime", file));
 }
 process.exit(missing ? 1 : 0);

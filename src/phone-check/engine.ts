@@ -1,13 +1,21 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { BOX_ROWS, boxesWork, type Box } from "./numbers";
+import { BOX_ROWS, boxesWork, percentile, type Box } from "./numbers";
 
-const RUNTIME = "/runtime/ort.webgpu.min.mjs";
-const BOX_SIZE = 640;
+/**
+ * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
+ * (WebKit bug 304810). The newer way, JSPI, came with Safari 27.
+ */
+export const runtime = () => ("Suspending" in WebAssembly ? { name: "JSPI", file: "/runtime/ort.jspi.min.mjs" } : { name: "asyncify", file: "/runtime/ort.webgpu.min.mjs" });
+// On 257 labelled photos, 448 finds as many things as the model's own 640, with half the work.
+const BOX_SIZE = 448;
+const SPEED_SIZES = [BOX_SIZE, 384, 320];
 const PRINT_SIZE = 384;
 
 /** How many things were found, or null when the model gave a useless answer. */
 export type Found = number | null;
+/** How long the box model alone takes for a picture of this size. */
+export type Speed = { size: number; ms: number };
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
 export async function download(url: string, bytes: number, sha256: string, onProgress: OnProgress) {
@@ -36,7 +44,7 @@ function only(tensor: Ort.Tensor | undefined) {
 /** Fixed made-up pictures. Every device should give the same answers for them as the Mac did. */
 export const madeUp = {
   fingerprint: () => Float32Array.from({ length: 3 * PRINT_SIZE * PRINT_SIZE }, (_, i) => Math.sin(i / 97)),
-  boxes: () => Float32Array.from({ length: 3 * BOX_SIZE * BOX_SIZE }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
+  boxes: (size = BOX_SIZE) => Float32Array.from({ length: 3 * size * size }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
 };
 
 /** Called with each piece of a model file as it arrives. */
@@ -49,7 +57,7 @@ export async function startEngine(onProgress: OnProgress) {
   const adapter = await gpu?.requestAdapter();
   if (!adapter) throw new Error("no access to the graphics chip (WebGPU) here");
 
-  const ort: typeof Ort = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ RUNTIME);
+  const ort: typeof Ort = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ runtime().file);
   ort.env.wasm.wasmPaths = "/runtime/";
   ort.env.wasm.numThreads = 1;
   const open = async (model: { file: string; bytes: number; sha256: string }) =>
@@ -111,8 +119,25 @@ export async function startEngine(onProgress: OnProgress) {
 
   return {
     halfPrecision: adapter.features.has("shader-f16"),
+    runtime: runtime().name,
     sample,
     findBoxes,
+    /** The box model alone, without the camera, so we know what a smaller picture would gain. */
+    async speeds(): Promise<Speed[]> {
+      const speeds: Speed[] = [];
+      for (const size of SPEED_SIZES) {
+        const picture = new ort.Tensor("float32", madeUp.boxes(size), [1, 3, size, size]);
+        await allBoxes(picture); // The first run of a new size is slow.
+        const times: number[] = [];
+        for (let i = 0; i < 9; i++) {
+          const began = performance.now();
+          await allBoxes(picture);
+          times.push(performance.now() - began);
+        }
+        speeds.push({ size, ms: percentile(times, 0.5) });
+      }
+      return speeds;
+    },
     /** Fingerprint of the middle of the frame, as if someone had tapped it. */
     tap(frame: ImageBitmap) {
       const side = Math.min(frame.width, frame.height) / 2;
