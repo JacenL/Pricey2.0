@@ -1,34 +1,37 @@
-import { startEngine, type Engine, type Found, type Loaded, type Sample } from "./engine";
-import { megabytesDownloaded } from "./numbers";
-import type { Answer } from "./worker";
+import { startEngine, type Engine, type Found, type Sample } from "./engine";
+import { downloads, totalMegabytes, type Download } from "./numbers";
+import type { Answer, Started } from "./worker";
 
-export type Client = {
-  where: "worker" | "page";
-  loaded: Loaded;
+type Models = {
+  halfPrecision: boolean;
   sample: Sample;
   boxes(frame: ImageBitmap): Promise<Found>;
   tap(frame: ImageBitmap): Promise<number[]>;
 };
+export type Client = Models & { where: "worker" | "page"; megabytes: number; seconds: number };
 
-async function inWorker(onProgress: (megabytes: number) => void, onFailed: (megabytes: number) => void): Promise<Client> {
+/** `files` fills up with what the worker loaded, also when the worker fails. */
+async function inWorker(onProgress: (megabytes: number) => void, files: Download[]): Promise<Models> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   const waiting = new Map<number, { done(result: unknown): void; fail(error: Error): void }>();
   let next = 0;
-  const failAll = (message: string) => {
-    for (const { fail } of waiting.values()) fail(new Error(message));
+  let received = 0;
+  worker.onerror = (event) => {
+    // It stopped without a list of files, so count what it had reported.
+    files.push({ url: "worker", size: received * 1e6, sent: received * 1e6 });
+    for (const { fail } of waiting.values()) fail(new Error(event.message || "the worker stopped"));
     waiting.clear();
   };
-  let received = 0;
-  worker.onerror = (event) => failAll(event.message || "the worker stopped");
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
     if ("progress" in data) return onProgress((received = data.progress));
     const ask = waiting.get(data.id);
     waiting.delete(data.id);
     if ("error" in data) {
-      received = Math.max(received, data.megabytes);
+      files.push(...data.downloads);
       ask?.fail(new Error(data.error));
+    } else {
+      ask?.done(data.result);
     }
-    else ask?.done(data.result);
   };
   const ask = <T>(job: "start" | "boxes" | "tap", frame?: ImageBitmap) =>
     new Promise<T>((done, fail) => {
@@ -37,40 +40,42 @@ async function inWorker(onProgress: (megabytes: number) => void, onFailed: (mega
       worker.postMessage({ id, job, frame }, frame ? [frame] : []);
     });
   try {
-    const { loaded, sample } = await ask<{ loaded: Loaded; sample: Sample }>("start");
-    // A worker only sees its own downloads, so add the page's.
-    loaded.megabytes += megabytesDownloaded(performance);
-    return { where: "worker", loaded, sample, boxes: (frame) => ask("boxes", frame), tap: (frame) => ask("tap", frame) };
+    const started = await ask<Started>("start");
+    files.push(...started.downloads);
+    return { halfPrecision: started.halfPrecision, sample: started.sample, boxes: (frame) => ask("boxes", frame), tap: (frame) => ask("tap", frame) };
   } catch (error) {
-    onFailed(received);
     worker.terminate();
     throw error;
   }
 }
 
-function onPage(engine: Engine): Client {
+function onPage(engine: Engine): Models {
   const closing = async <T>(frame: ImageBitmap, work: Promise<T>) => work.finally(() => frame.close());
   return {
-    where: "page",
-    loaded: engine.loaded,
+    halfPrecision: engine.halfPrecision,
     sample: engine.sample,
     boxes: (frame) => closing(frame, engine.findBoxes(frame)),
     tap: (frame) => closing(frame, engine.tap(frame)),
   };
 }
 
-/** Tries a background worker first, so the page stays smooth, and the page itself if that fails. */
+/**
+ * Tries a background worker first, so the page stays smooth, and the page itself if that fails.
+ * Time and downloads are counted here, from the first moment, so a failed try counts as well.
+ */
 export async function startClient(onProgress: (megabytes: number) => void): Promise<{ client: Client; workerError?: string }> {
   const began = performance.now();
-  let wasted = 0;
+  const files: Download[] = [];
+  const ready = (models: Models, where: Client["where"]): Client => ({
+    ...models,
+    where,
+    megabytes: totalMegabytes([...files, ...downloads(performance)]),
+    seconds: (performance.now() - began) / 1000,
+  });
   try {
-    return { client: await inWorker(onProgress, (megabytes) => (wasted = megabytes)) };
+    return { client: ready(await inWorker(onProgress, files), "worker") };
   } catch (error) {
     const workerError = error instanceof Error ? error.message : String(error);
-    const client = onPage(await startEngine(onProgress));
-    // Count the failed try as well. If the browser had kept those files this counts them twice, which is the safe side.
-    client.loaded.megabytes += wasted;
-    client.loaded.seconds = (performance.now() - began) / 1000;
-    return { client, workerError };
+    return { client: ready(onPage(await startEngine(onProgress)), "page"), workerError };
   }
 }

@@ -21,16 +21,19 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
   const start = performance.now();
   let nextTap = start + TAP_EVERY;
   let left = TEST_SECONDS;
-  while (performance.now() - start < TEST_SECONDS * 1000) {
+  const end = start + TEST_SECONDS * 1000;
+  for (;;) {
     const began = performance.now();
-    if (began >= nextTap) {
+    // A tap that came before the end still counts when its answer arrives late.
+    if (nextTap <= began && nextTap < end) {
       const print = await client.tap(await camera.currentPicture());
       // From the moment of the tap, so waiting for the boxes to finish counts too.
-      if (fingerprintWorks(print)) tapTimes.push(performance.now() - nextTap);
+      if (fingerprintWorks(print, reference.fingerprint.length)) tapTimes.push(performance.now() - nextTap);
       else brokenPrints += 1;
       nextTap += TAP_EVERY;
       continue;
     }
+    if (began >= end) break;
     const found = await client.boxes(await camera.nextPicture());
     const now = performance.now();
     if (found === null) {
@@ -68,8 +71,8 @@ export function report(client: Client, workerError: string | undefined, m: Measu
     `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)})`,
     `Useless answers, not counted above: ${m.brokenBoxes} box updates, ${m.brokenPrints} fingerprints`,
     `Most things boxed at once: ${m.mostBoxes}`,
-    `Loading: ${client.loaded.megabytes.toFixed(1)} MB in all, page included, in ${client.loaded.seconds.toFixed(1)} s`,
-    `Runs in: ${client.where}${workerError ? ` (worker failed: ${workerError})` : ""}. Half precision: ${client.loaded.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
+    `Loading: ${client.megabytes.toFixed(1)} MB in all, page included, in ${client.seconds.toFixed(1)} s`,
+    `Runs in: ${client.where}${workerError ? ` (worker failed: ${workerError})` : ""}. Half precision: ${client.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
     `Device: ${device}`,
   ].join("\n");
 }

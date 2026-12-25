@@ -42,22 +42,42 @@ export function boxGap(found: Box[], expected: Box[]): { score: number; place: n
   return worst;
 }
 
-/** Boxes with a missing number or no size are useless, whatever the score says. */
-export function boxesWork(boxes: Box[]): boolean {
-  return boxes.length > 0 && boxes.every((box) => box.every(Number.isFinite)) && boxes.every(([score, , , w, h]) => score <= 0 || (w > 0 && h > 0));
+/** Useless boxes: a wrong count, a missing number, a confident box with no size, or the same answer in every row. */
+export function boxesWork(boxes: Box[], count: number): boolean {
+  return (
+    boxes.length === count &&
+    boxes.every((box) => box.every(Number.isFinite)) &&
+    boxes.every(([score, , , w, h]) => score <= 0 || (w > 0 && h > 0)) &&
+    boxes.some((box) => box.some((value, i) => value !== boxes[0]![i]))
+  );
 }
 
-/** A fingerprint of nothing but zeros, or with a missing number, matches nothing. */
-export function fingerprintWorks(print: number[]): boolean {
-  return print.every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
+/** A fingerprint of the wrong length, of nothing but zeros, or with a missing number, matches nothing. */
+export function fingerprintWorks(print: number[], length: number): boolean {
+  return print.length === length && print.every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
 }
 
+/** One file: its size as sent, and how much really came over the network this time (0 when it was kept from before). */
+export type Download = { url: string; size: number; sent: number };
 type Timings = { getEntriesByType(type: string): object[] };
 
-/** Everything a page or worker has downloaded so far, in megabytes as sent, the page itself included. */
-export function megabytesDownloaded(timings: Timings): number {
-  const entries = [...timings.getEntriesByType("navigation"), ...timings.getEntriesByType("resource")];
-  return entries.reduce((sum, entry) => sum + ("encodedBodySize" in entry ? Number(entry.encodedBodySize) : 0), 0) / 1e6;
+/** Everything a page or worker has loaded so far, the page itself included. */
+export function downloads(timings: Timings): Download[] {
+  return [...timings.getEntriesByType("navigation"), ...timings.getEntriesByType("resource")].map((entry) => {
+    const { name = "", encodedBodySize = 0, transferSize = 0 } = entry as { name?: string; encodedBodySize?: number; transferSize?: number };
+    return { url: name, size: encodedBodySize, sent: transferSize };
+  });
+}
+
+/** The size of every file once, plus whatever was really sent again. */
+export function totalMegabytes(files: Download[]): number {
+  const seen = new Set<string>();
+  let bytes = 0;
+  for (const { url, size, sent } of files) {
+    bytes += seen.has(url) ? sent : size;
+    seen.add(url);
+  }
+  return bytes / 1e6;
 }
 
 /** 1 means the two fingerprints point the same way. NaN means one of them is broken. */
