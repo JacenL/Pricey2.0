@@ -9,3 +9,5 @@ private/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+public/models/
+public/runtime/

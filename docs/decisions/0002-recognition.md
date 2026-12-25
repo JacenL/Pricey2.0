@@ -16,14 +16,35 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 ## Not known yet
 - Speed on an iPhone 17. We found no published figure for models like these in Safari.
 - Whether fingerprints can tell lookalikes apart, such as two black keyboards. This is the biggest risk to accuracy. Published tests of exact-item matching show even larger models struggle in very big collections (ILIAS, 2025). Ours is far smaller. If they cannot, more taps go to step 4, which is slower and costs money.
-- Which models. First choices, both available in browser format:
-  - Boxes: D-FINE small trained on Objects365, 11 to 21 MB. It knows 365 kinds of things, including watches, sneakers, headphones, cameras, laptops, phones, tablets and cars. Its code is Apache 2.0. The Objects365 site offers the dataset "for the academic purpose only", so this suits a free hobby project but must be looked at again before any commercial use. Fallback: D-FINE nano trained on COCO, 5 to 8 MB, which knows only 80 kinds.
-  - Fingerprints: DINOv2 small, Apache 2.0, 15 to 46 MB depending on compression.
-  - Ruled out: MobileCLIP2 (research-only licence) and RF-DETR nano (about 100 MB before compression).
-- How far compression hurts accuracy or speed on the phone.
+- Whether the models chosen below reach the targets on the owner's own items, and on watches, sneakers and electronics, which are untested.
 - If fingerprints made on the phone are not good enough: run a larger model on our own server. The picture would then reach our server, not an AI company, and would not be kept. That changes S3.1, so the owner decides.
 - Which tools find faces and license plates, their size, and how many they miss (S1.7). A general object detector does not know either.
 - Which Claude model. Test Haiku 5.5, Sonnet 5.6 and Opus 5.6 on the same photos and use the cheapest that meets the accuracy targets.
+
+## Models to try on the phone (measured on a Mac, 25 December 2026)
+- Boxes: D-FINE small trained on Objects365, 16 MB. It knows 365 kinds of things, including watches, sneakers, headphones, cameras, laptops, phones, tablets and cars. Its code is Apache 2.0. The Objects365 site offers the dataset "for the academic purpose only", so this suits a free hobby project but must be looked at again before any commercial use. Fallback: D-FINE nano trained on COCO, 5 to 8 MB, which knows only 80 kinds.
+- Fingerprints: Meta's Perception Encoder, PE-Core small at 384 pixels, Apache 2.0, 33 MB. This replaces DINOv2 small.
+- Runner-up for fingerprints: SigLIP2 base. Better on cars, but its smallest working file is 55 MB, which breaks the 60 MB limit.
+- Ruled out: MobileCLIP2 (research-only licence), RF-DETR nano (about 100 MB before compression).
+
+"Answered", "right" and "refused" are the shares in S1.3 and S1.4 (goals 80, 95 and 90). Thresholds were set on half of the photos and judged on the other half, with 30% of the items taken out as unknowns.
+
+| Fingerprints | Everyday objects: right item first | answered / right / refused | Cars: right first, photos only | with names |
+|---|---|---|---|---|
+| DINOv2 small | 60% | 42 / 94 / 88 | not measured in full size | |
+| SigLIP2 base, 55 MB | 77% | 60 / 98 / 91 | 77% | 88% |
+| PE-Core small, 8-bit | 76% | 56 / 98 / 91 | 72% | 86% |
+
+- Everyday objects: 1,000 objects from the public ILIAS set, one clean reference photo each, against real cluttered photos. Cars: 122 models from the public Stanford Cars set, four reference photos each, many models nearly identical.
+- No model reaches 80% answered yet. More reference photos, names and a shared scoring layer are the next things to try.
+- These are public photos that the models may have seen in training, so real results may be lower. The owner's own photos decide.
+
+What we learned:
+- Compression can break a model without any error. Our own 4-bit files lost accuracy, a published 8-bit SigLIP2 file fell from 80% to 38%, and every half-precision version of the box model gave wrong boxes on the graphics chip while looking fine on the processor. So each file is checked on the device against known answers, and the check is part of the test page.
+- `scripts/compress-models.py` makes the two files: 8-bit tables, and other weights stored in half precision but calculated in full precision.
+- Matching uses photos and the written name of a look. A name may reorder candidates, but never makes up for a photo that is not close enough or not clearly ahead of the next look.
+- Any trained layer must work for looks added later, so it is tested on whole looks kept out of its training.
+- The iPhone speed check comes before the big database is built, because every stored fingerprint depends on the model.
 
 ## Rules that are hard to change later
 - Two levels from day one: a look holds references and fingerprints; a version holds prices. Items are discovered, checked or known (see SPEC.md).
@@ -38,10 +59,10 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 - Only what people tap spends credit. Refreshes and bulk additions are done by agents.
 
 ## Where the model files live
-Not in git, and not behind a server route. The page downloads a fixed version of each public model file from Hugging Face and checks its SHA-256 before using it. These files are public, so the password rule in 0004 does not cover them.
+Not in git, and not behind a server route. The page downloads a fixed version of each file and checks its SHA-256 before using it. Both files are our own compressed copies of public Apache 2.0 models, so they need a public home of their own, with the licence and a note of what we changed. That home is not chosen yet: `source` in `src/phone-check/models.json` is empty until it is. These files are public, so the password rule in 0004 does not cover them.
 
 ## Speed and size
-- Download budget before the first tap: detector, fingerprint model, runtime and page together, 60 MB. The covering tools load after that, within 80 MB in all. First choices: 26 to 67 MB for the two models, so the compressed versions are needed. Feature 1 measures it, and missing the limit counts as a miss (S1.8).
+- Download budget before the first tap: detector, fingerprint model, runtime and page together, 60 MB. The covering tools load after that, within 80 MB in all. The two models are 50 MB together and the browser runtime is about 5 MB when compressed by the host. Feature 1 measures it, and missing the limit counts as a miss (S1.8).
 - Neon's free database sleeps after 5 idle minutes and wakes "within a few hundred milliseconds" (its docs). The page wakes it on opening. Search without an index while the database is small.
 
 ## Changed after review
