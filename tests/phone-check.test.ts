@@ -55,6 +55,7 @@ describe("useless answers", () => {
     expect(boxesWork(good, 3)).toBe(false);
     expect(boxesWork([[2, NaN, NaN, NaN, NaN], good[1]!], 2)).toBe(false);
     expect(boxesWork([[2, 0.5, 0.5, 0, 0.1], good[1]!], 2)).toBe(false);
+    expect(boxesWork([[2, 40, 0.5, 0.1, 0.1], good[1]!], 2)).toBe(false);
     expect(boxesWork(new Array<Box>(300).fill([0, 0, 0, 0, 0]), 300)).toBe(false);
   });
   it("knows fingerprints that match nothing", () => {
@@ -86,12 +87,50 @@ describe("startClient", () => {
   function workerThatSays(answer: (id: number) => Answer) {
     vi.stubGlobal("Worker", class {
       onmessage?: (event: { data: Answer }) => void;
+      onerror?: (event: { message: string }) => void;
+      constructor() {
+        workers.push(this);
+      }
       terminate() {}
-      postMessage({ id }: { id: number }) {
-        setTimeout(() => this.onmessage?.({ data: answer(id) }), 30);
+      postMessage({ id, job }: { id: number; job: string }) {
+        if (job === "start") setTimeout(() => this.onmessage?.({ data: answer(id) }), 30);
       }
     });
   }
+  const workers: { onerror?: (event: { message: string }) => void }[] = [];
+  const crash = (message: string) => workers.at(-1)!.onerror!({ message });
+  const frame = () => ({ close: vi.fn() }) as unknown as ImageBitmap;
+
+  it("counts a crashed worker's file once when the page reuses it", async () => {
+    vi.stubGlobal("location", { href: "https://test.example/phone-check" });
+    workerThatSays(() => ({ progress: { url: "/models/boxes", bytes: 16e6 } }));
+    vi.spyOn(engine, "startEngine").mockResolvedValue(models);
+    vi.spyOn(performance, "getEntriesByType").mockImplementation((type) =>
+      type === "resource" ? ([{ name: "https://test.example/models/boxes", encodedBodySize: 16e6, transferSize: 0 }] as unknown as PerformanceEntryList) : [],
+    );
+    const starting = startClient(() => {});
+    await new Promise((done) => setTimeout(done, 50));
+    crash("out of memory");
+    const { client, workerError } = await starting;
+    expect(workerError).toBe("out of memory");
+    expect(client.megabytes).toBe(16);
+  });
+
+  it("refuses work after the worker has stopped, and gives up on one that never answers", async () => {
+    workerThatSays((id) => ({ id, result: { halfPrecision: true, sample: reference, downloads: [] } }));
+    const stopped = (await startClient(() => {})).client;
+    crash("crashed");
+    const picture = frame();
+    await expect(stopped.boxes(picture)).rejects.toThrow("crashed");
+    expect(picture.close).toHaveBeenCalled();
+
+    const silent = (await startClient(() => {})).client;
+    vi.useFakeTimers();
+    const waiting = expect(silent.tap(frame())).rejects.toThrow("stopped answering");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await waiting;
+    vi.useRealTimers();
+  });
 
   it("counts the time and downloads of a failed worker too", async () => {
     workerThatSays((id) => ({ id, error: "no graphics chip", downloads: [file] }));
@@ -192,6 +231,11 @@ describe("measure", () => {
     expect(broken.brokenPrints).toBeGreaterThanOrEqual(13);
   });
 
+  it("knows how many pictures had a box", async () => {
+    expect((await run(30, 50, 20, 0)).withBoxes).toBe(0);
+    expect((await run(30, 50, 20, 2)).withBoxes).toBe(1);
+  });
+
   it("counts a tap that waited past the end", async () => {
     const { tapTimes } = await run(30, 50, 50, 1, stored.fingerprint, 27_900);
     expect(tapTimes).toHaveLength(14);
@@ -216,7 +260,7 @@ describe("report", () => {
     boxes: async () => 0,
     tap: async () => [],
   });
-  const measured = { seconds: [12, 9, 11], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, brokenPrints: 0, brokenBoxes: 0, camera: "1280 x 720" };
+  const measured = { seconds: [12, 9, 11], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, withBoxes: 1, brokenPrints: 0, brokenBoxes: 0, camera: "1280 x 720" };
 
   it("says yes only when the phone gives the Mac's answer", () => {
     const right = report(client(reference), undefined, measured, "test");
@@ -229,6 +273,14 @@ describe("report", () => {
       expect(wrong).toContain("Same fingerprint as the Mac: NO");
       expect(wrong).toContain("Same boxes as the Mac: NO");
     }
+  });
+
+  it("does not call the speed proven when nothing was boxed, or nothing was measured", () => {
+    const empty = report(client(reference), undefined, { ...measured, mostBoxes: 0, withBoxes: 0, tapTimes: [] }, "test");
+    expect(empty).toContain("NOT PROVEN");
+    expect(empty).not.toContain("Goal: 10");
+    expect(empty).toContain("From tap to fingerprint, waiting included: not measured");
+    expect(empty).not.toContain("NaN");
   });
 
   it("shows the middle and the worst second, and why the worker failed", () => {

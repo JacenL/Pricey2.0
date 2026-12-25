@@ -42,12 +42,15 @@ export function boxGap(found: Box[], expected: Box[]): { score: number; place: n
   return worst;
 }
 
-/** Useless boxes: a wrong count, a missing number, a confident box with no size, or the same answer in every row. */
+/** A box that could be drawn: it has a size and lies in the picture, give or take a tenth. */
+const drawable = ([, x, y, w, h]: Box) => w > 0 && h > 0 && [x, y, w, h].every((value) => value >= -0.1 && value <= 1.1);
+
+/** Useless boxes: a wrong count, a missing number, a confident box that cannot be drawn, or the same answer in every row. */
 export function boxesWork(boxes: Box[], count: number): boolean {
   return (
     boxes.length === count &&
     boxes.every((box) => box.every(Number.isFinite)) &&
-    boxes.every(([score, , , w, h]) => score <= 0 || (w > 0 && h > 0)) &&
+    boxes.every((box) => box[0] <= 0 || drawable(box)) &&
     boxes.some((box) => box.some((value, i) => value !== boxes[0]![i]))
   );
 }

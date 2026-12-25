@@ -11,7 +11,7 @@ const BOX_ROWS = 300;
 export type Found = number | null;
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
-async function download(url: string, bytes: number, sha256: string, onBytes: (count: number) => void) {
+async function download(url: string, bytes: number, sha256: string, onProgress: OnProgress) {
   const answer = await fetch(url);
   if (!answer.ok || !answer.body) throw new Error(`${url} answered ${answer.status}`);
   const data = new Uint8Array(bytes);
@@ -21,7 +21,7 @@ async function download(url: string, bytes: number, sha256: string, onBytes: (co
     if (at + part.value.length > bytes) throw new Error(`${url} is larger than expected`);
     data.set(part.value, at);
     at += part.value.length;
-    onBytes(part.value.length);
+    onProgress(url, part.value.length);
   }
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data.subarray(0, at)));
   if (Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("") !== sha256) throw new Error(`${url} does not match its SHA-256`);
@@ -39,10 +39,12 @@ export const madeUp = {
   boxes: () => Float32Array.from({ length: 3 * BOX_SIZE * BOX_SIZE }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
 };
 
+/** Called with each piece of a model file as it arrives. */
+export type OnProgress = (url: string, bytes: number) => void;
 export type Sample = { fingerprint: number[]; boxes: Box[] };
 
 /** Loads both models on the graphics chip. Works in a worker and on the page itself. */
-export async function startEngine(onProgress: (megabytes: number) => void) {
+export async function startEngine(onProgress: OnProgress) {
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu;
   const adapter = await gpu?.requestAdapter();
   if (!adapter) throw new Error("no access to the graphics chip (WebGPU) here");
@@ -50,10 +52,8 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
   const ort: typeof Ort = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ RUNTIME);
   ort.env.wasm.wasmPaths = "/runtime/";
   ort.env.wasm.numThreads = 1;
-  let received = 0;
-  const count = (bytes: number) => onProgress((received += bytes) / 1e6);
   const open = async (model: { file: string; bytes: number; sha256: string }) =>
-    ort.InferenceSession.create(await download(`/models/${model.file}`, model.bytes, model.sha256, count), { executionProviders: ["webgpu"] });
+    ort.InferenceSession.create(await download(`/models/${model.file}`, model.bytes, model.sha256, onProgress), { executionProviders: ["webgpu"] });
   // One after the other, so the phone never holds both files twice.
   const boxes = await open(models.boxes);
   const fingerprint = await open(models.fingerprint);
@@ -103,8 +103,10 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
   }
 
   // The first run of each model is slow, because the graphics chip prepares itself.
+  const sampleBoxes = await allBoxes(new ort.Tensor("float32", madeUp.boxes(), [1, 3, BOX_SIZE, BOX_SIZE]));
   const sample: Sample = {
-    boxes: (await allBoxes(new ort.Tensor("float32", madeUp.boxes(), [1, 3, BOX_SIZE, BOX_SIZE]))).slice(0, 50),
+    // An unusable answer must not look like the right one, so it becomes an empty list.
+    boxes: boxesWork(sampleBoxes, BOX_ROWS) ? sampleBoxes.slice(0, 50) : [],
     fingerprint: await print(new ort.Tensor("float32", madeUp.fingerprint(), [1, 3, PRINT_SIZE, PRINT_SIZE])),
   };
 

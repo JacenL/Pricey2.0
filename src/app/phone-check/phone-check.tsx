@@ -16,7 +16,7 @@ export default function PhoneCheck() {
 
   function fail(error: unknown) {
     setStep("failed");
-    setText(`It stopped: ${error instanceof Error ? error.message : String(error)}\n${navigator.userAgent}`);
+    setText(`It stopped: ${error instanceof Error ? error.message : String(error)}\nReload the page to try again.\n${navigator.userAgent}`);
   }
 
   async function load() {
