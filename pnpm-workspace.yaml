@@ -3,3 +3,5 @@ storeDir: .pnpm-store
 cacheDir: .pnpm-store/cache
 # A brand-new and possibly tampered package waits three days.
 minimumReleaseAge: 4320
+allowBuilds:
+  protobufjs: false # only prints a notice
