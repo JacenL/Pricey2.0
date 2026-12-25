@@ -6,3 +6,6 @@ SPEC.md
 src/server/auth/
 src/server/spending/
 db/migrations/
+AGENTS.md
+orca.yaml
+pnpm-workspace.yaml
