@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import * as React from "react";
+import PhoneCheck from "../src/app/phone-check/phone-check";
+import * as clientModule from "../src/phone-check/client";
+import * as cameraModule from "../src/phone-check/camera";
+import * as runModule from "../src/phone-check/run";
 import { followCamera, type Camera } from "../src/phone-check/camera";
 import { startClient, type Client } from "../src/phone-check/client";
 import * as engine from "../src/phone-check/engine";
@@ -8,6 +13,8 @@ import stored from "../src/phone-check/reference.json";
 import { measure, report } from "../src/phone-check/run";
 import { startClue } from "../src/phone-check/clue";
 import type { Answer } from "../src/phone-check/worker";
+
+vi.mock("react", async (original) => ({ ...await original<typeof React>(), useRef: vi.fn(), useState: vi.fn() }));
 
 // The model returns 300 rows; the Mac reference keeps only the surest ones.
 const reference = { fingerprint: stored.fingerprint, boxes: [...stored.boxes as Box[], ...Array.from({ length: 300 - stored.boxes.length }, (): Box => [-100, 0.5, 0.5, 0, 0])] };
@@ -344,6 +351,130 @@ describe("startClue", () => {
   });
 });
 
+describe("phone check crash notes", () => {
+  let saved: Map<string, string>;
+  let stateAt: number;
+  let refAt: number;
+  let states: unknown[];
+  let refs: { current: unknown }[];
+  const video = { play: vi.fn(async () => {}), srcObject: null };
+  const storage = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+    removeItem: (key: string) => void saved.delete(key),
+  };
+
+  // Keep hook state between explicit renders; exercise the real page handlers and crash-note timer.
+  function render() {
+    stateAt = refAt = 0;
+    const page = PhoneCheck();
+    const children = React.Children.toArray(page.props.children).filter(React.isValidElement) as React.ReactElement<{
+      children?: React.ReactNode; onClick?: () => Promise<void>; ref?: React.RefObject<unknown>; role?: string;
+    }>[];
+    children.find((child) => child.type === "video")!.props.ref!.current = video;
+    return {
+      click: (label: string) => {
+        const button = children.find((child) => child.type === "button" && React.Children.toArray(child.props.children).join("").startsWith(label));
+        expect(button, `button starting with ${label}`).toBeDefined();
+        return button!.props.onClick!();
+      },
+      text: children.find((child) => child.type === "pre")!.props.children,
+      copied: children.find((child) => child.type === "p" && child.props.role === "status")?.props.children,
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+    saved = new Map();
+    states = [];
+    refs = [];
+    vi.mocked(React.useRef).mockImplementation((initial) => refs[refAt++] ??= { current: initial });
+    vi.mocked(React.useState).mockImplementation((initial?: unknown): [unknown, React.Dispatch<unknown>] => {
+      const at = stateAt++;
+      if (!(at in states)) states[at] = initial;
+      return [states[at], (value: unknown) => { states[at] = value; }];
+    });
+    vi.stubGlobal("sessionStorage", storage);
+    vi.stubGlobal("window", { addEventListener: vi.fn() });
+    vi.stubGlobal("navigator", {
+      userAgent: "test",
+      mediaDevices: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })) },
+      clipboard: { writeText: vi.fn(async () => {}) },
+    });
+    vi.spyOn(clientModule, "startClient").mockResolvedValue({} as Client);
+    vi.spyOn(cameraModule, "followCamera").mockReturnValue({ stop: vi.fn() } as unknown as Camera);
+    vi.spyOn(runModule, "measure").mockResolvedValue({} as runModule.Measured);
+    vi.spyOn(runModule, "report").mockReturnValue("The results");
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each(["load", "camera", "measurement"])("records the error screen after a failed %s, even when the page ends later", async (stage) => {
+    if (stage === "load") vi.mocked(clientModule.startClient).mockRejectedValue(new Error("load failed"));
+    if (stage === "camera") vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new Error("camera refused"));
+    if (stage === "measurement") vi.mocked(runModule.measure).mockRejectedValue(new Error("models stopped"));
+    await render().click("Load the models");
+    if (stage !== "load") await render().click("Start the");
+    expect(render().text).toContain("It stopped:");
+    expect(saved.get("phone-check")).toBe("showing an error, 0 s in");
+    vi.advanceTimersByTime(12_000);
+    // Simulate the browser ending the page without pagehide, then opening it again.
+    expect(startClue(storage, window).ended).toBe("showing an error, 12 s in");
+  });
+
+  it("keeps the note and text current through loading, camera permission, testing, results and another test", async () => {
+    let loaded!: (client: Client) => void;
+    vi.mocked(clientModule.startClient).mockReturnValue(new Promise((resolve) => { loaded = resolve; }));
+    const loading = render().click("Load the models");
+    expect(saved.get("phone-check")).toBe("loading, 0 s in");
+    expect(render().text).toBe("Loading.");
+    loaded({} as Client);
+    await loading;
+    expect(saved.get("phone-check")).toBe("loaded and waiting, 0 s in");
+    for (let i = 0; i < 2; i++) {
+      let permission!: (stream: MediaStream) => void;
+      let measured!: (result: runModule.Measured) => void;
+      vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(new Promise((resolve) => { permission = resolve; }));
+      vi.mocked(runModule.measure).mockReturnValue(new Promise((resolve) => { measured = resolve; }));
+      const testing = render().click("Start the");
+      expect(saved.get("phone-check")).toBe("starting the camera, 0 s in");
+      expect(render().text).toBe("Starting the camera.");
+      permission({ getTracks: () => [] } as unknown as MediaStream);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(saved.get("phone-check")).toBe("testing, 0 s in");
+      expect(render().text).toBe("30 seconds left. Move the phone slowly.");
+      measured({} as runModule.Measured);
+      await testing;
+      expect(render().text).toBe("The results");
+      expect(saved.get("phone-check")).toBe("showing the results, 0 s in");
+      if (i === 1) vi.mocked(navigator.clipboard.writeText).mockRejectedValue(new Error("copy refused"));
+      await render().click("Copy the results");
+      vi.advanceTimersByTime(2000);
+      expect(saved.get("phone-check")).toBe("showing the results, 2 s in");
+    }
+  });
+
+  it.each([false, true])("does not show an old copy outcome beside new results (failed: %s)", async (failed) => {
+    await render().click("Load the models");
+    await render().click("Start the");
+    let finish!: () => void;
+    vi.mocked(navigator.clipboard.writeText).mockReturnValue(new Promise<void>((resolve, reject) => {
+      finish = () => failed ? reject(new Error("copy refused")) : resolve();
+    }));
+    const copying = render().click("Copy the results");
+    vi.mocked(runModule.report).mockReturnValue("New results");
+    await render().click("Start the");
+    finish();
+    await copying;
+    expect(render().text).toBe("New results");
+    expect(render().copied).toBe("");
+    expect(saved.get("phone-check")).toBe("showing the results, 0 s in");
+  });
+});
+
 describe("followCamera", () => {
   function fakeVideo() {
     let next: (() => void) | undefined;
@@ -577,7 +708,8 @@ describe("report", () => {
     expect(kept).toContain("Loading: size not told by this browser, in 8.0 s");
     expect(kept).toContain("Page ended by the browser before this: testing, 12 s in");
     const fresh = report(client(reference), measured, undefined, "test");
-    expect(fresh).toContain("Loading: 55.0 MB in all");
+    expect(fresh).toContain("Loading: 55.0 MB reported by this browser, in 8.0 s");
+    expect(fresh).not.toContain("page included");
     expect(fresh).toContain("Page ended by the browser before this: no");
   });
 
