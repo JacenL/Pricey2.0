@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { followCamera, type Camera } from "../../phone-check/camera";
+import { startClue } from "../../phone-check/clue";
 import { startClient, type Client } from "../../phone-check/client";
 import { measure, report, TEST_SECONDS } from "../../phone-check/run";
 
@@ -10,9 +11,11 @@ type Step = "start" | "loading" | "ready" | "testing" | "done" | "failed";
 export default function PhoneCheck() {
   const video = useRef<HTMLVideoElement>(null);
   const started = useRef<{ client: Client; workerError?: string }>(undefined);
+  const clue = useRef<ReturnType<typeof startClue>>(undefined);
   const [step, setStep] = useState<Step>("start");
   const [text, setText] = useState("");
   const [copied, setCopied] = useState("");
+  const [ended, setEnded] = useState("");
 
   function fail(error: unknown) {
     setStep("failed");
@@ -22,8 +25,12 @@ export default function PhoneCheck() {
   async function load() {
     setStep("loading");
     try {
+      clue.current ??= startClue(localStorage, window);
+      clue.current.now("loading");
+      setEnded(clue.current.ended ?? "");
       started.current = await startClient((megabytes) => setText(`Loading: ${megabytes.toFixed(0)} of 50 MB`));
       setText("Loaded. Point the camera at a few things on a desk, then start.");
+      clue.current.now("loaded and waiting");
       setStep("ready");
     } catch (error) {
       fail(error);
@@ -35,6 +42,7 @@ export default function PhoneCheck() {
     const view = video.current;
     if (!engine || !view) return;
     setStep("testing");
+    clue.current?.now("testing");
     setCopied("");
     let stream: MediaStream | undefined;
     let camera: Camera | undefined;
@@ -44,7 +52,8 @@ export default function PhoneCheck() {
       await view.play();
       camera = followCamera(view);
       const measured = await measure(engine.client, camera, (left) => setText(`${left} seconds left. Move the phone slowly.`));
-      setText(report(engine.client, engine.workerError, measured, navigator.userAgent));
+      setText(report(engine.client, engine.workerError, measured, clue.current?.ended, navigator.userAgent));
+      clue.current?.now("showing the results");
       setStep("done");
     } catch (error) {
       fail(error);
@@ -71,6 +80,7 @@ export default function PhoneCheck() {
       {step === "start" && <button onClick={load}>Load the models (about 55 MB, use Wi-Fi)</button>}
       {(step === "ready" || step === "done") && <button onClick={test}>Start the {TEST_SECONDS} second test</button>}
       <video ref={video} muted playsInline hidden={step !== "testing"} style={{ width: "100%" }} />
+      {ended && <p>Last time, the browser ended this page while it was doing this: {ended}.</p>}
       <pre role="status" style={{ whiteSpace: "pre-wrap" }}>{text}</pre>
       {step === "done" && <button onClick={copy}>Copy the results</button>}
       {step === "done" && <p role="status">{copied}</p>}

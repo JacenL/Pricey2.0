@@ -6,6 +6,7 @@ import * as engine from "../src/phone-check/engine";
 import { agreement, boxesWork, boxGap, downloads, fingerprintWorks, percentile, totalMegabytes, updatesPerSecond, type Box } from "../src/phone-check/numbers";
 import stored from "../src/phone-check/reference.json";
 import { measure, report } from "../src/phone-check/run";
+import { startClue } from "../src/phone-check/clue";
 import type { Answer } from "../src/phone-check/worker";
 
 // The model returns 300 rows; the Mac reference keeps only the surest ones.
@@ -87,6 +88,13 @@ describe("useless answers", () => {
 describe("downloads", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("uses the runtime that Safari can keep in memory when the browser has it", () => {
+    vi.stubGlobal("WebAssembly", { Suspending: class {} });
+    expect(engine.runtime().file).toContain("jspi");
+    vi.stubGlobal("WebAssembly", {});
+    expect(engine.runtime()).toEqual({ name: "asyncify", file: "/runtime/ort.webgpu.min.mjs" });
+  });
+
   it("explains how to get missing model files", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
     await expect(engine.download("/models/missing.onnx", 1, "unused", () => {})).rejects.toThrow("node scripts/get-models.mjs");
@@ -109,7 +117,7 @@ describe("downloads", () => {
 
 describe("startClient", () => {
   afterEach(() => void (vi.unstubAllGlobals(), vi.restoreAllMocks(), vi.useRealTimers()));
-  const models = { halfPrecision: true, sample: reference, findBoxes: async () => 0, tap: async () => [] };
+  const models = { halfPrecision: true, runtime: "JSPI", sample: reference, speeds: async () => [], findBoxes: async () => 0, tap: async () => [] };
   const file = { url: "/model", size: 16e6, sent: 16e6 };
   function workerThatSays(answer: (id: number) => Answer) {
     vi.stubGlobal("Worker", class {
@@ -185,7 +193,7 @@ describe("startClient", () => {
   });
 
   it("refuses work after the worker has stopped, and gives up on one that never answers", async () => {
-    workerThatSays((id) => ({ id, result: { halfPrecision: true, sample: reference, downloads: [] } }));
+    workerThatSays((id) => ({ id, result: { halfPrecision: true, runtime: "JSPI", sample: reference, downloads: [] } }));
     const stopped = (await startClient(() => {})).client;
     crash("crashed");
     const picture = frame();
@@ -211,12 +219,42 @@ describe("startClient", () => {
   });
 
   it("counts the whole start of a worker that works", async () => {
-    workerThatSays((id) => ({ id, result: { halfPrecision: true, sample: reference, downloads: [file] } }));
+    workerThatSays((id) => ({ id, result: { halfPrecision: true, runtime: "JSPI", sample: reference, downloads: [file] } }));
     const { client, workerError } = await startClient(() => {});
     expect(workerError).toBeUndefined();
     expect(client.where).toBe("worker");
     expect(client.megabytes).toBeCloseTo(16);
     expect(client.seconds).toBeGreaterThan(0.025);
+  });
+});
+
+describe("startClue", () => {
+  afterEach(() => void vi.useRealTimers());
+  function visit(saved: Map<string, string>) {
+    let leave = () => {};
+    const store = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) };
+    const clue = startClue(store, { addEventListener: (_: string, listener: unknown) => void (leave = listener as () => void) } as unknown as Window);
+    return { clue, leave: () => leave() };
+  }
+  it("tells the next visit what the page was doing when the browser ended it", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+    const saved = new Map<string, string>();
+    const first = visit(saved).clue;
+    expect(first.ended).toBeUndefined();
+    first.now("loading");
+    first.now("testing");
+    vi.advanceTimersByTime(12_000);
+    expect(visit(saved).clue.ended).toBe("testing, 12 s in");
+    expect(visit(saved).clue.ended).toBeUndefined();
+  });
+  it("says nothing after a normal reload", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+    const saved = new Map<string, string>();
+    const { clue, leave } = visit(saved);
+    clue.now("testing");
+    leave();
+    vi.advanceTimersByTime(5000);
+    expect(visit(saved).clue.ended).toBeUndefined();
   });
 });
 
@@ -279,7 +317,7 @@ describe("measure", () => {
       stop: () => {},
     };
     let calls = 0;
-    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => Array.isArray(found) ? found[calls++ % found.length] : found), tap: () => wait(tapMs).then(() => print) } as unknown as Client;
+    const client = { boxes: () => wait(performance.now() >= slowBoxAt ? ((slowBoxAt = Infinity), 2150) : boxMs).then(() => Array.isArray(found) ? found[calls++ % found.length] : found), tap: () => wait(tapMs).then(() => print), speeds: async () => [] } as unknown as Client;
     const result = measure(client, camera, () => {});
     await vi.advanceTimersByTimeAsync(40_000);
     return result;
@@ -343,11 +381,13 @@ describe("report", () => {
     megabytes: 54.96,
     seconds: 8,
     halfPrecision: true,
+    runtime: "JSPI",
+    speeds: async () => [],
     sample,
     boxes: async () => 0,
     tap: async () => [],
   });
-  const measured = { seconds: [12, 9, 11], modelSeconds: [15, 13, 14], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, withBoxes: 1, brokenPrints: 0, brokenBoxes: 0, camera: "1280 x 720" };
+  const measured = { seconds: [12, 9, 11], modelSeconds: [15, 13, 14], boxTimes: [80, 90], tapTimes: [120], mostBoxes: 4, withBoxes: 1, brokenPrints: 0, brokenBoxes: 0, speeds: [{ size: 448, ms: 61.4 }, { size: 320, ms: 40 }], camera: "1280 x 720" };
 
   it("rejects invalid startup answers even when their comparison would pass", () => {
     const tiny = reference.fingerprint.map((value) => value * 1e-9);
@@ -356,38 +396,48 @@ describe("report", () => {
     const extra: Box[] = [...reference.boxes, [-100, 0.5, 0.5, 0, 0]];
     expect(boxesWork(extra, reference.boxes.length)).toBe(false);
     expect(boxGap(extra, reference.boxes)).toEqual({ score: 0, place: 0 });
-    const text = report(client({ fingerprint: tiny, boxes: extra }), undefined, measured, "test");
+    const text = report(client({ fingerprint: tiny, boxes: extra }), undefined, measured, undefined, "test");
     expect(text).toContain("Same fingerprint as the Mac: NO");
     expect(text).toContain("Same boxes as the Mac: NO");
   });
 
   it("says yes only when the phone gives the Mac's answer", () => {
-    const right = report(client(reference), undefined, measured, "test");
+    const right = report(client(reference), undefined, measured, undefined, "test");
     expect(right).toContain("Same fingerprint as the Mac: yes");
     expect(right).toContain("Same boxes as the Mac: yes");
     const flipped = { fingerprint: reference.fingerprint.map((v, i) => (i % 2 ? v : -v)), boxes: reference.boxes.map(([score, x, ...rest]): Box => [score, x + 0.3, ...rest]) };
     const broken = { fingerprint: reference.fingerprint.map(() => NaN), boxes: reference.boxes.map((): Box => [NaN, NaN, NaN, NaN, NaN]) };
     for (const sample of [flipped, broken]) {
-      const wrong = report(client(sample), undefined, measured, "test");
+      const wrong = report(client(sample), undefined, measured, undefined, "test");
       expect(wrong).toContain("Same fingerprint as the Mac: NO");
       expect(wrong).toContain("Same boxes as the Mac: NO");
     }
   });
 
   it("does not call the speed proven when nothing was boxed, or nothing was measured", () => {
-    const empty = report(client(reference), undefined, { ...measured, mostBoxes: 0, withBoxes: 0, tapTimes: [] }, "test");
+    const empty = report(client(reference), undefined, { ...measured, mostBoxes: 0, withBoxes: 0, tapTimes: [] }, undefined, "test");
     expect(empty).toContain("NOT PROVEN");
     expect(empty).not.toContain("Goal: 10");
     expect(empty).toContain("From tap to fingerprint, waiting included: not measured");
     expect(empty).not.toContain("NaN");
-    const missing = report(client(reference), undefined, { ...measured, seconds: [], modelSeconds: [], boxTimes: [], tapTimes: [], mostBoxes: 0, withBoxes: 0 }, "test");
+    const missing = report(client(reference), undefined, { ...measured, seconds: [], modelSeconds: [], boxTimes: [], tapTimes: [], mostBoxes: 0, withBoxes: 0 }, undefined, "test");
     expect(missing).toContain("Box updates per second: not measured. NOT PROVEN");
     expect(missing).toContain("Box model runs per second: not measured");
     expect(missing).not.toMatch(/NaN|Infinity|Goal: 10/);
   });
 
+  it("says when the browser hid the download size, and when it ended the page earlier", () => {
+    const kept = report({ ...client(reference), megabytes: 0 }, undefined, measured, "testing, 12 s in", "test");
+    expect(kept).toContain("Loading: size not told by this browser, in 8.0 s");
+    expect(kept).toContain("Page ended by the browser before this: testing, 12 s in");
+    const fresh = report(client(reference), undefined, measured, undefined, "test");
+    expect(fresh).toContain("Loading: 55.0 MB in all");
+    expect(fresh).toContain("Page ended by the browser before this: no");
+    expect(fresh).toContain("448: 61 ms, 320: 40 ms");
+  });
+
   it("shows the middle and the worst second, and why the worker failed", () => {
-    const text = report(client(reference), "no graphics chip", measured, "test");
+    const text = report(client(reference), "no graphics chip", measured, undefined, "test");
     expect(text).toContain("Box updates per second: 11 (middle), 9 (worst)");
     expect(text).toContain("Box model runs per second: 14 (middle), 13 (worst)");
     expect(text).toContain("worker failed: no graphics chip");

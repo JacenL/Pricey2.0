@@ -1,10 +1,12 @@
-import { startEngine, type Engine, type Found, type OnProgress, type Sample } from "./engine";
+import { startEngine, type Engine, type Found, type OnProgress, type Sample, type Speed } from "./engine";
 import { downloads, totalMegabytes, type Download } from "./numbers";
 import type { Answer, Started } from "./worker";
 
 type Models = {
   halfPrecision: boolean;
+  runtime: string;
   sample: Sample;
+  speeds(): Promise<Speed[]>;
   boxes(frame: ImageBitmap): Promise<Found>;
   tap(frame: ImageBitmap): Promise<number[]>;
 };
@@ -57,7 +59,7 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
       ask?.done(data.result);
     }
   };
-  const ask = <T>(job: "start" | "boxes" | "tap", frame?: ImageBitmap) =>
+  const ask = <T>(job: "start" | "speeds" | "boxes" | "tap", frame?: ImageBitmap) =>
     new Promise<T>((done, fail) => {
       if (stopped) {
         frame?.close();
@@ -69,7 +71,7 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
         fail,
       });
       try {
-        worker.postMessage({ id, job, frame }, frame ? [frame] : []);
+        worker.postMessage(frame ? { id, job, frame } : { id, job }, frame ? [frame] : []);
       } catch (error) {
         waiting.delete(id);
         frame?.close();
@@ -79,9 +81,9 @@ async function inWorker(onProgress: OnProgress, files: Download[]): Promise<Mode
   try {
     const started = await ask<Started>("start");
     files.push(...started.downloads);
-    const picture = <T>(job: "boxes" | "tap", frame: ImageBitmap) =>
+    const picture = <T>(job: "speeds" | "boxes" | "tap", frame?: ImageBitmap) =>
       withinTime(() => ask<T>(job, frame), () => stop("the models stopped answering"));
-    return { halfPrecision: started.halfPrecision, sample: started.sample, boxes: (frame) => picture("boxes", frame), tap: (frame) => picture("tap", frame) };
+    return { halfPrecision: started.halfPrecision, runtime: started.runtime, sample: started.sample, speeds: () => picture("speeds"), boxes: (frame) => picture("boxes", frame), tap: (frame) => picture("tap", frame) };
   } catch (error) {
     worker.terminate();
     throw error;
@@ -92,7 +94,9 @@ function onPage(engine: Engine): Models {
   const closing = <T>(frame: ImageBitmap, work: () => Promise<T>) => withinTime(work).finally(() => frame.close());
   return {
     halfPrecision: engine.halfPrecision,
+    runtime: engine.runtime,
     sample: engine.sample,
+    speeds: () => withinTime(engine.speeds),
     boxes: (frame) => closing(frame, () => engine.findBoxes(frame)),
     tap: (frame) => closing(frame, () => engine.tap(frame)),
   };
