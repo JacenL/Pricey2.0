@@ -322,15 +322,16 @@ describe("startClient", () => {
 });
 
 describe("startClue", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] }));
   afterEach(() => void vi.useRealTimers());
   function visit(saved: Map<string, string>) {
-    let leave = () => {};
+    const page = new EventTarget();
+    const fire = (type: string, persisted = false) => page.dispatchEvent(Object.assign(new Event(type), { persisted }));
     const store = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value), removeItem: (key: string) => void saved.delete(key) };
-    const clue = startClue(store, { addEventListener: (_: string, listener: unknown) => void (leave = listener as () => void) } as unknown as Window);
-    return { clue, leave: () => leave() };
+    const clue = startClue(store, page as unknown as Window);
+    return { clue, fire, leave: (persisted = false) => fire("pagehide", persisted), back: () => fire("pageshow", true) };
   }
   it("tells the next visit what the page was doing when the browser ended it", () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
     const saved = new Map<string, string>();
     const first = visit(saved).clue;
     expect(first.ended).toBeUndefined();
@@ -341,13 +342,112 @@ describe("startClue", () => {
     expect(visit(saved).clue.ended).toBeUndefined();
   });
   it("says nothing after a normal reload", () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
     const saved = new Map<string, string>();
     const { clue, leave } = visit(saved);
     clue.now("testing");
     leave();
     vi.advanceTimersByTime(5000);
     expect(visit(saved).clue.ended).toBeUndefined();
+  });
+
+  it.each([false, true])("leaves no crash note or timer while the page stays away (cached: %s)", (persisted) => {
+    const saved = new Map<string, string>();
+    const { clue, leave } = visit(saved);
+    clue.now("showing the results");
+    vi.advanceTimersByTime(2000);
+    leave(persisted);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(10_000);
+    expect(visit(saved).clue.ended).toBeUndefined();
+  });
+
+  it("restores the current step and its timer after Back, without resetting when the step began", () => {
+    const saved = new Map<string, string>();
+    const { clue, leave, back } = visit(saved);
+    clue.now("loading");
+    vi.advanceTimersByTime(1000);
+    clue.now("showing an error");
+    vi.advanceTimersByTime(2000);
+    leave(true);
+    vi.advanceTimersByTime(5000);
+    back();
+    expect(saved.get("phone-check")).toBe("showing an error, 7 s in");
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(3000);
+    expect(visit(saved).clue.ended).toBe("showing an error, 10 s in");
+  });
+
+  it("keeps one timer through repeated cached returns and clears it when leaving again", () => {
+    const saved = new Map<string, string>();
+    const { clue, leave, back } = visit(saved);
+    clue.now("testing");
+    for (let i = 0; i < 2; i++) {
+      leave(true);
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(1000);
+      back();
+      back();
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(1000);
+      expect(saved.get("phone-check")).toBe(`testing, ${(i + 1) * 2} s in`);
+    }
+    leave();
+    vi.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(visit(saved).clue.ended).toBeUndefined();
+  });
+
+  it("does not invent a step on initial pageshow or Back before anything started", () => {
+    const saved = new Map<string, string>();
+    const { clue, leave, back, fire } = visit(saved);
+    fire("pageshow");
+    leave(true);
+    back();
+    back();
+    expect(saved.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    clue.now("loading");
+    expect(saved.get("phone-check")).toBe("loading, 0 s in");
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it.each(["switching tabs", "locking the phone"])("keeps the last note if the browser ends the page while hidden after %s", () => {
+    const saved = new Map<string, string>();
+    const { clue, fire } = visit(saved);
+    clue.now("testing");
+    vi.advanceTimersByTime(2000);
+    fire("blur");
+    fire("visibilitychange");
+    // A suspended page may get no more timer ticks and no pagehide before being ended.
+    expect(saved.get("phone-check")).toBe("testing, 2 s in");
+    expect(visit(saved).clue.ended).toBe("testing, 2 s in");
+  });
+
+  it("keeps recording when a hidden page becomes visible without leaving", () => {
+    const saved = new Map<string, string>();
+    const { clue, fire } = visit(saved);
+    clue.now("loaded and waiting");
+    fire("visibilitychange");
+    fire("visibilitychange");
+    fire("focus");
+    fire("pageshow");
+    vi.advanceTimersByTime(3000);
+    expect(saved.get("phone-check")).toBe("loaded and waiting, 3 s in");
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("does not let a late step update recreate the note after leaving", () => {
+    const saved = new Map<string, string>();
+    const { clue, leave, back } = visit(saved);
+    clue.now("loading");
+    leave(true);
+    clue.now("loaded and waiting");
+    vi.advanceTimersByTime(3000);
+    expect(saved.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    back();
+    expect(saved.get("phone-check")).toBe("loaded and waiting, 3 s in");
+    expect(vi.getTimerCount()).toBe(1);
   });
 });
 
