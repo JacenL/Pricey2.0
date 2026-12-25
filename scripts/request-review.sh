@@ -6,6 +6,7 @@ set -euo pipefail
 branch="${1:?Usage: request-review.sh BRANCH codex|claude|agy [effort]}"
 reviewer="${2:?Name the reviewer: codex, claude or agy}"
 effort="${3:-medium}"  # agy uses its own saved setting
+scripts=$(cd "$(dirname "$0")" && pwd)
 git fetch -q origin
 commit=$(git rev-parse --verify "origin/$branch^{commit}")
 work=$(mktemp -d)
@@ -38,7 +39,7 @@ case "$(grep -v '^[[:space:]]*$' "$report" | tail -n 1)" in
 esac
 # The report is public, so take out folder names from the owner's Mac.
 public="$work/public.md"
-sed -e 's#file://##g' -e "s#/private$dir/##g" -e "s#$dir/##g" -e 's#/Users/[^/ )]*#~#g' "$report" > "$public"
+"$scripts/clean-report.sh" "$work" < "$report" > "$public"
 gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$public"
 gh api "repos/{owner}/{repo}/statuses/$commit" --silent \
   -f state="$state" -f context=cross-review -f description="Reviewed by $reviewer"
