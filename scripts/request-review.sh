@@ -36,7 +36,10 @@ case "$(grep -v '^[[:space:]]*$' "$report" | tail -n 1)" in
   "VERDICT: fail") state=failure ;;
   *) echo "No clear verdict, so nothing was posted. Report: $report" >&2; exit 1 ;;
 esac
-gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$report"
+# The report is public, so take out folder names from the owner's Mac.
+public="$work/public.md"
+sed -e 's#file://##g' -e "s#/private$dir/##g" -e "s#$dir/##g" -e 's#/Users/[^/ )]*#~#g' "$report" > "$public"
+gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$public"
 gh api "repos/{owner}/{repo}/statuses/$commit" --silent \
   -f state="$state" -f context=cross-review -f description="Reviewed by $reviewer"
-cat "$report"
+cat "$public"
