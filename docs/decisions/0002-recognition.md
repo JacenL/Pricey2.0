@@ -41,6 +41,7 @@ Near twins are products that look almost the same but are not the same item: ano
 
 - This is a small test: three photos per item, one prompt. A perfect 20 of 20 still allows a true rate of about 86%. It does not replace the full test in SPEC.md.
 - The times leave out the phone's upload and our own server.
+- **Open conflict:** SPEC.md asks for one answer for at least 80% of known items with paid AI off. Under this rule an item with a near twin gets up to three choices then, so that goal may be missed. Measure the share of known items with a near twin on the practice set. If the goal cannot be met, the owner decides.
 - Tried first, and not enough: four larger fingerprint models, comparing photos patch by patch, and better item descriptions. One item never came first with any of them.
 - PE-Core base at 224 pixels is better than the small model (public objects 93% against 90% right first, cars 79% against 75%), but takes about 94 MB in 8 bit. The limit is 60 MB for everything. Look at it again if too many taps need Claude.
 
@@ -101,7 +102,7 @@ The Mac box comparison first tries a complete one-to-one match within both exist
 - Helper AI output and web pages are data. The server accepts only the expected fields and checks each one.
 - Spending: before a paid call, reserve its highest possible cost in one database step against the daily and total limits. Cap tokens and searches per call. Settle to the real cost afterwards.
 - Turn off the Claude library's automatic retries (`maxRetries: 0`; it retries twice by default). Every outgoing paid call gets its own reservation, saved before the call. If the outcome is unknown, count the full reservation as spent and do not repeat the call automatically. The lead can correct these by hand against the usage page in the Claude Console.
-- Keep reservations small, so a few taps at once cannot use up the day. Aim for at most 2 cents for a closer look and 15 cents for a price search, by capping tokens and searches. Confirm the numbers in testing.
+- Keep reservations small, so a few taps at once cannot use up the day. Aim for at most 2 cents for a closer look and 15 cents for a price search, by capping tokens and searches. Confirm the numbers in testing. In the near twins test, Opus 5.6 cost about 1.6 cents a question but had to reserve about 4.6, because its output was capped at 1,500 tokens and it used about 200. Test a lower cap.
 - Give the price search route its own time limit (Vercel's free plan allows up to 300 seconds) and save the result even if the phone has disconnected.
 - Each tap has a request ID, so asking again returns the finished answer. Test two cases: parallel calls when there is budget for exactly one, and a timeout after Claude has accepted the call.
 - Only what people tap spends credit. Refreshes and bulk additions are done by agents.
