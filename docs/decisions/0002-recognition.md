@@ -4,7 +4,7 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 ## Decision
 1. A small detector in the browser draws the boxes and says what kind of thing each is. If someone taps where there is no box, the phone looks again around the tap for one clear item. No clear item, or the tap is on a person, pet or background: nothing is matched or sent. Unknown kind: ask before sending a picture (S2.3, S2.6).
 2. On a tap, the browser computes a fingerprint of the crop and sends only those numbers to the server.
-3. The server finds the nearest known looks in Postgres. The answer counts only if it is close enough on its own AND clearly ahead of the next look (S3.1). Versions of the same look never compete with each other. Both thresholds are tuned on the practice set, including things outside the database (S1.4).
+3. The server finds the nearest known looks in Postgres. The answer counts only if it is close enough on its own AND clearly ahead of the next look (S3.1). Versions of the same look never compete with each other. Both thresholds are tuned on the practice set, including things outside the database (S1.4). An item with a near twin never gets an instant answer: it goes to step 4 (see "Near twins").
 4. No clear winner: the browser covers faces and plates and sends the crop. The server gives Claude the nearest known looks, plus the names of up to 20 discovered items of the same kind that have a source, and asks it to choose one or name a new maker, model and version (S3.2, S3.4). It may answer "version not known", and must when the version cannot be seen. This step has no web search.
 5. Named but no price: the server first checks whether the same maker, model and version is already saved, ignoring spelling differences such as spaces and capitals. If not, the person confirms the name, and only then a separate call searches the web using those three fields. It checks the sources and saves the item as discovered (S3.3, S5.3, S5.5).
 
@@ -19,7 +19,30 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 - Whether the models chosen below reach the targets on the owner's own items, and on watches, sneakers and electronics, which are untested.
 - If fingerprints made on the phone are not good enough: run a larger model on our own server. The picture would then reach our server, not an AI company, and would not be kept. That changes S3.1, so the owner decides.
 - Which tools find faces and license plates, their size, and how many they miss (S1.7). A general object detector does not know either.
-- Which Claude model. Test Haiku 5.5, Sonnet 5.6 and Opus 5.6 on the same photos and use the cheapest that meets the accuracy targets.
+- How many taps will need Claude. That depends on how many items have a near twin, and it decides how long the credit lasts.
+
+## Near twins (25 December 2026)
+Near twins are products that look almost the same but are not the same item: another generation, version or size. Examples: two generations of the same car, or a phone and its larger version.
+
+**Decision (agreed with the owner):**
+- The phone answers alone only when the best match has no near twin.
+- Claude Opus 5.6 at low effort decides between near twins. It gets the crop and the five nearest looks, with two photos each, and may answer "none" or "unsure".
+- If Claude is not sure, or paid calls are paused, the app shows up to three choices (S3.5).
+- A near twin counts even when it is not in the database. Whoever adds an item also records whether look-alike versions of it exist.
+
+**The test:** 27 photos of nine of the owner's items, matched against product photos of those items and 18 look-alikes among 1,149 items. In 33 more questions the right product was left out. The phone's five nearest looks held the right one in 25 of the 27.
+
+| | Answered | Right when answered | Refused when missing | Middle time | Cost per question |
+|---|---|---|---|---|---|
+| Phone alone | 5 of 27 | 3 of 5 | 23 of 33 | | none |
+| Haiku 5.5, medium effort | 18 of 27 | 17 of 18 | 25 of 33 | 3.8 s | $0.0006 |
+| Sonnet 5.6, low effort | 15 of 27 | 15 of 15 | 33 of 33 | 3.4 s | $0.009 |
+| Opus 5.6, low effort | 20 of 27 | 20 of 20 | 33 of 33 | 2.1 s | $0.016 |
+
+- This is a small test: three photos per item, one prompt. A perfect 20 of 20 still allows a true rate of about 86%. It does not replace the full test in SPEC.md.
+- The times leave out the phone's upload and our own server.
+- Tried first, and not enough: four larger fingerprint models, comparing photos patch by patch, and better item descriptions. One item never came first with any of them.
+- PE-Core base at 224 pixels is better than the small model (public objects 93% against 90% right first, cars 79% against 75%), but takes about 94 MB in 8 bit. The limit is 60 MB for everything. Look at it again if too many taps need Claude.
 
 ## Models to try on the phone (measured on a Mac, 25 December 2026)
 - Boxes: D-FINE small trained on Objects365, 16 MB. It knows 365 kinds of things, including watches, sneakers, headphones, cameras, laptops, phones, tablets and cars. Its code is Apache 2.0. The Objects365 site offers the dataset "for the academic purpose only", so this suits a free hobby project but must be looked at again before any commercial use. Fallback: D-FINE nano trained on COCO, 5 to 8 MB, which knows only 80 kinds.
