@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { followCamera, type Camera } from "../src/phone-check/camera";
 import type { Client } from "../src/phone-check/client";
-import { agreement, largestGap, percentile, updatesPerSecond } from "../src/phone-check/numbers";
-import reference from "../src/phone-check/reference.json";
-import { report } from "../src/phone-check/run";
+import { agreement, boxGap, megabytesDownloaded, percentile, updatesPerSecond, type Box } from "../src/phone-check/numbers";
+import stored from "../src/phone-check/reference.json";
+import { measure, report } from "../src/phone-check/run";
+
+const reference = { fingerprint: stored.fingerprint, boxes: stored.boxes as Box[] };
 
 describe("numbers", () => {
   it("finds the middle and the 95% value without changing the list", () => {
@@ -25,12 +28,103 @@ describe("numbers", () => {
   });
 });
 
-describe("largestGap", () => {
-  it("finds the biggest difference, and never calls broken or missing answers equal", () => {
-    expect(largestGap([1, 5], [1.5, 4])).toBe(1);
-    expect(largestGap([NaN, 1], [1, 1])).toBeNaN();
-    expect(largestGap([], [])).toBeNaN();
-    expect(largestGap([1], [1, 2])).toBeNaN();
+describe("boxGap", () => {
+  const boxes: Box[] = [[2, 0.5, 0.5, 0.2, 0.2], [1, 0.1, 0.1, 0.1, 0.1]];
+  it("accepts equal boxes in another order", () => {
+    expect(boxGap([boxes[1]!, boxes[0]!], boxes)).toEqual({ score: 0, place: 0 });
+  });
+  it("notices a box in the wrong place, even when the scores match", () => {
+    expect(boxGap([[2, 0.9, 0.5, 0.2, 0.2], boxes[1]!], boxes).place).toBeCloseTo(0.4);
+  });
+  it("never calls broken or missing boxes equal", () => {
+    expect(boxGap(boxes.map(([score]) => [score, NaN, NaN, NaN, NaN]), boxes).place).toBeNaN();
+    expect(boxGap([], boxes).score).toBeNaN();
+  });
+});
+
+describe("megabytesDownloaded", () => {
+  it("counts the page itself and everything it loaded", () => {
+    const entries: Record<string, object[]> = { navigation: [{ encodedBodySize: 1e6 }], resource: [{ encodedBodySize: 2e6 }, { encodedBodySize: 5e5 }, {}] };
+    expect(megabytesDownloaded({ getEntriesByType: (type) => entries[type] ?? [] })).toBeCloseTo(3.5);
+  });
+});
+
+describe("followCamera", () => {
+  function fakeVideo() {
+    let next: (() => void) | undefined;
+    return {
+      videoWidth: 1280,
+      videoHeight: 720,
+      requestVideoFrameCallback: (call: () => void) => ((next = call), 1),
+      cancelVideoFrameCallback: vi.fn(),
+      deliver: () => next?.(),
+    };
+  }
+  beforeEach(() => void vi.stubGlobal("createImageBitmap", vi.fn(async () => ({}))));
+  afterEach(() => void (vi.unstubAllGlobals(), vi.useRealTimers()));
+
+  it("hands out each camera picture once, and waits for the next one", async () => {
+    const video = fakeVideo();
+    const camera = followCamera(video as unknown as HTMLVideoElement);
+    video.deliver();
+    await camera.nextPicture();
+    let second = false;
+    const waiting = camera.nextPicture().then(() => (second = true));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(second).toBe(false);
+    video.deliver();
+    await waiting;
+    expect(camera.delivered()).toBe(2);
+  });
+
+  it("gives up when the camera stops", async () => {
+    vi.useFakeTimers();
+    const camera = followCamera(fakeVideo() as unknown as HTMLVideoElement);
+    const waiting = expect(camera.nextPicture()).rejects.toThrow("stopped sending");
+    await vi.advanceTimersByTimeAsync(5000);
+    await waiting;
+  });
+});
+
+describe("measure", () => {
+  const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** A camera with a fixed number of pictures a second, and models with fixed times. */
+  async function run(perSecond: number, boxMs: number, tapMs: number) {
+    const gap = 1000 / perSecond;
+    let used = -1;
+    const picture = {} as ImageBitmap;
+    const camera: Camera = {
+      size: "test",
+      delivered: () => Math.floor(performance.now() / gap),
+      currentPicture: async () => picture,
+      async nextPicture() {
+        while (Math.floor(performance.now() / gap) === used) await wait(1);
+        used = Math.floor(performance.now() / gap);
+        return picture;
+      },
+      stop: () => {},
+    };
+    const client = { boxes: () => wait(boxMs).then(() => 1), tap: () => wait(tapMs).then(() => [1]) } as unknown as Client;
+    const result = measure(client, camera, () => {});
+    await vi.advanceTimersByTimeAsync(40_000);
+    return result;
+  }
+
+  it("cannot report more updates than the camera delivers", async () => {
+    const slow = await run(5, 50, 20);
+    expect(percentile(slow.seconds, 0.5)).toBeLessThanOrEqual(5);
+    expect(slow.camera).toContain("5 pictures a second");
+    expect(percentile((await run(30, 50, 20)).seconds, 0.5)).toBeGreaterThanOrEqual(14);
+  });
+
+  it("counts the wait for the boxes as part of a tap", async () => {
+    const { tapTimes } = await run(30, 90, 470);
+    expect(tapTimes.length).toBeGreaterThanOrEqual(13);
+    expect(Math.min(...tapTimes)).toBeGreaterThanOrEqual(470);
+    expect(Math.max(...tapTimes)).toBeGreaterThan(500);
   });
 });
 
@@ -48,8 +142,8 @@ describe("report", () => {
     const right = report(client(reference), undefined, measured, "test");
     expect(right).toContain("Same fingerprint as the Mac: yes");
     expect(right).toContain("Same boxes as the Mac: yes");
-    const flipped = { fingerprint: reference.fingerprint.map((v, i) => (i % 2 ? v : -v)), boxes: reference.boxes.map((v) => v - 1) };
-    const broken = { fingerprint: reference.fingerprint.map(() => NaN), boxes: reference.boxes.map(() => NaN) };
+    const flipped = { fingerprint: reference.fingerprint.map((v, i) => (i % 2 ? v : -v)), boxes: reference.boxes.map(([score, x, ...rest]): Box => [score, x + 0.3, ...rest]) };
+    const broken = { fingerprint: reference.fingerprint.map(() => NaN), boxes: reference.boxes.map((): Box => [NaN, NaN, NaN, NaN, NaN]) };
     for (const sample of [flipped, broken]) {
       const wrong = report(client(sample), undefined, measured, "test");
       expect(wrong).toContain("Same fingerprint as the Mac: NO");

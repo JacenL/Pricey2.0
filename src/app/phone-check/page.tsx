@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { followCamera, type Camera } from "../../phone-check/camera";
 import { startClient, type Client } from "../../phone-check/client";
 import { measure, report, TEST_SECONDS } from "../../phone-check/run";
 
@@ -11,6 +12,7 @@ export default function PhoneCheck() {
   const started = useRef<{ client: Client; workerError?: string }>(undefined);
   const [step, setStep] = useState<Step>("start");
   const [text, setText] = useState("");
+  const [copied, setCopied] = useState("");
 
   function fail(error: unknown) {
     setStep("failed");
@@ -33,19 +35,32 @@ export default function PhoneCheck() {
     const view = video.current;
     if (!engine || !view) return;
     setStep("testing");
+    setCopied("");
     let stream: MediaStream | undefined;
+    let camera: Camera | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1280 } } });
       view.srcObject = stream;
       await view.play();
-      const measured = await measure(engine.client, view, (left) => setText(`${left} seconds left. Move the phone slowly.`));
+      camera = followCamera(view);
+      const measured = await measure(engine.client, camera, (left) => setText(`${left} seconds left. Move the phone slowly.`));
       setText(report(engine.client, engine.workerError, measured, navigator.userAgent));
       setStep("done");
     } catch (error) {
       fail(error);
     } finally {
+      camera?.stop();
       stream?.getTracks().forEach((track) => track.stop());
       view.srcObject = null;
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("Copied.");
+    } catch {
+      setCopied("Your phone did not allow copying. Take a screenshot instead.");
     }
   }
 
@@ -57,7 +72,8 @@ export default function PhoneCheck() {
       {(step === "ready" || step === "done") && <button onClick={test}>Start the {TEST_SECONDS} second test</button>}
       <video ref={video} muted playsInline hidden={step !== "testing"} style={{ width: "100%" }} />
       <pre role="status" style={{ whiteSpace: "pre-wrap" }}>{text}</pre>
-      {step === "done" && <button onClick={() => navigator.clipboard.writeText(text).catch(fail)}>Copy the results</button>}
+      {step === "done" && <button onClick={copy}>Copy the results</button>}
+      {step === "done" && <p role="status">{copied}</p>}
     </main>
   );
 }

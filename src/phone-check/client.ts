@@ -1,4 +1,5 @@
 import { startEngine, type Engine, type Loaded, type Sample } from "./engine";
+import { megabytesDownloaded } from "./numbers";
 import type { Answer } from "./worker";
 
 export type Client = {
@@ -33,6 +34,8 @@ async function inWorker(onProgress: (megabytes: number) => void): Promise<Client
     });
   try {
     const { loaded, sample } = await ask<{ loaded: Loaded; sample: Sample }>("start");
+    // A worker only sees its own downloads, so add the page's.
+    loaded.megabytes += megabytesDownloaded(performance);
     return { where: "worker", loaded, sample, boxes: (frame) => ask("boxes", frame), tap: (frame) => ask("tap", frame) };
   } catch (error) {
     worker.terminate();

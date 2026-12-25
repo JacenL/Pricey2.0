@@ -1,5 +1,6 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
+import { megabytesDownloaded, type Box } from "./numbers";
 
 const RUNTIME = "/runtime/ort.webgpu.min.mjs";
 const BOX_SIZE = 640;
@@ -36,7 +37,7 @@ export const madeUp = {
   boxes: () => Float32Array.from({ length: 3 * BOX_SIZE * BOX_SIZE }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
 };
 
-export type Sample = { fingerprint: number[]; boxes: number[] };
+export type Sample = { fingerprint: number[]; boxes: Box[] };
 
 /** Loads both models on the graphics chip. Works in a worker and on the page itself. */
 export async function startEngine(onProgress: (megabytes: number) => void) {
@@ -79,31 +80,34 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
   async function print(picture: Ort.Tensor) {
     return Array.from(only((await fingerprint.run({ pixel_values: picture })).embeds).data as Float32Array);
   }
-  /** How sure the model is of each possible box, surest first. Above 0 means more than 50%. */
-  async function boxScores(picture: Ort.Tensor) {
-    const logits = only((await boxes.run({ pixel_values: picture })).logits);
+  /** Every possible box, surest first. A score above 0 means more than 50% sure. */
+  async function allBoxes(picture: Ort.Tensor): Promise<Box[]> {
+    const answer = await boxes.run({ pixel_values: picture });
+    const logits = only(answer.logits);
+    const places = only(answer.pred_boxes).data as Float32Array;
     const [, rows = 0, kinds = 0] = logits.dims;
     const scores = logits.data as Float32Array;
-    const best = new Array<number>(rows).fill(-Infinity);
+    const found: Box[] = [];
     for (let row = 0; row < rows; row++) {
-      for (let kind = 0; kind < kinds; kind++) best[row] = Math.max(best[row]!, scores[row * kinds + kind]!);
+      let best = -Infinity;
+      for (let kind = 0; kind < kinds; kind++) best = Math.max(best, scores[row * kinds + kind]!);
+      found.push([best, places[row * 4]!, places[row * 4 + 1]!, places[row * 4 + 2]!, places[row * 4 + 3]!]);
     }
-    return best.sort((a, b) => b - a);
+    return found.sort((a, b) => b[0] - a[0]);
   }
   async function findBoxes(frame: ImageBitmap) {
     const all = { x: 0, y: 0, w: frame.width, h: frame.height };
-    return (await boxScores(pixels(frame, BOX_SIZE, all, 1 / 255, 0))).filter((score) => score > 0).length;
+    return (await allBoxes(pixels(frame, BOX_SIZE, all, 1 / 255, 0))).filter(([score]) => score > 0).length;
   }
 
   // The first run of each model is slow, because the graphics chip prepares itself.
   const sample: Sample = {
-    boxes: (await boxScores(new ort.Tensor("float32", madeUp.boxes(), [1, 3, BOX_SIZE, BOX_SIZE]))).slice(0, 50),
+    boxes: (await allBoxes(new ort.Tensor("float32", madeUp.boxes(), [1, 3, BOX_SIZE, BOX_SIZE]))).slice(0, 50),
     fingerprint: await print(new ort.Tensor("float32", madeUp.fingerprint(), [1, 3, PRINT_SIZE, PRINT_SIZE])),
   };
 
-  const network = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
   const loaded: Loaded = {
-    megabytes: network.reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1e6,
+    megabytes: megabytesDownloaded(performance),
     seconds: (performance.now() - began) / 1000,
     halfPrecision: adapter.features.has("shader-f16"),
   };
