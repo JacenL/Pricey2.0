@@ -19,27 +19,27 @@ export type Box = [score: number, x: number, y: number, w: number, h: number];
 export const BOX_ROWS = 300;
 
 /**
- * How far the boxes are from the expected ones, in sureness and in place. Each expected box is compared with
- * the closest one found, because nearly equal boxes may swap places. A found box that is surer than the
- * expected list goes must be on that list too. NaN means something is broken.
+ * How far the boxes are from the expected ones, in sureness and in place. Each expected box takes the closest
+ * one that is left, because nearly equal boxes may swap places. A box that is left over must not be surer than
+ * the expected list goes. NaN means something is broken.
  */
 export function boxGap(found: Box[], expected: Box[]): { score: number; place: number } {
-  if (found.length === 0 || expected.length === 0 || !found.flat().every(Number.isFinite)) return { score: NaN, place: NaN };
+  if (expected.length === 0 || found.length < expected.length || !found.flat().every(Number.isFinite)) return { score: NaN, place: NaN };
+  const left = [...found];
   const worst = { score: 0, place: 0 };
-  const least = Math.min(...expected.map(([score]) => score)) + 0.2;
-  const pairs: [Box, Box[]][] = [
-    ...expected.map((want): [Box, Box[]] => [want, found]),
-    ...found.filter(([score]) => score > least).map((box): [Box, Box[]] => [box, expected]),
-  ];
-  for (const [box, others] of pairs) {
-    const gaps = others.map((other) => ({
-      score: Math.abs(other[0] - box[0]),
-      place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(other[i]! - box[i]!))),
+  for (const want of expected) {
+    const gaps = left.map((box, at) => ({
+      at,
+      score: Math.abs(box[0] - want[0]),
+      place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(box[i]! - want[i]!))),
     }));
     const closest = gaps.reduce((a, b) => (b.score + b.place * 10 < a.score + a.place * 10 ? b : a));
+    left.splice(closest.at, 1);
     worst.score = Math.max(worst.score, closest.score);
     worst.place = Math.max(worst.place, closest.place);
   }
+  const tooSure = Math.max(...left.map(([score]) => score)) - Math.min(...expected.map(([score]) => score));
+  if (tooSure > 0.2) worst.score = Math.max(worst.score, tooSure);
   return worst;
 }
 

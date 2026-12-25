@@ -10,7 +10,7 @@ type Step = "start" | "loading" | "ready" | "testing" | "done" | "failed";
 
 export default function PhoneCheck() {
   const video = useRef<HTMLVideoElement>(null);
-  const started = useRef<{ client: Client; workerError?: string }>(undefined);
+  const started = useRef<Client>(undefined);
   const clue = useRef<ReturnType<typeof startClue>>(undefined);
   const [step, setStep] = useState<Step>("start");
   const [text, setText] = useState("");
@@ -38,9 +38,9 @@ export default function PhoneCheck() {
   }
 
   async function test() {
-    const engine = started.current;
+    const client = started.current;
     const view = video.current;
-    if (!engine || !view) return;
+    if (!client || !view) return;
     setStep("testing");
     clue.current?.now("testing");
     setCopied("");
@@ -51,8 +51,8 @@ export default function PhoneCheck() {
       view.srcObject = stream;
       await view.play();
       camera = followCamera(view);
-      const measured = await measure(engine.client, camera, (left) => setText(`${left} seconds left. Move the phone slowly.`));
-      setText(report(engine.client, engine.workerError, measured, clue.current?.ended, navigator.userAgent));
+      const measured = await measure(client, camera, (left) => setText(`${left} seconds left. Move the phone slowly.`));
+      setText(report(client, measured, clue.current?.ended, navigator.userAgent));
       clue.current?.now("showing the results");
       setStep("done");
     } catch (error) {

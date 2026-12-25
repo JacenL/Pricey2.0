@@ -1,6 +1,6 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { BOX_ROWS, boxesWork, percentile, type Box } from "./numbers";
+import { BOX_ROWS, boxesWork, type Box } from "./numbers";
 
 /**
  * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
@@ -9,13 +9,10 @@ import { BOX_ROWS, boxesWork, percentile, type Box } from "./numbers";
 export const runtime = () => ("Suspending" in WebAssembly ? { name: "JSPI", file: "/runtime/ort.jspi.min.mjs" } : { name: "asyncify", file: "/runtime/ort.webgpu.min.mjs" });
 // On 257 labelled photos, 448 finds as many things as the model's own 640, with half the work.
 const BOX_SIZE = 448;
-const SPEED_SIZES = [BOX_SIZE, 384, 320];
 const PRINT_SIZE = 384;
 
 /** How many things were found, or null when the model gave a useless answer. */
 export type Found = number | null;
-/** How long the box model alone takes for a picture of this size. */
-export type Speed = { size: number; ms: number };
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
 export async function download(url: string, bytes: number, sha256: string, onProgress: OnProgress) {
@@ -29,7 +26,7 @@ export async function download(url: string, bytes: number, sha256: string, onPro
     if (at + part.value.length > bytes) throw new Error(`${url} is larger than expected`);
     data.set(part.value, at);
     at += part.value.length;
-    onProgress(url, part.value.length);
+    onProgress(part.value.length);
   }
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data.subarray(0, at)));
   if (Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("") !== sha256) throw new Error(`${url} does not match its SHA-256`);
@@ -52,14 +49,14 @@ export async function loadRuntime(file: string): Promise<typeof Ort> {
 /** Fixed made-up pictures. Every device should give the same answers for them as the Mac did. */
 export const madeUp = {
   fingerprint: () => Float32Array.from({ length: 3 * PRINT_SIZE * PRINT_SIZE }, (_, i) => Math.sin(i / 97)),
-  boxes: (size = BOX_SIZE) => Float32Array.from({ length: 3 * size * size }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
+  boxes: () => Float32Array.from({ length: 3 * BOX_SIZE * BOX_SIZE }, (_, i) => 0.5 + 0.5 * Math.sin(i / 97)),
 };
 
-/** Called with each piece of a model file as it arrives. */
-export type OnProgress = (url: string, bytes: number) => void;
+/** Called with the size of each piece of a model file as it arrives. */
+export type OnProgress = (bytes: number) => void;
 export type Sample = { fingerprint: number[]; boxes: Box[] };
 
-/** Loads both models on the graphics chip. Works in a worker and on the page itself. */
+/** Loads both models on the graphics chip. Made for a worker, but nothing here needs one. */
 export async function startEngine(onProgress: OnProgress) {
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu;
   const adapter = await gpu?.requestAdapter();
@@ -130,22 +127,6 @@ export async function startEngine(onProgress: OnProgress) {
     runtime: runtime().name,
     sample,
     findBoxes,
-    /** The box model alone, without the camera, so we know what a smaller picture would gain. */
-    async speeds(): Promise<Speed[]> {
-      const speeds: Speed[] = [];
-      for (const size of SPEED_SIZES) {
-        const picture = new ort.Tensor("float32", madeUp.boxes(size), [1, 3, size, size]);
-        await allBoxes(picture); // The first run of a new size is slow.
-        const times: number[] = [];
-        for (let i = 0; i < 5; i++) {
-          const began = performance.now();
-          await allBoxes(picture);
-          times.push(performance.now() - began);
-        }
-        speeds.push({ size, ms: percentile(times, 0.5) });
-      }
-      return speeds;
-    },
     /** Fingerprint of the middle of the frame, as if someone had tapped it. */
     tap(frame: ImageBitmap) {
       const side = Math.min(frame.width, frame.height) / 2;

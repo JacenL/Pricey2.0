@@ -1,6 +1,5 @@
 import type { Camera } from "./camera";
 import type { Client } from "./client";
-import type { Speed } from "./engine";
 import { agreement, BOX_ROWS, boxesWork, boxGap, fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
 import type { Box } from "./numbers";
 import reference from "./reference.json";
@@ -8,7 +7,7 @@ import reference from "./reference.json";
 export const TEST_SECONDS = 30;
 const TAP_EVERY = 2000;
 
-export type Measured = { seconds: number[]; modelSeconds: number[]; boxTimes: number[]; tapTimes: number[]; mostBoxes: number; withBoxes: number; camera: string; brokenPrints: number; brokenBoxes: number; speeds: Speed[] };
+export type Measured = { seconds: number[]; modelSeconds: number[]; boxTimes: number[]; tapTimes: number[]; mostBoxes: number; withBoxes: number; camera: string; brokenPrints: number; brokenBoxes: number; };
 
 /** Finds boxes as fast as it can for 30 seconds, and pretends to tap every two seconds. */
 export async function measure(client: Client, camera: Camera, onSecond: (left: number) => void): Promise<Measured> {
@@ -65,8 +64,6 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     withBoxes: runs.length ? withBoxes / runs.length : 0,
     brokenPrints,
     brokenBoxes,
-    // Only extra information, so a failure here must not lose the test.
-    speeds: await client.speeds().catch(() => []),
     camera: `${camera.size}, ${pictures.toFixed(0)} pictures a second`,
   };
 }
@@ -77,7 +74,7 @@ const ms = (value: number) => (Number.isFinite(value) ? `${Math.round(value)} ms
 const ENOUGH = 0.8;
 const rate = (seconds: number[]) => seconds.length ? `${percentile(seconds, 0.5)} (middle), ${Math.min(...seconds)} (worst)` : "not measured";
 
-export function report(client: Client, workerError: string | undefined, m: Measured, ended: string | undefined, device: string): string {
+export function report(client: Client, m: Measured, ended: string | undefined, device: string): string {
   const same = fingerprintWorks(client.sample.fingerprint, reference.fingerprint.length)
     ? agreement(client.sample.fingerprint, reference.fingerprint) : NaN;
   const gap = boxesWork(client.sample.boxes, BOX_ROWS)
@@ -87,7 +84,6 @@ export function report(client: Client, workerError: string | undefined, m: Measu
     `Box updates per second: ${rate(m.seconds)}. ${proven ? "Goal: 10" : "NOT PROVEN, too few pictures had a box. Try again with more things in view."}`,
     `Box model runs per second: ${rate(m.modelSeconds)}`,
     `Time per box model run, waiting for the camera included: ${ms(percentile(m.boxTimes, 0.5))} (middle), ${ms(percentile(m.boxTimes, 0.95))} (95%)`,
-    `Box model alone, by picture size: ${m.speeds.map(({ size, ms: time }) => `${size}: ${ms(time)}`).join(", ") || "not measured"}`,
     `From tap to fingerprint, waiting included: ${ms(percentile(m.tapTimes, 0.5))} (middle), ${ms(percentile(m.tapTimes, 0.95))} (95%), ${m.tapTimes.length} taps. The database lookup is not included`,
     `Same fingerprint as the Mac: ${same > 0.999 ? "yes" : "NO"} (${Number.isFinite(same) ? same.toFixed(5) : "invalid answer"})`,
     `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (${Number.isFinite(gap.score) && Number.isFinite(gap.place) ? `largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)}` : "invalid answer"})`,
@@ -95,7 +91,7 @@ export function report(client: Client, workerError: string | undefined, m: Measu
     `Pictures with at least one box: ${Math.round(m.withBoxes * 100)}%. Most at once: ${m.mostBoxes}`,
     `Loading: ${client.sizeKnown ? `${client.megabytes.toFixed(1)} MB in all, page included,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
     `Page ended by the browser before this: ${ended ?? "no"}`,
-    `Runs in: ${client.where}${workerError ? ` (worker failed: ${workerError})` : ""}. Runtime: ${client.runtime}. Half precision: ${client.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
+    `Runtime: ${client.runtime}. Half precision: ${client.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
     `Device: ${device}`,
   ].join("\n");
 }
