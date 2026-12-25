@@ -1,14 +1,14 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { boxesWork, megabytesDownloaded, type Box } from "./numbers";
+import { boxesWork, type Box } from "./numbers";
 
 const RUNTIME = "/runtime/ort.webgpu.min.mjs";
 const BOX_SIZE = 640;
 const PRINT_SIZE = 384;
+const BOX_ROWS = 300;
 
 /** How many things were found, or null when the model gave a useless answer. */
 export type Found = number | null;
-export type Loaded = { megabytes: number; seconds: number; halfPrecision: boolean };
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
 async function download(url: string, bytes: number, sha256: string, onBytes: (count: number) => void) {
@@ -47,7 +47,6 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
   const adapter = await gpu?.requestAdapter();
   if (!adapter) throw new Error("no access to the graphics chip (WebGPU) here");
 
-  const began = performance.now();
   const ort: typeof Ort = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ RUNTIME);
   ort.env.wasm.wasmPaths = "/runtime/";
   ort.env.wasm.numThreads = 1;
@@ -100,7 +99,7 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
   async function findBoxes(frame: ImageBitmap): Promise<Found> {
     const all = { x: 0, y: 0, w: frame.width, h: frame.height };
     const found = await allBoxes(pixels(frame, BOX_SIZE, all, 1 / 255, 0));
-    return boxesWork(found) ? found.filter(([score]) => score > 0).length : null;
+    return boxesWork(found, BOX_ROWS) ? found.filter(([score]) => score > 0).length : null;
   }
 
   // The first run of each model is slow, because the graphics chip prepares itself.
@@ -109,13 +108,8 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
     fingerprint: await print(new ort.Tensor("float32", madeUp.fingerprint(), [1, 3, PRINT_SIZE, PRINT_SIZE])),
   };
 
-  const loaded: Loaded = {
-    megabytes: megabytesDownloaded(performance),
-    seconds: (performance.now() - began) / 1000,
-    halfPrecision: adapter.features.has("shader-f16"),
-  };
   return {
-    loaded,
+    halfPrecision: adapter.features.has("shader-f16"),
     sample,
     findBoxes,
     /** Fingerprint of the middle of the frame, as if someone had tapped it. */
