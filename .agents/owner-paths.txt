@@ -1,0 +1,8 @@
+.github/
+.claude/
+.agents/owner-paths.txt
+scripts/
+SPEC.md
+src/server/auth/
+src/server/spending/
+db/migrations/

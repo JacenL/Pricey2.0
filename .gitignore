@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.pnpm-store/
+notes/
+lead-setup.md
+private/
+.next/
+next-env.d.ts
+*.tsbuildinfo

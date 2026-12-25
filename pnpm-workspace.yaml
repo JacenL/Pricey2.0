@@ -1,0 +1,5 @@
+# Keep downloads inside the project, because the agents' sandboxes block the home folder.
+storeDir: .pnpm-store
+cacheDir: .pnpm-store/cache
+# A brand-new and possibly tampered package waits three days.
+minimumReleaseAge: 4320

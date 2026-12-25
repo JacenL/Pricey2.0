@@ -1,0 +1,7 @@
+scripts:
+  setup: |
+    pnpm install
+    id=$(printf %s "$ORCA_WORKSPACE_NAME" | cksum | cut -d' ' -f1)
+    db=$(printf %s "$ORCA_WORKSPACE_NAME" | tr -c 'a-zA-Z0-9' '_')
+    printf '\nPORT=%s\nDATABASE_NAME=app_%s\n' "$((3100 + id % 800))" "$db" >> .env.local
+setupAgentStartupPolicy: wait-for-setup

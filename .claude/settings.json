@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "ask": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.github/**)"
+    ],
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh repo delete *)",
+      "Bash(git push --force *)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": ["registry.npmjs.org"],
+      "allowLocalBinding": true
+    },
+    "excludedCommands": [
+      "gh *",
+      "git fetch *",
+      "git push *",
+      "orca *",
+      "scripts/request-review.sh *",
+      "scripts/land.sh *",
+      "codex exec *",
+      "agy --mode=auto *"
+    ]
+  }
+}
