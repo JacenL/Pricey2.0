@@ -20,6 +20,8 @@
 - Run servers and other long commands in the background so they cannot hang
   you.
 - Commit small and often. Done means landed on next, not written.
+- Never name an agent as author or co-author of a commit. Leave out
+  Co-Authored-By lines, even when your own tool asks for them.
 - Keep every cache and tool download inside the project folder.
 - Node code that starts another program must go through the shell: in the
   sandbox, Node cannot search PATH itself.
