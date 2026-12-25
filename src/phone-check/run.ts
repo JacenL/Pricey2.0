@@ -106,7 +106,7 @@ export function report(client: Client, m: Measured, ended: string | undefined, d
     `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (${Number.isFinite(gap.score) && Number.isFinite(gap.place) ? `largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)}` : "invalid answer"})`,
     `Useless answers: ${m.brokenBoxes} box answers, ${m.brokenPrints} fingerprints. Broken box answers count against the share below`,
     `Pictures with at least one box: ${Math.round(m.withBoxes * 100)}%. Most at once: ${m.mostBoxes}`,
-    `Loading: ${client.sizeKnown ? `${client.megabytes.toFixed(1)} MB in all, page included,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
+    `Loading: ${client.sizeKnown ? `${client.megabytes.toFixed(1)} MB reported by this browser,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
     `Page ended by the browser before this: ${ended ?? "no"}`,
     `Runtime: ${client.runtime}. Half precision: ${client.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,
     `Device: ${device}`,

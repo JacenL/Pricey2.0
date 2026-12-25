@@ -60,10 +60,12 @@ In the first version, two earlier tries ended with Safari reloading the page, on
 
 - Cause of the reloads, as far as we can tell: the browser runtime we used pauses WebAssembly with "asyncify". Safari's memory then grows until it ends the page, even when idle (WebKit bug 304810, ONNX Runtime issue 26827). Safari 27 has a newer way, JSPI, and the runtime has a build for it. The page now uses that build when the browser can, and the reloads were gone in the next test. We changed two things at once, so the picture size may have helped too. Older Safari versions still get the old build and may crash.
 - Boxes are now found in a 448 pixel picture instead of 640. On 257 labelled objects in cluttered photos, a box that fits was found (at least 30% sure) for 67% at 640, 68% at 512, 70% at 448, 57% at 384 and 42% at 320. On the Mac, 448 takes 19 ms instead of 31. On the iPhone the model alone takes 74 ms at 448, 63 at 384 and 51 at 320.
-- Safari does not tell the size of files it already has, so the download size comes from the Mac: 54.4 MB with gzip, everything included.
+- Safari does not tell the size of files it already has. The whole download from the Vercel test site, measured in desktop Chromium at `e9d202f`, is 44.0 MB. The earlier 54.4 MB measurement, everything included, came from the Mac using gzip, which compresses less.
 - Half precision does not help the box model: on the graphics chip it was wrong in every mix we tried, and slower in most.
 
 The test page rechecks the clock after waiting for a camera picture: a due tap takes priority over a new box run, and no box run starts at or after 30 seconds. Taps due before the end still count when their answers arrive late. Failures after the end preserve the measurements already collected; failed late taps count as useless fingerprints.
+
+The saved crash note follows the displayed activity, including starting the camera, showing results and showing an error. A failure followed by the browser ending the page must not be counted as a crash during loading or testing. Reported download sizes are only the sizes the browser disclosed; they do not prove that page scripts were included.
 
 Runtime JavaScript and WebAssembly downloads report arriving bytes, just like model files. A full minute without new bytes still ends a stuck load, including runtime setup. Loaded JavaScript uses temporary object URLs and WebAssembly uses the downloaded bytes directly, so the runtime does not silently download them again. The progress text reports bytes received without a fixed total, since the two runtime builds differ in size and compression.
 
@@ -85,7 +87,7 @@ The Mac box comparison first tries a complete one-to-one match within both exist
 Not in git, and not behind a server route. The page downloads a fixed version of each file and checks its SHA-256 before using it. Both files are our own compressed copies of public Apache 2.0 models, so they have a public home of their own: the release `models-1` of this repo, with the licences and a note of what we changed. A clean local build has no model files. Run `node scripts/get-models.mjs` to copy them into the site, then reload the page. The page cannot read release files directly. Never replace a file in a release: make a new release, so older copies of the site keep working. These files are public, so the password rule in 0004 does not cover them.
 
 ## Speed and size
-- Download budget before the first tap: detector, fingerprint model, runtime and page together, 60 MB. The covering tools load after that, within 80 MB in all. The two models are 50 MB together and the browser runtime is about 5 MB when compressed by the host. Feature 1 measures it, and missing the limit counts as a miss (S1.8).
+- Download budget before the first tap: detector, fingerprint model, runtime and page together, 60 MB. The covering tools load after that, within 80 MB in all. The two model files are 50 MB before transfer compression; the measured whole download from Vercel is 44.0 MB (see "iPhone tests"). Feature 1 measures it, and missing the limit counts as a miss (S1.8).
 - Neon's free database sleeps after 5 idle minutes and wakes "within a few hundred milliseconds" (its docs). The page wakes it on opening. Search without an index while the database is small.
 
 ## Changed after review
