@@ -1,13 +1,13 @@
 import type { Camera } from "./camera";
 import type { Client } from "./client";
-import { agreement, boxGap, percentile, updatesPerSecond } from "./numbers";
+import { agreement, boxGap, fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
 import type { Box } from "./numbers";
 import reference from "./reference.json";
 
 export const TEST_SECONDS = 30;
 const TAP_EVERY = 2000;
 
-export type Measured = { seconds: number[]; boxTimes: number[]; tapTimes: number[]; mostBoxes: number; camera: string; brokenPrints: number };
+export type Measured = { seconds: number[]; boxTimes: number[]; tapTimes: number[]; mostBoxes: number; camera: string; brokenPrints: number; brokenBoxes: number };
 
 /** Finds boxes as fast as it can for 30 seconds, and pretends to tap every two seconds. */
 export async function measure(client: Client, camera: Camera, onSecond: (left: number) => void): Promise<Measured> {
@@ -16,6 +16,7 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
   const tapTimes: number[] = [];
   let mostBoxes = 0;
   let brokenPrints = 0;
+  let brokenBoxes = 0;
   const before = camera.delivered();
   const start = performance.now();
   let nextTap = start + TAP_EVERY;
@@ -25,15 +26,20 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     if (began >= nextTap) {
       const print = await client.tap(await camera.currentPicture());
       // From the moment of the tap, so waiting for the boxes to finish counts too.
-      tapTimes.push(performance.now() - nextTap);
-      if (print.some((value) => !Number.isFinite(value))) brokenPrints += 1;
+      if (fingerprintWorks(print)) tapTimes.push(performance.now() - nextTap);
+      else brokenPrints += 1;
       nextTap += TAP_EVERY;
       continue;
     }
-    mostBoxes = Math.max(mostBoxes, await client.boxes(await camera.nextPicture()));
+    const found = await client.boxes(await camera.nextPicture());
     const now = performance.now();
-    arrivals.push(now);
-    boxTimes.push(now - began);
+    if (found === null) {
+      brokenBoxes += 1;
+    } else {
+      mostBoxes = Math.max(mostBoxes, found);
+      arrivals.push(now);
+      boxTimes.push(now - began);
+    }
     const remaining = Math.max(0, TEST_SECONDS - Math.floor((now - start) / 1000));
     if (remaining !== left) onSecond((left = remaining));
   }
@@ -44,6 +50,7 @@ export async function measure(client: Client, camera: Camera, onSecond: (left: n
     tapTimes,
     mostBoxes,
     brokenPrints,
+    brokenBoxes,
     camera: `${camera.size}, ${pictures.toFixed(0)} pictures a second`,
   };
 }
@@ -57,8 +64,9 @@ export function report(client: Client, workerError: string | undefined, m: Measu
     `Box updates per second: ${percentile(m.seconds, 0.5)} (middle), ${Math.min(...m.seconds)} (worst). Goal: 10`,
     `Time per box update, waiting for the camera included: ${ms(percentile(m.boxTimes, 0.5))} (middle), ${ms(percentile(m.boxTimes, 0.95))} (95%)`,
     `From tap to fingerprint, waiting included: ${ms(percentile(m.tapTimes, 0.5))} (middle), ${ms(percentile(m.tapTimes, 0.95))} (95%), ${m.tapTimes.length} taps. The database lookup is not included`,
-    `Same fingerprint as the Mac: ${same > 0.999 ? "yes" : "NO"} (${same.toFixed(5)}). Broken fingerprints: ${m.brokenPrints}`,
+    `Same fingerprint as the Mac: ${same > 0.999 ? "yes" : "NO"} (${same.toFixed(5)})`,
     `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)})`,
+    `Useless answers, not counted above: ${m.brokenBoxes} box updates, ${m.brokenPrints} fingerprints`,
     `Most things boxed at once: ${m.mostBoxes}`,
     `Loading: ${client.loaded.megabytes.toFixed(1)} MB in all, page included, in ${client.loaded.seconds.toFixed(1)} s`,
     `Runs in: ${client.where}${workerError ? ` (worker failed: ${workerError})` : ""}. Half precision: ${client.loaded.halfPrecision ? "yes" : "no"}. Camera: ${m.camera}`,

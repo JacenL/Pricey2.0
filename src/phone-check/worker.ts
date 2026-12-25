@@ -1,10 +1,11 @@
-import { startEngine, type Engine } from "./engine";
+import { startEngine, type Engine, type Found } from "./engine";
+import { megabytesDownloaded } from "./numbers";
 
 export type Ask = { id: number; job: "start" } | { id: number; job: "boxes" | "tap"; frame: ImageBitmap };
 export type Answer =
   | { progress: number }
-  | { id: number; error: string }
-  | { id: number; result: { loaded: Engine["loaded"]; sample: Engine["sample"] } | number | number[] };
+  | { id: number; error: string; megabytes: number }
+  | { id: number; result: { loaded: Engine["loaded"]; sample: Engine["sample"] } | Found | number[] };
 
 let engine: Engine | undefined;
 const say = (answer: Answer) => self.postMessage(answer);
@@ -21,6 +22,6 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
     data.frame.close();
     say({ id: data.id, result });
   } catch (error) {
-    say({ id: data.id, error: error instanceof Error ? error.message : String(error) });
+    say({ id: data.id, error: error instanceof Error ? error.message : String(error), megabytes: megabytesDownloaded(performance) });
   }
 };

@@ -19,21 +19,37 @@ export type Box = [score: number, x: number, y: number, w: number, h: number];
 
 /**
  * How far the boxes are from the expected ones, in sureness and in place. Each expected box is compared with
- * the closest one found, because nearly equal boxes may swap places. NaN means something is broken.
+ * the closest one found, because nearly equal boxes may swap places. A found box that is surer than the
+ * expected list goes must be on that list too. NaN means something is broken.
  */
 export function boxGap(found: Box[], expected: Box[]): { score: number; place: number } {
   if (found.length === 0 || expected.length === 0 || !found.flat().every(Number.isFinite)) return { score: NaN, place: NaN };
   const worst = { score: 0, place: 0 };
-  for (const want of expected) {
-    const gaps = found.map((box) => ({
-      score: Math.abs(box[0] - want[0]),
-      place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(box[i]! - want[i]!))),
+  const least = Math.min(...expected.map(([score]) => score)) + 0.2;
+  const pairs: [Box, Box[]][] = [
+    ...expected.map((want): [Box, Box[]] => [want, found]),
+    ...found.filter(([score]) => score > least).map((box): [Box, Box[]] => [box, expected]),
+  ];
+  for (const [box, others] of pairs) {
+    const gaps = others.map((other) => ({
+      score: Math.abs(other[0] - box[0]),
+      place: Math.max(...[1, 2, 3, 4].map((i) => Math.abs(other[i]! - box[i]!))),
     }));
     const closest = gaps.reduce((a, b) => (b.score + b.place * 10 < a.score + a.place * 10 ? b : a));
     worst.score = Math.max(worst.score, closest.score);
     worst.place = Math.max(worst.place, closest.place);
   }
   return worst;
+}
+
+/** Boxes with a missing number or no size are useless, whatever the score says. */
+export function boxesWork(boxes: Box[]): boolean {
+  return boxes.length > 0 && boxes.every((box) => box.every(Number.isFinite)) && boxes.every(([score, , , w, h]) => score <= 0 || (w > 0 && h > 0));
+}
+
+/** A fingerprint of nothing but zeros, or with a missing number, matches nothing. */
+export function fingerprintWorks(print: number[]): boolean {
+  return print.every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
 }
 
 type Timings = { getEntriesByType(type: string): object[] };

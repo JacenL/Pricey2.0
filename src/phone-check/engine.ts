@@ -1,11 +1,13 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { megabytesDownloaded, type Box } from "./numbers";
+import { boxesWork, megabytesDownloaded, type Box } from "./numbers";
 
 const RUNTIME = "/runtime/ort.webgpu.min.mjs";
 const BOX_SIZE = 640;
 const PRINT_SIZE = 384;
 
+/** How many things were found, or null when the model gave a useless answer. */
+export type Found = number | null;
 export type Loaded = { megabytes: number; seconds: number; halfPrecision: boolean };
 export type Engine = Awaited<ReturnType<typeof startEngine>>;
 
@@ -95,9 +97,10 @@ export async function startEngine(onProgress: (megabytes: number) => void) {
     }
     return found.sort((a, b) => b[0] - a[0]);
   }
-  async function findBoxes(frame: ImageBitmap) {
+  async function findBoxes(frame: ImageBitmap): Promise<Found> {
     const all = { x: 0, y: 0, w: frame.width, h: frame.height };
-    return (await allBoxes(pixels(frame, BOX_SIZE, all, 1 / 255, 0))).filter(([score]) => score > 0).length;
+    const found = await allBoxes(pixels(frame, BOX_SIZE, all, 1 / 255, 0));
+    return boxesWork(found) ? found.filter(([score]) => score > 0).length : null;
   }
 
   // The first run of each model is slow, because the graphics chip prepares itself.
