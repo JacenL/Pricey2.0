@@ -28,7 +28,7 @@ export default function PhoneCheck() {
       clue.current ??= startClue(sessionStorage, window);
       clue.current.now("loading");
       setEnded(clue.current.ended ?? "");
-      started.current = await startClient((megabytes) => setText(`Loading: ${megabytes.toFixed(0)} of 50 MB`));
+      started.current = await startClient((megabytes) => setText(`Loading: ${megabytes.toFixed(0)} MB received`));
       setText("Loaded. Point the camera at a few things on a desk, then start.");
       clue.current.now("loaded and waiting");
       setStep("ready");

@@ -28,6 +28,7 @@ export async function startClient(onMegabytes: (total: number) => void): Promise
   let bytes = 0;
   let stopped: Error | undefined;
   let quiet: ReturnType<typeof setTimeout> | undefined;
+  let loading = true;
 
   function stop(reason: string) {
     stopped ??= new Error(reason);
@@ -42,7 +43,9 @@ export async function startClient(onMegabytes: (total: number) => void): Promise
   }
   worker.onerror = (event) => stop(event.message || "the worker stopped");
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+    if (stopped) return;
     if ("progress" in data) {
+      if (!loading || data.progress <= 0) return;
       stillLoading();
       return onMegabytes((bytes += data.progress) / 1e6);
     }
@@ -69,6 +72,7 @@ export async function startClient(onMegabytes: (total: number) => void): Promise
   stillLoading();
   try {
     const { downloads: loaded, ...started } = await ask<Started>("start");
+    loading = false;
     clearTimeout(quiet);
     const files = [...loaded, ...downloads(performance)];
     return {
