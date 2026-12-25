@@ -9,6 +9,7 @@ One shared password, checked by our own server. Vercel's own password protection
 - Compare passwords in constant time. Store only a slow hash.
 - The session cookie is signed, HttpOnly, Secure and SameSite=Lax, and carries a key version.
 - Keep the password hash and the current key version in Postgres, and check the version on every request. Vercel keeps older copies of the site running with their old settings, so a password kept only in its settings would still work there. Test a password change against an older copy.
+- Until the door exists, the phone check page answers "not found" on the main address. It works on the protected ones.
 - Turn on Vercel's free protection for every address except the main one. Preview copies get no real keys and no real database.
 - Routes that change something or spend credit accept only POST from our own origin.
 - Count wrong tries in Postgres, because server memory is not shared between requests. Use the address header Vercel sets itself, never one the visitor can send.
