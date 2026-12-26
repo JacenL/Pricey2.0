@@ -11,13 +11,14 @@ declare
 begin
   k := regexp_replace(k, '[\u0300-\u036f]', '', 'g'); -- accents
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
+  k := regexp_replace(k, '-(?=\s*([(),:!]|$))', '~', 'g'); -- a hyphen at the end of a part belongs to the name: "Model O- (2023)"
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
-  -- Only close spaces round a code's hyphen. A spaced hyphen between words
-  -- may be a suffix: "Model O - Wireless" must not become "Model O Wireless".
-  k := regexp_replace(k, '(?<=[0-9])\s*-\s*|(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])', '-', 'g');
+  -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
+  -- up only before a code ("WH- 1000XM5", but not "Model O- 2") and after a digit ("M4- Pro", "5 - Digital").
+  k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?![0-9]{1,2}(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
-  return regexp_replace(k, '\s+', '', 'g');
+  return translate(regexp_replace(k, '\s+', '', 'g'), '~', '-');
 end $$;
 
 -- Written as JSON, so a value can never be read as another field.
@@ -80,8 +81,8 @@ create function public.similar_looks(wanted_maker text, wanted_model text)
 returns table (look_id bigint, maker text, model text)
 language sql stable strict parallel safe as $$
   select l.id, l.maker, l.model from looks l
-  where replace(l.maker_key, '-', '') = replace(public.name_key(wanted_maker), '-', '')
-    and replace(l.model_key, '-', '') = replace(public.name_key(wanted_model), '-', '')
+  where translate(l.maker_key, '-_', '') = translate(public.name_key(wanted_maker), '-_', '')
+    and translate(l.model_key, '-_', '') = translate(public.name_key(wanted_model), '-_', '')
   order by l.id
 $$;
 
