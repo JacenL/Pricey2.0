@@ -75,28 +75,29 @@ const share = (score: number) => 1 / (1 + Math.exp(-score));
 const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
 
 /**
- * Everything in the picture that is at least `least` sure, once each, surest first. A person who fills a chair stays
- * next to it: they are two things, and a tap there is on the person.
+ * Everything in the picture that is at least `least` sure, surest first. People, animals and papers are collected
+ * from every row first, also where they are only the second guess, and nothing hides them: not something surer in
+ * almost the same place, and not each other. Only exact copies go. All other things are kept once each.
  */
 export function settle(rows: Row[], least = SEEN): Seen[] {
-  const seen: Seen[] = [];
-  for (const { box: [, x, y, w, h], thing, never } of rows) {
-    const best = never.score >= thing.score ? never : thing;
-    const next: Seen = { kind: best.kind, sure: share(best.score), box: clip({ x: x - w / 2, y: y - h / 2, w, h }), doubt: best === thing && share(never.score) >= SEEN };
-    if (next.sure < least || area(next.box) === 0) continue;
-    seen.push(next);
-    if (next.doubt && !isPortable(next.kind)) seen.push({ kind: never.kind, sure: share(never.score), box: next.box, doubt: false });
+  const never: Seen[] = [];
+  const rest: Seen[] = [];
+  for (const { box: [, x, y, w, h], ...row } of rows) {
+    const box = clip({ x: x - w / 2, y: y - h / 2, w, h });
+    if (area(box) === 0) continue;
+    const [thing, other] = [share(row.thing.score), share(row.never.score)];
+    if (other >= SEEN) never.push({ kind: row.never.kind, sure: other, box, doubt: false });
+    const next: Seen = row.never.score >= row.thing.score ? { kind: row.never.kind, sure: other, box, doubt: false } : { kind: row.thing.kind, sure: thing, box, doubt: other >= SEEN };
+    if (next.sure >= least && !(isNever(next.kind) && other >= SEEN)) rest.push(next);
   }
-  const kept: Seen[] = [];
-  for (const next of seen.sort(inOrder)) {
-    const twin = kept.find((other) => samePlace(other, next));
-    if (!twin) kept.push(next);
-    else if (isNever(next.kind) && !isNever(twin.kind) && next.sure >= SEEN) {
-      twin.doubt = true;
-      if (!isPortable(twin.kind) && !kept.some((other) => isNever(other.kind) && samePlace(other, next))) kept.push(next);
-    }
+  const kept = never.sort(inOrder).filter((one, i, all) => all.findIndex((other) => inOrder({ ...other, sure: one.sure }, one) === 0) === i);
+  for (const next of rest.sort(inOrder)) {
+    const twins = kept.filter((other) => samePlace(other, next));
+    // A faint person, animal or paper counts only when nothing surer is there.
+    if (twins.some((twin) => !isNever(twin.kind) || isNever(next.kind) || inOrder(twin, next) < 0)) continue;
+    kept.push(twins.length ? { ...next, doubt: true } : next);
   }
-  return kept;
+  return kept.sort(inOrder);
 }
 
 const isClear = ({ sure }: Seen) => sure >= SEEN;

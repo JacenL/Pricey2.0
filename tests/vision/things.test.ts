@@ -75,8 +75,7 @@ describe("settle", () => {
   it("doubts what may be an animal, in one answer or in two", () => {
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6, ["Dog", 0.4])])[0]!.doubt).toBe(true);
     const two = settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.4)]);
-    expect(two).toHaveLength(1);
-    expect(two[0]!.doubt).toBe(true);
+    expect(two).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: true }, { kind: kindOf("Dog"), doubt: false }]);
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.4, ["Dog", 0.6])])[0]).toMatchObject({ kind: kindOf("Dog"), doubt: false });
   });
 });
@@ -199,9 +198,9 @@ describe("deciding a tap", () => {
 
   it("gives nothing for a person who fills the chair, even when the model is surer of the chair", () => {
     const place = boxAt(0.5, 0.5, 0.6);
-    for (const rows of [[row("Chair", place), row("Person", place, 0.6), row("Person", place, 0.5)], [row("Chair", place, 0.9, ["Person", 0.6])]]) {
+    for (const rows of [[row("Chair", place), row("Person", place, 0.6), row("Cat", place, 0.55), row("Person", place, 0.5)], [row("Chair", place, 0.9, ["Person", 0.6])]]) {
       const all = settle(rows, FAINT);
-      expect(all).toHaveLength(2);
+      expect(all.filter(({ kind }) => kind === kindOf("Person"))).toHaveLength(1);
       expect(all.find(({ kind }) => kind === kindOf("Chair"))!.doubt).toBe(true);
       expect(decide(all, at, look, [])).toBe("nothing");
     }
