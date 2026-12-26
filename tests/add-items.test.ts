@@ -507,7 +507,7 @@ describe("Round 2 fixes", () => {
       },
     };
     const checkReport = await checkItems(racingCheckDb, [goodItem({ pictures: [pic0] })], TODAY);
-    expect(checkReport.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(checkReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
 
     // Order B: check confirms the look just before add's transaction runs -> add must clear checked_at and twins_checked_at.
@@ -524,7 +524,10 @@ describe("Round 2 fixes", () => {
       },
     };
     const addReport = await addItems(racingAddDb, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
-    expect(addReport.refused).toEqual([]);
+    expect(addReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    // Running add again succeeds and clears checked_at and twins_checked_at.
+    const retryAdd = await addItems(db, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
+    expect(retryAdd.refused).toEqual([]);
     expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
       { checked_at: null, twins_checked_at: null },
     ]);
@@ -652,7 +655,7 @@ describe("Round 3 fixes", () => {
       },
     };
     const r1 = await checkItems(racingLookDb, [a], TODAY);
-    expect(r1.refused.some((r) => r.includes("twins check"))).toBe(true);
+    expect(r1.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ twins_checked_at: null }]);
 
     // outside_twins race on item b
@@ -668,7 +671,7 @@ describe("Round 3 fixes", () => {
       },
     };
     const r2 = await checkItems(racingOutDb, [b], TODAY);
-    expect(r2.refused.some((r) => r.includes("twins check"))).toBe(true);
+    expect(r2.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select twins_checked_at from looks where model = 'iPhone 14 Pro'")).toEqual([{ twins_checked_at: null }]);
   });
 
@@ -722,7 +725,7 @@ describe("Round 3 fixes", () => {
     };
     const report = await checkItems(racingDb, [goodItem()], TODAY);
     expect(report.checked).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
-    expect(report.refused.some((r) => r.includes("used price") && r.includes("changed meanwhile"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select checked_at from prices")).toEqual([{ checked_at: null }]);
   });
 
@@ -749,7 +752,7 @@ describe("Round 3 fixes", () => {
       TODAY,
     );
     expect(report.refreshed).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
-    expect(report.refused.some((r) => r.includes("used price") && r.includes("newer"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select low_cents, priced_on from prices")).toEqual([
       { low_cents: 50_000, priced_on: "2026-12-24" },
     ]);
@@ -799,7 +802,7 @@ describe("Round 3 fixes", () => {
     const report = await checkItems(racingDb, [goodItem({ pictures: [pic0] })], TODAY);
     expect(report.unchanged).not.toContain("Apple iPhone 15 Pro");
     expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twins check");
-    expect(report.refused.some((r) => r.includes("changed meanwhile"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
   });
 });
 
@@ -838,5 +841,119 @@ describe("Round 4 fixes", () => {
     const matching = await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
     expect(matching.refused).toEqual([]);
     expect(matching.unchanged).toContain("Apple iPhone 15 Pro");
+  });
+});
+
+describe("Round 5 fixes", () => {
+  const STALE = "Something else changed this item meanwhile. Run the file again.";
+
+  it("1. guard refuses add/check when another run changes a picture owner, category, similar name, version, price, or twin before together", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+
+    const raceCases: [string, () => Promise<void>, () => Promise<void>, Record<string, unknown>][] = [
+      [
+        "same picture for another item",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ maker: "Google", model: "Pixel 9", pictures: [pic0] })], TODAY); },
+        goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [pic0] }),
+      ],
+      [
+        "same name in another category",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ category: "tablet", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] })], TODAY); },
+        goodItem({ category: "phone", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] }),
+      ],
+      [
+        "similar name",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] })], TODAY); },
+        goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", versions: [], pictures: [] }),
+      ],
+      [
+        "version added meanwhile",
+        async () => { await addItems(db, [goodItem({ versions: [], pictures: [pic0] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }], pictures: [pic0] })], TODAY); },
+        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 44_000 })] }], pictures: [pic0] }),
+      ],
+      [
+        "price changed meanwhile",
+        async () => { await addItems(db, [goodItem({ pictures: [pic0] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 50_000, pricedOn: "2026-12-24" })] }], pictures: [pic0] })], TODAY); },
+        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }], pictures: [pic0] }),
+      ],
+      [
+        "twin added meanwhile",
+        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [pic0] }), goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [pic1] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [pic0] })], TODAY); },
+        goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }], pictures: [pic0] }),
+      ],
+    ];
+
+    for (const [name, setup, interfere, item] of raceCases) {
+      await db.query("truncate looks, look_twins cascade");
+      await setup();
+      let fired = false;
+      const racingDb: WritingDb = {
+        query: db.query,
+        together: async (steps) => {
+          if (!fired) {
+            fired = true;
+            await interfere();
+          }
+          return db.together(steps);
+        },
+      };
+      const report = await addItems(racingDb, [item], TODAY);
+      expect(report.refused.some((r) => r.includes(STALE)), name).toBe(true);
+      // Running again gives the right result (no stale error).
+      const retry = await addItems(db, [item], TODAY);
+      expect(retry.refused.some((r) => r.includes(STALE)), `${name} retry`).toBe(false);
+    }
+  });
+
+  it("2. never loses a saved picture credit when the file omits credit", async () => {
+    const picWithCredit = goodPicture(0, { credit: "Original Author" });
+    await addItems(db, [goodItem({ pictures: [picWithCredit] })], TODAY);
+
+    const { credit: _omit, ...picWithoutCredit } = picWithCredit;
+    void _omit;
+    const report = await addItems(db, [goodItem({ pictures: [picWithoutCredit] })], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.refreshed).toEqual([]);
+    expect(report.unchanged).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select credit from reference_pictures")).toEqual([{ credit: "Original Author" }]);
+
+    // New link without credit still keeps the saved credit.
+    const moved = { ...picWithoutCredit, url: "https://example.com/moved.jpg" };
+    const movedReport = await addItems(db, [goodItem({ pictures: [moved] })], TODAY);
+    expect(movedReport.refused).toEqual([]);
+    expect(movedReport.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select url, credit from reference_pictures")).toEqual([
+      { url: "https://example.com/moved.jpg", credit: "Original Author" },
+    ]);
+  });
+
+  it("3. refuses same picture sha256 and link with different width, height, or fingerprint", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    for (const [label, changed] of [
+      ["width", goodPicture(0, { width: 900 })],
+      ["height", goodPicture(0, { height: 700 })],
+      ["fingerprint", goodPicture(0, { fingerprint: unitVector(1) })],
+    ] as const) {
+      const report = await addItems(db, [goodItem({ pictures: [changed] })], TODAY);
+      expect(report.unchanged, label).not.toContain("Apple iPhone 15 Pro, picture");
+      expect(report.refused.some((r) => r.includes("wrongPictures") && r.includes("check")), label).toBe(true);
+    }
+  });
+
+  it("4. script fails with code 1 and plain message when called with add/check items.json without a copy name", async () => {
+    for (const cmd of ["add", "check"]) {
+      const res = await run(process.execPath, ["scripts/add-items.mjs", cmd, "items.json"]).catch((e: { code: number; stderr: string }) => e);
+      expect((res as { code: number }).code, cmd).toBe(1);
+      expect((res as { stderr: string }).stderr.trim().length, cmd).toBeGreaterThan(5);
+    }
   });
 });
