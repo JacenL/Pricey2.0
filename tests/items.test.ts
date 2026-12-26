@@ -299,6 +299,25 @@ describe("data/items catalogue lists", () => {
     return found;
   }
 
+  /** namesOf, and each name left out for being a word, with the maker in front of it. */
+  function mentionsOf(maker: string, model: string): string[] {
+    const full = model.replace(/\s*\([^)]*\)/g, "").trim();
+    const names = namesOf(model);
+    const leftOut = [full, full.replace(series, "")].filter((name) => name && !names.includes(name));
+    return [...names, ...leftOut.map((name) => `${maker} ${name}`)];
+  }
+
+  // A comparison is about size when it is said of the whole product or of its screen.
+  // A shape a photo shows, such as "gets thinner to the front", is not.
+  const compared = "(?:larger|smaller|bigger|wider|narrower|taller|longer|shorter|thicker|thinner|deeper|slimmer)";
+  const sizeTalk = [
+    /\bsize[ds]?\b|\binch(?:es)?\b/i,
+    new RegExp(`\\b(?:is|are|looks?|stands?|sits?) (?:(?:\\w+ly|much|a bit|a little|an?) )?${compared}\\b(?! (?:screen )?(?:bezels?|borders?))`, "i"),
+    new RegExp(`\\b${compared} (?:body|screen|display|chassis|footprint|case|frame|tablet|laptop|watch)\\b(?! (?:bezels?|borders?))`, "i"),
+    new RegExp(`\\b${compared} than\\b`, "i"),
+  ];
+  const speaksAboutSize = (tell: string) => sizeTalk.some((pattern) => pattern.test(tell));
+
   /** The product names in a tell that are not one of the pair's own. */
   function nameFinder(names: Set<string>) {
     const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -328,30 +347,58 @@ describe("data/items catalogue lists", () => {
     expect(thirdNames("Razr+ has the larger screen", new Set(["Razr"]))).toEqual(["Razr+"]);
   });
 
+  it("counts a name that is also a word when its maker stands before it", () => {
+    const thirdNames = nameFinder(new Set([...mentionsOf("Vans", "Era"), ...mentionsOf("Apple", "iPad Air"), ...mentionsOf("Vans", "Authentic")]));
+    const own = new Set([...mentionsOf("Vans", "Authentic"), ...mentionsOf("Vans", "Slip-On")]);
+    expect(thirdNames("Vans Era has a padded collar", own)).toEqual(["Vans Era"]);
+    expect(thirdNames("The collar is from an earlier era", own)).toEqual([]);
+    expect(thirdNames("Vans Era has a padded collar", new Set(mentionsOf("Vans", "Era")))).toEqual([]);
+  });
+
+  it("reads a comparison of the whole product or its screen as being about size", () => {
+    for (const tell of [
+      "9315 is thinner with fewer ports",
+      "The newer one is noticeably wider",
+      "It has a narrower body",
+      "A taller screen than before",
+      "The case looks longer",
+      "Wider than the older one",
+      "It is larger",
+    ]) {
+      expect(speaksAboutSize(tell), tell).toBe(true);
+    }
+    for (const tell of [
+      "A wedge that gets thinner to the front",
+      "Thinner screen borders than before",
+      "A wider notch at the top of the screen",
+      "The side rails are flat",
+    ]) {
+      expect(speaksAboutSize(tell), tell).toBe(false);
+    }
+  });
+
   it("names no third product in a tell, and no size where both have the same one", () => {
     const names = new Set<string>();
     for (const category of expectedCategories) {
       for (const item of allItemsByCategory.get(category) ?? []) {
-        for (const product of [item, ...(item.twins ?? [])]) for (const name of namesOf(product.model)) names.add(name);
+        for (const product of [item, ...(item.twins ?? [])]) for (const name of mentionsOf(product.maker, product.model)) names.add(name);
       }
     }
     // Longest first, so "S24 Ultra" is not read as "S24".
     const thirdNames = nameFinder(names);
-    const aboutSize = /\bsize[ds]?\b|\binch(?:es)?\b|\b(?:is|are) (?:\w+ )?(?:larger|smaller|bigger)\b|\b(?:larger|smaller|bigger) (?:body|screen|display|chassis|footprint)\b/i;
-
     const bad: string[] = [];
     for (const category of expectedCategories) {
       for (const item of allItemsByCategory.get(category) ?? []) {
         for (const twin of item.twins ?? []) {
           const pair = `${category}: ${item.maker} ${item.model} -> ${twin.maker} ${twin.model} :: "${twin.tell}"`;
-          const own = new Set([...namesOf(item.model), ...namesOf(twin.model)]);
+          const own = new Set([...mentionsOf(item.maker, item.model), ...mentionsOf(twin.maker, twin.model)]);
           for (const found of thirdNames(twin.tell, own)) bad.push(`${pair} names "${found}"`);
           const ownGenerations = new Set([...generationsIn(item.model), ...generationsIn(twin.model)]);
           for (const generation of generationsIn(twin.tell)) {
             if (!ownGenerations.has(generation)) bad.push(`${pair} names "${generation}"`);
           }
           const sizes = sizesIn(category, item.model);
-          if (sizesIn(category, twin.model).some((size) => sizes.includes(size)) && aboutSize.test(twin.tell)) bad.push(`${pair} speaks about size`);
+          if (sizesIn(category, twin.model).some((size) => sizes.includes(size)) && speaksAboutSize(twin.tell)) bad.push(`${pair} speaks about size`);
         }
       }
     }

@@ -601,7 +601,7 @@
       {
         "maker": "Dell",
         "model": "XPS 13 9315",
-        "tell": "9315 is thinner, with fewer ports on its side edges"
+        "tell": "9310 has a headphone jack and microSD slot on its side edges; 9315 has neither"
       }
     ]
   },
@@ -613,7 +613,7 @@
       {
         "maker": "Dell",
         "model": "XPS 13 9310",
-        "tell": "9315 is thinner, with fewer ports on its side edges"
+        "tell": "9310 has a headphone jack and microSD slot on its side edges; 9315 has neither"
       }
     ]
   },

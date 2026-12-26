@@ -12,7 +12,7 @@
       {
         "maker": "Apple",
         "model": "Watch Series 6",
-        "tell": "nothing visible"
+        "tell": "On the back, Series 6 has four sensor clusters; Series 4 does not"
       },
       {
         "maker": "Apple",
@@ -44,7 +44,7 @@
       {
         "maker": "Apple",
         "model": "Watch Series 6",
-        "tell": "nothing visible"
+        "tell": "On the back, Series 6 has four sensor clusters; Series 5 does not"
       },
       {
         "maker": "Apple",
@@ -71,12 +71,12 @@
       {
         "maker": "Apple",
         "model": "Watch Series 4",
-        "tell": "nothing visible"
+        "tell": "On the back, Series 6 has four sensor clusters; Series 4 does not"
       },
       {
         "maker": "Apple",
         "model": "Watch Series 5",
-        "tell": "nothing visible"
+        "tell": "On the back, Series 6 has four sensor clusters; Series 5 does not"
       },
       {
         "maker": "Apple",
@@ -360,7 +360,7 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7 Pro",
-        "tell": "nothing visible"
+        "tell": "Fenix 7 Pro has a flashlight built into its top edge; the Fenix 7 does not"
       },
       {
         "maker": "Garmin",
@@ -370,7 +370,7 @@
       {
         "maker": "Garmin",
         "model": "Fenix 8",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       }
     ]
   },
@@ -382,17 +382,17 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7",
-        "tell": "nothing visible"
+        "tell": "Fenix 7 Pro has a flashlight built into its top edge; the Fenix 7 does not"
       },
       {
         "maker": "Garmin",
         "model": "Fenix 8",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       },
       {
         "maker": "Garmin",
         "model": "Epix (Gen 2)",
-        "tell": "nothing visible"
+        "tell": "Fenix 7 Pro has a flashlight built into its top edge; the Epix does not"
       }
     ]
   },
@@ -404,17 +404,17 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7 Pro",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       },
       {
         "maker": "Garmin",
         "model": "Fenix 7",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       },
       {
         "maker": "Garmin",
         "model": "Epix (Gen 2)",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       }
     ]
   },
@@ -431,12 +431,12 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7 Pro",
-        "tell": "nothing visible"
+        "tell": "Fenix 7 Pro has a flashlight built into its top edge; the Epix does not"
       },
       {
         "maker": "Garmin",
         "model": "Fenix 8",
-        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+        "tell": "Fenix 8 adds a sensor guard on the side of its case"
       }
     ]
   },

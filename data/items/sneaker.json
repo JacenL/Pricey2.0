@@ -555,12 +555,17 @@
       {
         "maker": "New Balance",
         "model": "990v4",
-        "tell": "v4 has a thinner midsole groove and elongated heel counter tab"
+        "tell": "nothing visible"
       },
       {
         "maker": "New Balance",
         "model": "993",
-        "tell": "993 has a smoother wider forefoot; 990v3 uses ribbed waffle heel panels"
+        "tell": "The 993 has '993' stamped on its heel"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v5",
+        "tell": "v5 adds a plastic strap wrapping the upper near the ankle"
       }
     ]
   },
@@ -572,12 +577,17 @@
       {
         "maker": "New Balance",
         "model": "990v3",
-        "tell": "v4 has a thinner midsole groove and elongated heel counter tab"
+        "tell": "nothing visible"
       },
       {
         "maker": "New Balance",
         "model": "990v5",
         "tell": "v5 adds a plastic strap wrapping the upper near the ankle"
+      },
+      {
+        "maker": "New Balance",
+        "model": "993",
+        "tell": "The 993 has '993' stamped on its heel"
       }
     ]
   },
@@ -595,6 +605,11 @@
         "maker": "New Balance",
         "model": "990v6",
         "tell": "v6 has a chunkier, more sculpted midsole than v5"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v3",
+        "tell": "v5 adds a plastic strap wrapping the upper near the ankle"
       }
     ]
   },
@@ -618,7 +633,7 @@
       {
         "maker": "New Balance",
         "model": "992",
-        "tell": "991v2 has a slimmer tapered nose and exposed full-length Abzorb pods"
+        "tell": "991v2 carries '991' on the outer heel"
       }
     ]
   },
@@ -630,12 +645,12 @@
       {
         "maker": "New Balance",
         "model": "993",
-        "tell": "992 has a segmented heel gel window and thicker rounded toe box"
+        "tell": "The 993 has '993' stamped on its heel"
       },
       {
         "maker": "New Balance",
         "model": "991v2",
-        "tell": "991v2 has a slimmer tapered nose and exposed full-length Abzorb pods"
+        "tell": "991v2 carries '991' on the outer heel"
       }
     ]
   },
@@ -647,12 +662,17 @@
       {
         "maker": "New Balance",
         "model": "992",
-        "tell": "992 has a segmented heel gel window and thicker rounded toe box"
+        "tell": "The 993 has '993' stamped on its heel"
       },
       {
         "maker": "New Balance",
         "model": "990v3",
-        "tell": "993 has a smoother wider forefoot; 990v3 uses ribbed waffle heel panels"
+        "tell": "The 993 has '993' stamped on its heel"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v4",
+        "tell": "The 993 has '993' stamped on its heel"
       }
     ]
   },
@@ -842,7 +862,7 @@
       {
         "maker": "ASICS",
         "model": "GT-2160",
-        "tell": "nothing visible"
+        "tell": "GT-2160 has a segmented forefoot; the 1130 has a smoother, cleaner one"
       }
     ]
   },
@@ -860,7 +880,7 @@
       {
         "maker": "ASICS",
         "model": "Gel-1130",
-        "tell": "nothing visible"
+        "tell": "GT-2160 has a segmented forefoot; the 1130 has a smoother, cleaner one"
       },
       {
         "maker": "ASICS",

@@ -150,7 +150,7 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 10.5-inch",
-        "tell": "Pro 10.5 has quad speakers and a rear camera bump; Air 3 has two speakers"
+        "tell": "Pro 10.5 has four speaker grilles on its short edges; Air 3 has two, on the bottom"
       }
     ]
   },
@@ -1325,12 +1325,12 @@
       {
         "maker": "Amazon",
         "model": "Kindle Paperwhite (12th generation)",
-        "tell": "12th gen has a slightly larger screen and slimmer bezels"
+        "tell": "nothing visible"
       },
       {
         "maker": "Amazon",
         "model": "Kindle Colorsoft",
-        "tell": "Colorsoft has a slightly larger screen and slimmer borders"
+        "tell": "A book cover on the screen shows in colour only on the Colorsoft"
       }
     ]
   },
@@ -1342,12 +1342,12 @@
       {
         "maker": "Amazon",
         "model": "Kindle Paperwhite (11th generation)",
-        "tell": "12th gen has a slightly larger screen and slimmer bezels"
+        "tell": "nothing visible"
       },
       {
         "maker": "Amazon",
         "model": "Kindle Colorsoft",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Colorsoft"
       }
     ]
   },
@@ -1383,12 +1383,12 @@
       {
         "maker": "Amazon",
         "model": "Kindle Paperwhite (12th generation)",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Colorsoft"
       },
       {
         "maker": "Amazon",
         "model": "Kindle Paperwhite (11th generation)",
-        "tell": "Colorsoft has a slightly larger screen and slimmer borders"
+        "tell": "A book cover on the screen shows in colour only on the Colorsoft"
       }
     ]
   },
@@ -1406,7 +1406,7 @@
       {
         "maker": "reMarkable",
         "model": "reMarkable Paper Pro",
-        "tell": "Paper Pro is larger with a warmer screen and frontlight"
+        "tell": "Pages and covers can show colour on the Paper Pro screen, not on the reMarkable 2"
       }
     ]
   },
@@ -1418,7 +1418,7 @@
       {
         "maker": "reMarkable",
         "model": "reMarkable 2",
-        "tell": "Paper Pro is larger with a warmer screen and frontlight"
+        "tell": "Pages and covers can show colour on the Paper Pro screen, not on the reMarkable 2"
       }
     ]
   },
@@ -1430,7 +1430,7 @@
       {
         "maker": "Kobo",
         "model": "Libra 2",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Libra Colour"
       }
     ]
   },
@@ -1442,7 +1442,7 @@
       {
         "maker": "Kobo",
         "model": "Libra Colour",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Libra Colour"
       }
     ]
   },
@@ -1454,7 +1454,7 @@
       {
         "maker": "Kobo",
         "model": "Clara Colour",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Clara Colour"
       }
     ]
   },
@@ -1466,7 +1466,7 @@
       {
         "maker": "Kobo",
         "model": "Clara BW",
-        "tell": "nothing visible"
+        "tell": "A book cover on the screen shows in colour only on the Clara Colour"
       }
     ]
   },
@@ -1568,7 +1568,7 @@
       {
         "maker": "Apple",
         "model": "iPad Air (3rd generation)",
-        "tell": "Pro 10.5 has quad speakers and a rear camera bump; Air 3 has two speakers"
+        "tell": "Pro 10.5 has four speaker grilles on its short edges; Air 3 has two, on the bottom"
       }
     ]
   },
