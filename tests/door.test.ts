@@ -238,6 +238,7 @@ describe("tries (S6.2)", () => {
     const pending: { id: string; addr: string; startedAt: number; abandoned: boolean }[] = [];
     const wrongTimes: Record<string, number[]> = { a: [], b: [] };
     const answeredStarts: { addr: string; startedAt: number }[] = [];
+    const told = { blocked: 0, wait: 0, go: 0 };
 
     for (let step = 0; step < 4_000; step++) {
       const roll = rand();
@@ -249,6 +250,7 @@ describe("tries (S6.2)", () => {
         const wrongBlock = blockUntil(wrongs, now);
         const pendingBlock = blockUntil([...wrongs, ...activePending], now);
 
+        told[row.blocked !== null ? "blocked" : row.must_wait ? "wait" : "go"] += 1;
         if (row.blocked !== null) {
           expect(wrongBlock > now, `step ${step} (${addr} t=${now}): told blocked outside block`).toBe(true);
         } else if (row.must_wait) {
@@ -259,27 +261,26 @@ describe("tries (S6.2)", () => {
           expect(pendingBlock > now, `step ${step} (${addr} t=${now}): started when pending tries could block`).toBe(false);
           pending.push({ id: row.try_id!, addr, startedAt: now, abandoned: false });
         }
-      } else if (roll < 0.6 && pending.length > 0) {
-        const idx = Math.floor(rand() * pending.length);
-        const item = pending.splice(idx, 1)[0]!;
+      } else if (roll < 0.7 && pending.length > 0) {
+        // Mostly one that still counts, sometimes any of them, however old.
+        const running = pending.filter((p) => !p.abandoned && now - p.startedAt < 40);
+        const item = running.length > 0 && rand() < 0.9 ? pick(running) : pick(pending);
         if (item.abandoned) continue;
-        const isWrong = rand() < 0.7;
+        pending.splice(pending.indexOf(item), 1);
+        const isWrong = rand() < 0.8;
         const ok = await finish(item.id, isWrong);
-        if (now - item.startedAt >= 40) {
-          expect(ok, `step ${step} (${item.addr} age=${now - item.startedAt}): expired try should not finish`).toBe(false);
-        }
+        expect(ok, `step ${step} (${item.addr} age=${now - item.startedAt}): only a try under 40 seconds finishes`).toBe(now - item.startedAt < 40);
         if (ok) {
           answeredStarts.push({ addr: item.addr, startedAt: item.startedAt });
           if (isWrong) wrongTimes[item.addr]!.push(item.startedAt);
         }
-      } else if (roll < 0.65 && pending.length > 0) {
-        const item = pick(pending);
-        item.abandoned = true;
+      } else if (roll < 0.72 && pending.length > 0) {
+        pick(pending).abandoned = true;
       } else {
-        // Mostly short waits so bursts build up; occasionally jump just before an active wrong try leaves 15 minutes.
-        const addr = pick(addrs);
-        const recentWrongs = wrongTimes[addr]!.filter((time) => now - time < 890);
-        const jump = recentWrongs.length >= 8 && rand() < 0.5 ? Math.max(1, recentWrongs[0]! + 900 - now - pick([1, 2, 3] as const)) : pick([1, 2, 3, 5, 10] as const);
+        // Mostly short waits so bursts build up, sometimes long ones so blocks end, and often to just before nine wrong ones leave the 15 minutes.
+        const recentWrongs = wrongTimes[pick(addrs)]!.filter((time) => now - time < 890);
+        const edge = recentWrongs.length === 9 && rand() < 0.5;
+        const jump = edge ? Math.max(1, recentWrongs[0]! + 900 - now - pick([1, 2, 3] as const)) : rand() < 0.06 ? pick([200, 450, 880] as const) : pick([1, 2, 3, 5, 10] as const);
         now += jump;
         await db.query("update password_tries set tried_at = tried_at - make_interval(secs => $1::int)", [jump]);
       }
@@ -292,11 +293,14 @@ describe("tries (S6.2)", () => {
       for (let i = 9; i < wrongs.length; i++) {
         if (wrongs[i]! - wrongs[i - 9]! < 900) blocks.push([wrongs[i]!, wrongs[i]! + 900]);
       }
+      expect(blocks.length, `blocks for ${addr}`).toBeGreaterThan(10);
       for (const started of answeredStarts.filter((s) => s.addr === addr)) {
         const inside = blocks.some(([from, to]) => started.startedAt > from && started.startedAt < to);
         expect(inside, `${addr} try at t=${started.startedAt} started inside a block`).toBe(false);
       }
     }
+    // The run is only worth something when everything happened often.
+    expect(Math.min(told.blocked, told.wait, told.go, answeredStarts.length), JSON.stringify(told)).toBeGreaterThan(50);
   }, 30_000); // 4,000 steps take about 2 seconds on a Mac and longer on GitHub.
 
   it("deletes tries older than one day on begin_password_try and on session check", async () => {
@@ -341,6 +345,11 @@ describe("tries (S6.2)", () => {
     await db.query("insert into password_tries (address, tried_at, wrong) select 'old-' || n, statement_timestamp() - interval '25 hours', true from generate_series(1, 400) n");
     await call("begin_password_try('another')");
     expect(await tries()).toBe(20_002);
+    // The same with thousands that are still being compared.
+    await db.query("truncate password_tries");
+    await db.query("insert into password_tries (address) select 'many-' || n from generate_series(1, 20000) n");
+    await db.query("analyze password_tries");
+    await call("begin_password_try('a third')");
   });
 
   it("makes the next try wait for a slow answer to the tenth, also when that one is just about to run out", async () => {

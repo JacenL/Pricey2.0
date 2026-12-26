@@ -23,6 +23,7 @@ create table password_tries (
 create index on password_tries (address, tried_at);
 create index on password_tries (tried_at);
 create index on password_tries (tried_at) where not wrong;
+create index on password_tries (tried_at) where wrong;
 
 -- Works out when a block from ten tries within 15 minutes ends.
 -- When include_checking is true, active tries being compared count as if they were wrong too.
