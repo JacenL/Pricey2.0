@@ -2,7 +2,7 @@
 -- The words are explained in SPEC.md, the reasons in docs/decisions/0005-database.md.
 create extension if not exists vector;
 
--- The same name in different spellings gives the same key: "WH-1000XM5", "wh1000 xm5" and "WH - 1000XM5".
+-- The same name in different spellings gives the same key: "WH-1000XM5", "wh1000 xm5" and "WH 1000-XM5".
 -- What tells products apart stays: "S24" and "S24+", "Model O" and "Model O-", "1 2" and "12", "2.5" and "25".
 create function public.name_key(name text) returns text
 language plpgsql immutable strict parallel safe as $$
@@ -15,10 +15,8 @@ begin
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
   k := replace(regexp_replace(k, '(?<=[0-9])\s*''\s*(?=[0-9])', ' ', 'g'), '''', ''); -- "1'07" is "1 07", and "Levi's" is "Levis"
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
-  -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
-  -- up only before a code ("WH- 1000XM5", but not a small number or a year: "Model O- 2023") and after a digit ("M4- Pro", "5 - Digital").
-  k := regexp_replace(k, '(?<=[0-9])(\s+-\s*|-\s+)(?=([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))', '~', 'g'); -- "Model 3- 2023" is not "Model 3 2023"
-  k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?!([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
+  -- Inside a word a hyphen says nothing, but beside a space it may belong to the name: "Model O- 4K" is not "Model O 4K".
+  k := regexp_replace(k, '\s*-\s+|\s+-', '~', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])-(?=[[:alnum:]])', '', 'g');
   return translate(regexp_replace(k, '\s+', '', 'g'), '~', '-');

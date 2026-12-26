@@ -25,8 +25,8 @@ export const mileageBands = ["under 10,000", "10,000 to 30,000", "30,000 to 60,0
 // Some fields have one spelling for one version, so it cannot be saved twice with two prices.
 const amount = String.raw`[1-9]\d{0,3}(?:\.\d{1,2})?`;
 const units = ["MB", "GB", "TB"];
-/** "1024GB" is "1 TB", and "1500 GB" and "1536 GB" are "1.5 TB". */
-const capacity = text(16).transform((value, context) => {
+/** "1024GB" is "1 TB", and "1500 GB" and "1536 GB" are "1.5 TB". A whole number wins: 5120 MB is 5 GB. Otherwise storage counts in thousands and memory in 1,024s. */
+const capacity = (first: number, second: number) => text(16).transform((value, context) => {
   const [, number, unit = ""] = new RegExp(`^(${amount}) ?(MB|GB|TB)$`, "i").exec(value) ?? [];
   if (!number) {
     context.addIssue({ code: "custom", message: "must be a capacity with units" });
@@ -34,7 +34,7 @@ const capacity = text(16).transform((value, context) => {
   }
   let [size, step] = [Number(number), units.indexOf(unit.toUpperCase())];
   while (step < 2) {
-    const larger = [size / 1000, size / 1024].find((next) => next >= 1 && Number.isInteger(Number((next * 100).toFixed(6))));
+    const larger = [100, 1].map((parts) => [size / first, size / second].find((next) => next >= 1 && Number.isInteger(Number(((next * 100) / parts).toFixed(6))))).find(Boolean);
     if (!larger) break;
     size = larger;
     step += 1;
@@ -69,8 +69,8 @@ const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...an
 /** Every part has a digit, except a few letters before or after a hyphen ("DW-5600E-1V"). So a web address does not fit. */
 const watchReference = /^(?=.*\d)(?:[a-z]{1,4}-)?[a-z]*\d[a-z0-9]*(?:[-./][a-z]*\d[a-z0-9]*|-[a-z]{1,4})*$/i;
 const versionFields = {
-  storage: capacity,
-  memory: capacity,
+  storage: capacity(1000, 1024),
+  memory: capacity(1024, 1000),
   chip: label(60, 6),
   mobileData: oneOf(["Wi-Fi", "Wi-Fi + Cellular"], { "4G": "Wi-Fi + Cellular", "5G": "Wi-Fi + Cellular", LTE: "Wi-Fi + Cellular" }),
   switches: label(60, 6),
@@ -90,10 +90,11 @@ const versionFields = {
 /** https with a normal host name: no sign-in part, port or bare number address, and no name in other letters ("xn--"). The database checks the same rule. */
 const linkRule = /^https:\/\/(?!(?:[^/]*\.)?xn--)(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
 export const webLink = z.string().trim().transform((value, context) => {
+  // Only plain characters, and letters and digits of any alphabet. The rest can be invisible.
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
   // those before normalising Unicode hosts, spaces in paths and a missing slash.
   const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
-  const unrepaired = !!authority && !/[@:]/.test(authority) && !/[\p{C}\p{Default_Ignorable_Code_Point}\\]/u.test(value);
+  const unrepaired = !!authority && !/[@:]/.test(authority) && !/\\/.test(value) && /^(?:[ -~]|(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}])+$/u.test(value);
   const link = unrepaired && URL.canParse(value) ? new URL(value).href : "";
   if (link.length <= 2000 && linkRule.test(link)) return link;
   context.addIssue({ code: "custom", message: "must be an https link to a website" });
