@@ -30,6 +30,7 @@ create table paid_requests (
   request_key text primary key check (request_key ~ '^[0-9a-f]{64}$'),
   session_id uuid not null,
   call_id bigint not null references spending on delete cascade,
+  try_id uuid not null,
   asked_at timestamptz not null,
   calls integer not null default 1, -- how many calls it made on the day of asked_at
   busy_until timestamptz not null,
@@ -38,9 +39,18 @@ create table paid_requests (
 );
 create index on paid_requests (session_id, asked_at);
 
+-- Tries that were undone before begin_paid_call arrived, so a late begin reserves nothing. Deleted with old requests.
+create table undone_paid_tries (
+  request_key text not null check (request_key ~ '^[0-9a-f]{64}$'),
+  try_id uuid not null,
+  undone_at timestamptz not null,
+  primary key (request_key, try_id)
+);
+create index on undone_paid_tries (undone_at);
+
 -- Reserves the most a call can cost, before it is made. The lock on the budget row lets one call through at a time,
 -- so taps at the same moment cannot both take the last of the money.
-create function public.begin_paid_call(p_key text, p_session uuid, p_service text, p_model text, p_most bigint, p_seconds integer)
+create function public.begin_paid_call(p_key text, p_session uuid, p_service text, p_model text, p_most bigint, p_seconds integer, p_try uuid)
 returns table (state text, call_id bigint, answer bytea)
 language plpgsql as $$
 declare
@@ -52,6 +62,10 @@ begin
   select * into strict b from budget for update;
   at := clock_timestamp(); -- read once and after the lock, so everything here belongs to one day
   today := (at at time zone 'utc')::date;
+  if exists (select from undone_paid_tries u where u.request_key = p_key and u.try_id = p_try) then
+    return query select 'lost', null::bigint, null::bytea;
+    return;
+  end if;
   select * into r from paid_requests q where q.request_key = p_key;
   if r.answer is not null then
     return query select 'finished', r.call_id, r.answer;
@@ -78,20 +92,20 @@ begin
 
   update budget set day = today, spent_today = b.spent_today + p_most, spent_total = b.spent_total + p_most;
   insert into spending (started_at, day, service, model, reserved) values (at, today, p_service, p_model, p_most) returning id into call_id;
-  insert into paid_requests as q (request_key, session_id, call_id, asked_at, busy_until)
-  values (p_key, p_session, begin_paid_call.call_id, at, at + make_interval(secs => p_seconds))
+  insert into paid_requests as q (request_key, session_id, call_id, try_id, asked_at, busy_until)
+  values (p_key, p_session, begin_paid_call.call_id, p_try, at, at + make_interval(secs => p_seconds))
   on conflict (request_key) do update
-  set call_id = excluded.call_id, asked_at = excluded.asked_at, busy_until = excluded.busy_until, failed = null,
+  set call_id = excluded.call_id, try_id = excluded.try_id, asked_at = excluded.asked_at, busy_until = excluded.busy_until, failed = null,
     calls = 1 + case when (q.asked_at at time zone 'utc')::date = today then q.calls else 0 end;
   state := 'go';
   return next;
 end $$;
 
 -- Ends a call. An unknown cost (null) leaves the whole reservation counted. The app gives p_failed, and may do so twice:
--- the first time counts. With p_made false the call was never made, so it does not count for the phone either.
+-- the first time counts.
 -- The lead can fill in an unknown cost later without p_failed, which leaves the request as it is. Not while the call may
 -- still answer: another call could spend that money, and the answer would then cost it a second time.
-create function public.finish_paid_call(p_call bigint, p_cost bigint, p_failed boolean default null, p_answer bytea default null, p_made boolean default true) returns void
+create function public.finish_paid_call(p_call bigint, p_cost bigint, p_failed boolean default null, p_answer bytea default null) returns void
 language plpgsql as $$
 declare
   s spending;
@@ -111,6 +125,35 @@ begin
       spent_today = spent_today - case when day = s.day then s.reserved - p_cost else 0 end;
   end if;
   if p_failed is not null then
-    update paid_requests set failed = p_failed, answer = p_answer, calls = calls - case when p_made then 0 else 1 end where call_id = p_call and failed is null;
+    update paid_requests set failed = p_failed, answer = p_answer where call_id = p_call and failed is null;
   end if;
+end $$;
+
+-- Undoes a reservation whose reply was lost or came too late, before any call was made.
+-- Leaves a mark for p_try when the request does not have it yet, so a late begin_paid_call reserves nothing.
+create function public.undo_paid_call(p_key text, p_try uuid) returns void
+language plpgsql as $$
+declare
+  r paid_requests;
+  s spending;
+  gave_back bigint;
+begin
+  perform from budget for update;
+  select * into r from paid_requests q where q.request_key = p_key and q.try_id = p_try;
+  if not found then
+    insert into undone_paid_tries (request_key, try_id, undone_at)
+    values (p_key, p_try, clock_timestamp())
+    on conflict do nothing;
+    return;
+  end if;
+  if r.failed is not null then
+    return;
+  end if;
+  select * into strict s from spending where id = r.call_id;
+  gave_back := coalesce(s.cost, s.reserved);
+  update spending set cost = 0 where id = s.id;
+  update budget set
+    spent_total = spent_total - gave_back,
+    spent_today = spent_today - case when day = s.day then gave_back else 0 end;
+  update paid_requests set failed = true, calls = calls - 1 where request_key = p_key and try_id = p_try;
 end $$;

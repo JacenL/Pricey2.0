@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 
 /** Throw this from a call when it certainly cost nothing, such as a refused connection. Anything else counts in full. */
@@ -55,25 +55,35 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   const asked = [performance.now(), Date.now()] as const;
   const waited = () => Math.max(performance.now() - asked[0], Date.now() - asked[1]);
   type Begun = { state: "go" | "finished" | "busy" | "lost" | "paused" | "phone limit"; call_id: string; answer: string | null };
+  const requestKey = digest("request", call).toString("hex");
+  const tryId = randomUUID();
   const begin = db.query<Begun>(
-    "select state, call_id::text, encode(answer, 'base64') as answer from begin_paid_call($1, $2, $3, $4, $5, $6)",
-    [digest("request", call).toString("hex"), call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + HELD],
+    "select state, call_id::text, encode(answer, 'base64') as answer from begin_paid_call($1, $2, $3, $4, $5, $6, $7)",
+    [requestKey, call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + HELD, tryId],
   );
-  /** The reservation came too late, so nothing is called. By now it may count as lost, and all of it goes back. */
-  const undo = (id: string) => finish(db, id, 0, true, null, false);
-  const answered = await within(begin, LATEST);
+  let answered: Begun[] | undefined;
+  try {
+    answered = await within(begin, LATEST);
+  } catch (error) {
+    void undo(db, requestKey, tryId);
+    throw error;
+  }
   if (!answered) {
-    void begin.then(([late]) => (late?.state === "go" ? undo(late.call_id) : undefined), () => {});
+    begin.catch(() => {});
+    void undo(db, requestKey, tryId);
     return { state: "failed" };
   }
   const [begun] = answered;
-  if (!begun) throw new Error("The database did not answer the paid call");
+  if (!begun) {
+    void undo(db, requestKey, tryId);
+    throw new Error("The database did not answer the paid call");
+  }
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
   if (begun.state !== "go") return { state: begun.state };
 
   const id = begun.call_id;
   if (waited() > LATEST) {
-    await undo(id);
+    await undo(db, requestKey, tryId);
     return { state: "failed" };
   }
   const failed = async (error: unknown): Promise<Paid<T>> => {
@@ -82,7 +92,8 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   };
   const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
     if (!result) return failed(new Error("no answer"));
-    const known = Number.isFinite(result.cost) && result.cost >= 0;
+    const rounded = Math.ceil(result.cost);
+    const known = result.cost >= 0 && Number.isSafeInteger(rounded);
     if (!known || result.cost > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
     let { answer } = result;
     let saved: string | null = null;
@@ -93,7 +104,7 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
     } catch {
       console.error(`The answer of paid call ${id} could not be saved`); // it is paid for, so the person still gets it
     }
-    await finish(db, id, known ? Math.ceil(result.cost) : null, false, saved);
+    await finish(db, id, known ? rounded || 0 : null, false, saved);
     return { state: "finished", answer };
   };
 
@@ -119,11 +130,29 @@ async function within<T>(work: Promise<T>, milliseconds: number): Promise<T | un
  * Writes down how a call ended, with up to three tries. A second time changes nothing. If none works, the reservation
  * stays counted and the request counts as lost. That is the safe side, so the person still gets the answer.
  */
-async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null, made = true) {
+async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null) {
   for (const pause of [0, 100, 400]) {
     if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
-    const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'), $5)", [id, cost, failed, answer, made]).then(() => true, () => false);
+    const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'))", [id, cost, failed, answer]).then(() => true, () => false);
     if (await within(written, WRITE)) return;
   }
   console.error(`Paid call ${id} could not be settled`);
+}
+
+/**
+ * Undoes a reservation whose reply failed, timed out or came too late. The first try runs right away; two more wait
+ * 1 and 5 seconds in the background. If begin_paid_call commits later, the undo mark stops it from reserving anything.
+ */
+function undo(db: Db, requestKey: string, tryId: string) {
+  const first = within(db.query("select undo_paid_call($1, $2)", [requestKey, tryId]).then(() => true, () => false), WRITE);
+  void first.then(async (done) => {
+    if (done) return;
+    for (const pause of [1_000, 5_000]) {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      const written = db.query("select undo_paid_call($1, $2)", [requestKey, tryId]).then(() => true, () => false);
+      if (await within(written, WRITE)) return;
+    }
+    console.error(`Paid call undo for try ${tryId} could not be saved`);
+  });
+  return first;
 }
