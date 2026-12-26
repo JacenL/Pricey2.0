@@ -12,6 +12,8 @@ type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
 type ParsedItem = {
   label: string; look: LookInput; different: string[]; versions: ParsedVersion[];
   pictures: ParsedPicture[]; hasPictures: boolean; picturesValid: boolean; twins: ParsedTwin[] | null; twinsValid: boolean; wrongPictures: string[];
+  /** Read from the raw entries, malformed ones too, in lower case. */
+  pictureShas: Set<string>; wrongShas: Set<string>; entriesValid: boolean;
 };
 type ExistingLook = { id: number; category: string; maker: string; model: string; checked_at: string | null; twins_checked_at: string | null };
 type ExistingVersion = { id: number; details_key: string; checked_at: string | null };
@@ -40,6 +42,7 @@ type SavedState = {
  */
 export const CATALOGUE_LOCK = 7003003;
 const STALE_MSG = "Something else changed this item meanwhile. Run the file again.";
+const SHOWN_REFUSALS = 20;
 const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], refused: [] });
 const normName = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 const lookLabel = (maker: string, model: string) => `${maker} ${model}`;
@@ -103,7 +106,9 @@ const itemShape = z.strictObject({
   pictures: z.array(z.unknown()).optional(),
   wrongPictures: z.array(z.unknown()).optional(),
 });
-const versionShape = z.strictObject({ details: z.record(z.string(), z.unknown()), prices: z.array(z.unknown()) });
+// Not z.record: it silently drops "__proto__". The object goes on as it is, so the strict schema sees every key.
+const plainObject = z.custom<object>((value) => typeof value === "object" && value !== null && !Array.isArray(value), "must be an object");
+const versionShape = z.strictObject({ details: plainObject, prices: z.array(z.unknown()) });
 const twinShape = z.strictObject({ maker: z.unknown(), model: z.unknown(), sourceUrl: webLink.optional() });
 const pictureShape = z.strictObject({
   url: webLink, credit: credit(200).optional(), sha256: sha256Schema,
@@ -119,6 +124,11 @@ function rawName(raw: unknown, index: number): string {
     if (text) return withoutAddress(text);
   }
   return `Item ${index + 1}`;
+}
+
+/** The sha256 an entry seems to name, however broken the rest of it is. */
+function readableSha(value: unknown): string[] {
+  return typeof value === "string" ? [value.trim().toLowerCase()] : [];
 }
 
 function samePrice(saved: ExistingPrice, incoming: PriceInput): boolean {
@@ -210,7 +220,11 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
     else wrongPictures.push(res.data);
   }
 
-  return { ok: true, item: { label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, picturesValid, twins, twinsValid, wrongPictures }, refused };
+  const pictureShas = new Set((shape.data.pictures ?? []).flatMap((entry) => readableSha((entry as { sha256?: unknown } | null)?.sha256)));
+  const wrongShas = new Set((shape.data.wrongPictures ?? []).flatMap(readableSha));
+
+  // So far only refused entries have made picturesValid false.
+  return { ok: true, item: { label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, picturesValid, twins, twinsValid, wrongPictures, pictureShas, wrongShas, entriesValid: picturesValid }, refused };
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
@@ -285,23 +299,46 @@ async function dropRepeatedTwins(db: WritingDb, item: ParsedItem, report: Report
   item.twins = once;
 }
 
+/** A spread into push() passes every entry as an argument, and a long list ends the run. */
+function append(target: string[], entries: Iterable<string>) {
+  for (const entry of entries) target.push(entry);
+}
+
+type ItemReport = { label: string; report: Report };
+
+/** One report from those of the items, with a very long list of refusals cut short. */
+function combine(items: ItemReport[]): Report {
+  const all = emptyReport();
+  for (const { label, report } of items) {
+    for (const part of ["added", "refreshed", "checked", "unchanged", "removed"] as const) append(all[part], report[part]);
+    append(all.refused, report.refused.slice(0, SHOWN_REFUSALS));
+    const more = report.refused.length - SHOWN_REFUSALS;
+    if (more > 0) all.refused.push(`${label}: And ${more} more refusals.`);
+  }
+  return all;
+}
+
 /** Shared loop for addItems and checkItems: validates each item, loads saved state, isolates failures. */
 async function forEachItem(
   db: WritingDb,
   input: unknown,
   today: string,
   work: (item: ParsedItem, saved: SavedState, report: Report) => Promise<void>,
-): Promise<Report> {
-  const report = emptyReport();
+): Promise<ItemReport[]> {
   if (!Array.isArray(input)) {
-    report.refused.push("File: Expected a list of items.");
-    return report;
+    return [{ label: "File", report: { ...emptyReport(), refused: ["File: Expected a list of items."] } }];
   }
+  const items: ItemReport[] = [];
   for (const [index, raw] of input.entries()) {
-    const read = readItem(raw, index, today);
-    if (!read.ok) { report.refused.push(read.refused); continue; }
-    report.refused.push(...read.refused);
+    const own: ItemReport = { label: `Item ${index + 1}`, report: emptyReport() };
+    const { report } = own;
+    items.push(own);
     try {
+      own.label = rawName(raw, index);
+      const read = readItem(raw, index, today);
+      if (!read.ok) { report.refused.push(read.refused); continue; }
+      own.label = read.item.label;
+      append(report.refused, read.refused);
       const shas = read.item.pictures.map((p) => p.sha256);
       await dropRepeatedTwins(db, read.item, report);
       const saved = await loadSaved(db, read.item.look, shas, read.item.twins ?? []);
@@ -311,15 +348,18 @@ async function forEachItem(
       }
       await work(read.item, saved, report);
     } catch (error) {
-      report.refused.push(`${read.item.label}: ${errorText(error)}${isStaleError(error) || (error instanceof Error && error.message === STALE_MSG) ? "" : "."}`);
+      report.refused.push(`${own.label}: ${errorText(error)}${isStaleError(error) || (error instanceof Error && error.message === STALE_MSG) ? "" : "."}`);
     }
   }
-  return report;
+  return items;
 }
 
+type PendingTwins = { look: LookInput; label: string; twins: ParsedTwin[]; report: Report };
+
 /** Saves twins after all items in the file are saved, re-reading the snapshot for each twin. */
-async function saveTwins(db: WritingDb, pending: { look: LookInput; label: string; twins: ParsedTwin[] }[], report: Report) {
+async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
   for (const entry of pending) {
+    const { report } = entry;
     for (const twin of entry.twins) {
       const tLabel = `${entry.label}, twin ${lookLabel(twin.maker, twin.model)}`;
       try {
@@ -332,8 +372,10 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
           if (savedTwin.id === savedLook.id) { report.refused.push(`${tLabel}: An item cannot be its own twin.`); continue; }
           const [low, high] = savedLook.id < savedTwin.id ? [savedLook.id, savedTwin.id] : [savedTwin.id, savedLook.id];
           const exists = (await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", [low, high])).length > 0;
+          const forget = "delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)";
           const steps: Step[] = [
-            ["delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)", [savedLook.id, twin.maker, twin.model]],
+            [forget, [savedLook.id, twin.maker, twin.model]],
+            [forget, [savedTwin.id, entry.look.maker, entry.look.model]],
           ];
           if (!exists) {
             steps.unshift(
@@ -372,8 +414,8 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
 
 /** Saves items, versions, prices, pictures and fingerprints as not checked yet. */
 export async function addItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
-  const pendingTwins: { look: LookInput; label: string; twins: ParsedTwin[] }[] = [];
-  const report = await forEachItem(db, input, today, async (item, saved, report) => {
+  const pendingTwins: PendingTwins[] = [];
+  const items = await forEachItem(db, input, today, async (item, saved, report) => {
     if (item.wrongPictures.length > 0) report.refused.push(`${item.label}, wrongPictures: Only used with check.`);
     const allowed = new Set(item.different.map(normName));
     const unlisted = saved.exact ? [] : saved.similar.filter((c) => !allowed.has(normName(`${c.maker} ${c.model}`)));
@@ -477,19 +519,19 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
       steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
     if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
-    report.added.push(...pending.added);
-    report.refreshed.push(...pending.refreshed);
-    report.unchanged.push(...pending.unchanged);
+    append(report.added, pending.added);
+    append(report.refreshed, pending.refreshed);
+    append(report.unchanged, pending.unchanged);
 
-    if (item.twins !== null && item.twins.length > 0) pendingTwins.push({ look: item.look, label: item.label, twins: item.twins });
+    if (item.twins !== null && item.twins.length > 0) pendingTwins.push({ look: item.look, label: item.label, twins: item.twins, report });
   });
-  await saveTwins(db, pendingTwins, report);
-  return report;
+  await saveTwins(db, pendingTwins);
+  return combine(items);
 }
 
 /** Marks items, versions, prices and twins as checked when the file matches what is saved. Adds nothing. */
 export async function checkItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
-  return forEachItem(db, input, today, async (item, saved, report) => {
+  const items = await forEachItem(db, input, today, async (item, saved, report) => {
     if (!saved.exact) { report.refused.push(`${item.label}: Not found in the database.`); return; }
 
     const steps: Step[] = [];
@@ -497,14 +539,19 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
     const filePics = new Map(item.pictures.map((p) => [p.sha256, p.url]));
     const toDelete = new Set<string>();
     let picturesValid = item.picturesValid;
-    for (const sha of new Set(item.wrongPictures)) {
+    const wellFormed = new Set(item.wrongPictures);
+    for (const sha of item.wrongShas) {
       const pLabel = `${item.label}, picture ${sha.slice(0, 8)}`;
-      if (filePics.has(sha)) {
+      if (item.pictureShas.has(sha)) {
         picturesValid = false;
         report.refused.push(`${pLabel}: Listed in both pictures and wrongPictures.`);
+      } else if (!wellFormed.has(sha)) {
+        continue; // already refused as malformed
       } else if (!saved.picturesBySha.has(sha)) {
         picturesValid = false;
         report.refused.push(`${pLabel}: Is not saved for this item.`);
+      } else if (!item.entriesValid) {
+        report.refused.push(`${pLabel}: Not removed, because a picture entry is invalid.`);
       } else {
         toDelete.add(sha);
         pending.removed.push(pLabel);
@@ -564,7 +611,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
         const lookMatch = saved.lookTwinIds.size === wantedLookIds.size && [...saved.lookTwinIds].every((id) => wantedLookIds.has(id));
         const outsideMatch = saved.outsideTwins.size === wantedOutside.size &&
           [...saved.outsideTwins.entries()].every(([key, url]) => wantedOutside.get(key) === url);
-        if (unlinked.length > 0) report.refused.push(...unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
+        if (unlinked.length > 0) append(report.refused, unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
         else if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
         else if (saved.exact.twins_checked_at) pending.unchanged.push(tLabel);
         else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
@@ -572,10 +619,11 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
     }
 
     if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
-    report.checked.push(...pending.checked);
-    report.unchanged.push(...pending.unchanged);
-    report.removed.push(...pending.removed);
+    append(report.checked, pending.checked);
+    append(report.unchanged, pending.unchanged);
+    append(report.removed, pending.removed);
   });
+  return combine(items);
 }
 
 export function formatReport(report: Report): string {

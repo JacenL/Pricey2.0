@@ -1062,3 +1062,73 @@ describe("Round 6 fixes", () => {
     expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
   });
 });
+
+describe("Round 7 fixes", () => {
+  const pic0 = goodPicture(0);
+
+  it.each([
+    ["a width of 0", goodPicture(0, { width: 0 }), pic0.sha256],
+    ["capital letters", goodPicture(9, { sha256: "A".repeat(64) }), "a".repeat(64)],
+  ])("1. sees the contradiction in a malformed picture entry (%s) and deletes nothing", async (_, entry, wrong) => {
+    const saved = goodPicture(0, { sha256: wrong });
+    await addItems(db, [goodItem({ pictures: [saved] })], TODAY);
+    const report = await checkItems(db, [goodItem({ pictures: [entry], wrongPictures: [wrong] })], TODAY);
+    expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: wrong }]);
+    expect(report.removed).toEqual([]);
+    expect(report.refused.some((r) => r.includes("both pictures and wrongPictures"))).toBe(true);
+  });
+
+  it("1. deletes nothing when any picture entry is malformed", async () => {
+    const pic1 = goodPicture(1);
+    await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+    for (const file of [
+      { pictures: [pic0, goodPicture(2, { width: 0 })], wrongPictures: [pic1.sha256] },
+      { pictures: [pic0], wrongPictures: [pic1.sha256, "not-a-sha"] },
+    ]) {
+      const report = await checkItems(db, [goodItem(file)], TODAY);
+      expect(report.removed).toEqual([]);
+      expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 2 }]);
+    }
+  });
+
+  it("2. deletes the outside twin of the other item when the real pair is saved", async () => {
+    const a = goodItem({ twins: [{ maker: "Apple", model: "iPhone 14 Pro", sourceUrl: "https://example.com/14pro" }] });
+    const b = goodItem({ model: "iPhone 14 Pro", twins: [{ maker: "Apple", model: "iPhone 15 Pro" }], pictures: [goodPicture(1)] });
+    await addItems(db, [a], TODAY);
+    await addItems(db, [b], TODAY);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+    const report = await checkItems(db, [a], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.checked).toContain("Apple iPhone 15 Pro, twins check");
+  });
+
+  it("3. survives 150,000 bad entries, lists the first 20 with a count, and goes on", async () => {
+    const huge = goodItem({ versions: Array(150_000).fill(0), twins: [{ maker: "Samsung", model: "Galaxy S24" }] });
+    const next = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
+    const report = await addItems(db, [huge, next], TODAY);
+    expect(report.refused).toHaveLength(21);
+    expect(report.refused[0]).toContain("version");
+    expect(report.refused[20]).toBe("Apple iPhone 15 Pro: And 149981 more refusals.");
+    expect(report.added).toContain("Google Pixel 9");
+  }, 60_000);
+
+  it.each(["__proto__", "constructor", "toString"])("4. refuses the unknown field %s in every object of the file", async (key) => {
+    const withKey = (value: object) => JSON.parse(`{"${key}":"bad",${JSON.stringify(value).slice(1)}`) as unknown;
+    const version = { details: { storage: "256 GB" }, prices: [goodPrice()] };
+    const twin = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+    const files: [string, unknown, string][] = [
+      ["item", withKey(goodItem()), "looks"],
+      ["version", goodItem({ versions: [withKey(version)] }), "versions"],
+      ["details", goodItem({ versions: [{ ...version, details: JSON.parse(`{"${key}":"bad"}`) as unknown }] }), "versions"],
+      ["price", goodItem({ versions: [{ ...version, prices: [withKey(goodPrice())] }] }), "prices"],
+      ["picture", goodItem({ pictures: [withKey(goodPicture(0))] }), "reference_pictures"],
+      ["twin", goodItem({ twins: [withKey(twin)] }), "outside_twins"],
+    ];
+    for (const [where, item, table] of files) {
+      await db.query("truncate looks, look_twins cascade");
+      const report = await addItems(db, [item], TODAY);
+      expect(report.refused.join("\n"), where).toContain(key);
+      expect(await db.query(`select count(*)::int as n from ${table}`), where).toEqual([{ n: 0 }]);
+    }
+  });
+});
