@@ -7,6 +7,7 @@
   const PHOTO = { w: 2353, h: 1568 };
   const STEP = 1 / 240;
   const GRAVITY = 4300;
+  const LEAN = 0.3; // How far the tag tips towards the thing for a closer look.
   const LINKS = 5;
   const OVERLAP = 9;
   const STUB = [0, (TEAR + H) / 2 - HOLE_Y];
@@ -555,7 +556,7 @@
         later(0.45, () => {
           wide.to = 1;
           open.to = 1;
-          pitch.to = 0.3;
+          pitch.to = LEAN;
           hangAt(frame, priceHole() - 46, 0.5);
         });
         const scan = (i) => {
@@ -733,7 +734,7 @@
       const moved = Boolean(grip && grip.moved);
       grip = null;
       yaw.to = restYaw();
-      pitch.to = mode === "checking" ? -0.34 : restPitch();
+      pitch.to = mode === "checking" ? LEAN : restPitch();
       bend.to = 0.0002;
       afterwards();
       return moved;
@@ -944,20 +945,20 @@
       const thread = "raspberry";
       const thick = 4.4;
       const knot = rope[LINKS];
-      const lifted = slip ? { x: 0, y: -slip * height } : { x: 0, y: 0 };
-      const line = rope.map((b) => [b.x + lifted.x, b.y + lifted.y]);
-      const kx = knot.x + lifted.x;
-      const ky = knot.y + lifted.y;
+      const lift = -slip * height;
+      const line = rope.map((b) => [b.x, b.y + lift]);
+      const kx = knot.x;
+      const ky = knot.y + lift;
       const s = Math.min(p.s, 1.2);
       if (through < 0.3) T.drawShadow(ctx, p, shadow, (chosen ? 0.72 : 0.6) * (1 - through / 0.3), 26 * Math.min(p.s, 1.6));
-      const into = [p.x, p.y + 3 * s];
-      if (slip < 1) T.drawThread(ctx, [[kx, ky], [(kx + into[0]) / 2 + 9 * s, (ky + into[1]) / 2 + lifted.y], [into[0] + 2 * s, into[1] + lifted.y]], thread, thick);
+      const into = [p.x, p.y + 3 * s + lift];
+      if (slip < 1) T.drawThread(ctx, [[kx, ky], [(kx + into[0]) / 2 + 9 * s, (ky + into[1]) / 2], [into[0] + 2 * s, into[1]]], thread, thick);
       const torn = Boolean(stubOff);
       const front = T.drawTag(ctx, p, prints, 0, torn ? TEAR : H);
       const print = prints[front ? 0 : 1];
       if (print && print.page.face) T.drawFace(ctx, p, front, { x: lookX.v, y: lookY.v, wide: wide.v, open: clamp(open.v, 0, 1.1) });
       if (slip < 1) {
-        T.drawThread(ctx, [[kx, ky], [(kx + into[0]) / 2 - 9 * s, (ky + into[1]) / 2 + lifted.y], [into[0] - 2 * s, into[1] + lifted.y]], thread, thick, 0.3);
+        T.drawThread(ctx, [[kx, ky], [(kx + into[0]) / 2 - 9 * s, (ky + into[1]) / 2], [into[0] - 2 * s, into[1]]], thread, thick, 0.3);
         T.drawThread(ctx, line, thread, thick);
         T.drawKnot(ctx, kx, ky, thread, thick);
         if (chosen) T.drawKnot(ctx, line[0][0], line[0][1], thread, thick);
