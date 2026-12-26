@@ -131,7 +131,7 @@
       }
       if (thing.versions) {
         items.push(text(306, 23, thing.name, { tag: "h2", bold: true, fit: true, at: end + 0.05, long: 0.22 }));
-        items.push(text(329, 17, thing.picked ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
+        items.push(text(329, 17, thing.picked !== undefined ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
         const at = end + 0.45;
         if (!range) items.push({ line: `M${LEFT + 2} 256 C${LEFT + 80} 253 ${LEFT + 184} 252.5 ${RIGHT} 253`, w: 4.6, at: end + 0.2, long: 0.15, accent: true, seed: 9 });
         items.push({ line: `M${LEFT} 371 L${RIGHT} 370`, w: 1.6, at, long: 0.2, seed: 5 });
@@ -149,7 +149,7 @@
         items.push(text(329, 18, thing.kind, { at: end + 0.42, long: 0.08 }));
         items.push(link(401, 19, "Details", "details", { at: end + 0.56, long: 0.12 }));
       }
-      return { face: 75, items, speak: `${thing.price}${range ? ` to ${thing.to}` : ""}. ${thing.name}. ${thing.versions && !thing.picked ? thing.depends : thing.kind}` };
+      return { face: 75, items, speak: `${thing.price}${range ? ` to ${thing.to}` : ""}. ${thing.name}. ${thing.versions && thing.picked === undefined ? thing.depends : thing.kind}` };
     },
     details: (thing) => {
       const items = [text(90, 22, thing.full, { tag: "h2", bold: true, leading: 28 })];

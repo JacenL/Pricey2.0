@@ -169,8 +169,8 @@
     let gladUntil = -1, blinkAt = 3.2;
     let finger = null; // where the last touch or the mouse is, and since when
 
-    const later = (seconds, run, wait = false) => queue.push({ at: now + seconds, run, wait });
-    const cancel = () => (queue = []);
+    const later = (seconds, run, wait = false, keep = false) => queue.push({ at: now + seconds, run, wait, keep });
+    const cancel = () => (queue = queue.filter((q) => q.keep));
     const chance = () => Math.random() * 2 - 1;
 
     // ---- places ----
@@ -747,7 +747,7 @@
         bend[2].speed += way * 200;
         const halfway = () => {
           if (Math.cos(yaw.v - restYaw() + way * Math.PI) > 0.15 || Math.abs(yaw.v - restYaw()) < 3.4) theme = nextTheme;
-          else later(STEP, halfway);
+          else later(STEP, halfway, false, true); // the new paper arrives, whatever is tapped meanwhile
         };
         halfway();
       }
