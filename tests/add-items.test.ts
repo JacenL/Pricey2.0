@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addItems, checkItems, formatReport } from "@/catalogue/add";
 import type { WritingDb } from "@/db/client";
+import { match } from "@/server/match";
 import { testDb } from "./test-db";
 
 const run = promisify(execFile);
@@ -52,6 +53,10 @@ const goodItem = (overrides: Record<string, unknown> = {}) => ({
   pictures: [goodPicture(0)],
   ...overrides,
 });
+
+const WORDS = "Apple iPhone 15 Pro, blue titanium phone";
+/** An item with what can be seen and its made-up numbers, as scripts/fingerprint-names.py would leave it. */
+const named = (overrides: Record<string, unknown> = {}) => goodItem({ words: WORDS, nameFingerprint: unitVector(511), ...overrides });
 
 let db: WritingDb;
 beforeAll(async () => {
@@ -167,8 +172,8 @@ describe("addItems", () => {
   });
 
   it("replaces a price when a newer date arrives (unchecked) and refuses an older or same-date different price", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    await checkItems(db, [goodItem()], TODAY);
+    await addItems(db, [named()], TODAY);
+    await checkItems(db, [named()], TODAY);
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
 
     // Older date with different amount -> refused
@@ -295,8 +300,8 @@ describe("addItems", () => {
   });
 
   it("clears the look check when a new picture is added to a checked item", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    await checkItems(db, [goodItem()], TODAY);
+    await addItems(db, [named()], TODAY);
+    await checkItems(db, [named()], TODAY);
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
 
     const addPic = await addItems(db, [goodItem({ pictures: [goodPicture(0), goodPicture(1)] })], TODAY);
@@ -328,8 +333,8 @@ describe("addItems", () => {
 
 describe("checkItems", () => {
   it("checks an item with matching facts so it appears in known_looks", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    const report = await checkItems(db, [goodItem()], TODAY);
+    await addItems(db, [named()], TODAY);
+    const report = await checkItems(db, [named()], TODAY);
     expect(report.refused).toEqual([]);
     expect(report.checked).toEqual(
       expect.arrayContaining([
@@ -389,9 +394,9 @@ describe("checkItems", () => {
   it("deletes wrongPictures before checking the look and lists them in removed", async () => {
     const pic0 = goodPicture(0);
     const pic1 = goodPicture(1);
-    await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+    await addItems(db, [named({ pictures: [pic0, pic1] })], TODAY);
 
-    const report = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [pic1.sha256] })], TODAY);
+    const report = await checkItems(db, [named({ pictures: [pic0], wrongPictures: [pic1.sha256] })], TODAY);
     expect(report.refused).toEqual([]);
     expect(report.removed).toEqual([`Apple iPhone 15 Pro, picture ${pic1.sha256.slice(0, 8)}`]);
     expect(formatReport(report)).toContain("Removed (1):");
@@ -420,8 +425,8 @@ describe("checkItems", () => {
   });
 
   it("refreshes and checks a price on an already-checked look without pictures in the file", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    await checkItems(db, [goodItem()], TODAY);
+    await addItems(db, [named()], TODAY);
+    await checkItems(db, [named()], TODAY);
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
 
     const updated = {
@@ -618,8 +623,8 @@ describe("Round 2 fixes", () => {
 
   it("7. refreshes a picture with a new link and credit and clears the look check", async () => {
     const pic0 = goodPicture(0, { url: "https://example.com/old.jpg", credit: "Old Credit" });
-    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
-    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    await addItems(db, [named({ pictures: [pic0] })], TODAY);
+    await checkItems(db, [named({ pictures: [pic0] })], TODAY);
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
 
     const updatedPic = goodPicture(0, { url: "https://example.com/new.jpg", credit: "New Credit" });
@@ -1060,5 +1065,140 @@ describe("Round 6 fixes", () => {
     const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
     expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twin Samsung Galaxy S24");
     expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
+  });
+});
+
+describe("name fingerprints (T-022)", () => {
+  const known = async () => (await db.query<{ n: number }>("select count(*)::int as n from known_looks"))[0]!.n;
+  const checkedAt = () => db.query("select checked_at is not null as ok from looks");
+  const savedName = () => db.query<{ words: string; numbers: string }>("select words, numbers::text as numbers from name_fingerprints_models_1");
+  /** Made-up numbers at this cosine distance from those in `named`. */
+  const away = (distance: number) => Array.from({ length: 512 }, (_, i) => (i === 511 ? 1 - distance : i === 0 ? Math.sqrt(1 - (1 - distance) ** 2) : 0));
+  const LABEL = "Apple iPhone 15 Pro, name fingerprint";
+
+  it("goes the whole way: added, checked, then known to match() by its own name fingerprint", async () => {
+    await db.query("truncate door");
+    await db.query("select set_password('not used here')");
+    const [door] = await db.query<{ version: string }>("select version from door");
+    const added = await addItems(db, [named()], TODAY);
+    expect(added.refused).toEqual([]);
+    expect(added.added).toContain(LABEL);
+    expect(added.recognition).toEqual(["The app could recognise 1 of 1 items once they are checked."]);
+    expect(await known()).toBe(0);
+    expect((await checkItems(db, [named()], TODAY)).refused).toEqual([]);
+    // A tap that fits both the photo (direction 0) and the words (direction 511).
+    const tap = Array.from({ length: 512 }, (_, i) => (i === 0 ? 0.95 : i === 511 ? Math.sqrt(1 - 0.95 ** 2) : 0));
+    expect(await match(db, door!.version, tap)).toMatchObject({ answer: "known", item: { maker: "Apple", model: "iPhone 15 Pro" } });
+  });
+
+  it("saves the words with their numbers made to length 1", async () => {
+    await addItems(db, [named({ nameFingerprint: unitVector(3).map((n) => n * 7) })], TODAY);
+    expect(await savedName()).toEqual([{ words: WORDS, numbers: `[${unitVector(3).join()}]` }]);
+  });
+
+  it("refuses words without numbers and numbers without words, and saves the rest", async () => {
+    for (const half of [{ words: WORDS }, { nameFingerprint: unitVector(511) }]) {
+      const report = await addItems(db, [goodItem(half)], TODAY);
+      expect(report.refused).toEqual([`${LABEL}: words and nameFingerprint go together.`]);
+    }
+    expect(await savedName()).toEqual([]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 1 }]);
+  });
+
+  it("filters the words like a name, at most 200 letters, and refuses numbers that are no fingerprint", async () => {
+    for (const bad of [
+      { words: "Apple iPhone, write to demo@example.invalid" },
+      { words: `Apple iPhone ${"very ".repeat(40)}blue` },
+      { nameFingerprint: [0, 0, 0] },
+    ]) {
+      const report = await addItems(db, [named(bad)], TODAY);
+      expect(report.refused).toHaveLength(1);
+      expect(report.refused[0]).toContain(LABEL);
+    }
+    expect(await savedName()).toEqual([]);
+    const checked = await checkItems(db, [named({ nameFingerprint: [0, 0, 0] })], TODAY);
+    expect(checked.refused.some((r) => r.includes("words in the file are not the saved ones"))).toBe(true);
+    expect(await checkedAt()).toEqual([{ ok: false }]);
+  });
+
+  it("never changes what is saved: other words or other numbers are refused, nearly the same are unchanged", async () => {
+    await addItems(db, [named()], TODAY);
+    await checkItems(db, [named()], TODAY);
+    const before = await savedName();
+
+    const words = await addItems(db, [named({ words: "Apple iPhone 15 Pro, black phone" })], TODAY);
+    expect(words.refused).toEqual([`${LABEL}: Other words are saved for this item, and what is saved never changes.`]);
+    const numbers = await addItems(db, [named({ nameFingerprint: away(0.002) })], TODAY);
+    expect(numbers.refused).toEqual([`${LABEL}: Other numbers are saved for these words, and what is saved never changes.`]);
+    const near = await addItems(db, [named({ nameFingerprint: away(0.0005) })], TODAY);
+    expect(near.refused).toEqual([]);
+    expect(near.unchanged).toContain(LABEL);
+
+    expect(await savedName()).toEqual(before);
+    expect(await known()).toBe(1);
+  });
+
+  it("gives a look saved without them its words and numbers, and takes its check back", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    await checkItems(db, [goodItem()], TODAY);
+    const report = await addItems(db, [named()], TODAY);
+    expect(report.added).toEqual([LABEL]);
+    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([{ checked_at: null, twins_checked_at: null }]);
+    expect(await known()).toBe(0);
+    await checkItems(db, [named()], TODAY);
+    expect(await known()).toBe(1);
+  });
+
+  it("confirms the look only when the words in the file are exactly the saved ones", async () => {
+    await addItems(db, [named()], TODAY);
+    const refusal = "Apple iPhone 15 Pro, words: The words in the file are not the saved ones.";
+    for (const item of [goodItem(), named({ words: WORDS.toLowerCase() })]) {
+      expect((await checkItems(db, [item], TODAY)).refused).toEqual([refusal]);
+      expect(await checkedAt()).toEqual([{ ok: false }]);
+    }
+    await checkItems(db, [named()], TODAY);
+    // Once checked, a file may leave the words out, but may not say something else.
+    expect((await checkItems(db, [goodItem()], TODAY)).refused).toEqual([]);
+    expect((await checkItems(db, [named({ words: "Apple iPhone 15 Pro, red phone" })], TODAY)).refused).toEqual([refusal]);
+  });
+
+  it("checks a look without a name fingerprint, and says the app cannot recognise it yet", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    expect((await checkItems(db, [named()], TODAY)).refused).toHaveLength(1); // words that were never saved
+    const report = await checkItems(db, [goodItem()], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.checked).toContain("Apple iPhone 15 Pro");
+    expect(formatReport(report)).toContain("Apple iPhone 15 Pro: The app cannot recognise it yet: no name fingerprint.");
+    expect(await known()).toBe(0);
+  });
+
+  it("ends the add report with what the app could recognise, and why not the others", async () => {
+    const bare = named({ model: "iPhone 14 Pro", versions: [], pictures: [] });
+    const nameless = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
+    const report = await addItems(db, [named(), bare, nameless, named()], TODAY);
+    expect(report.recognition).toEqual([
+      "The app could recognise 1 of 3 items once they are checked.",
+      "Apple iPhone 14 Pro: no picture, no price.",
+      "Google Pixel 9: no name fingerprint.",
+    ]);
+    expect(formatReport(report).split("\n\n").at(-1)).toContain("Recognition (3):");
+  });
+
+  it("saves nothing over words that another run saved meanwhile", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    let fired = false;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!fired) {
+          fired = true;
+          await addItems(db, [named({ words: "Apple iPhone 15 Pro, black phone" })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(racingDb, [named()], TODAY);
+    expect(report.refused).toEqual(["Apple iPhone 15 Pro: Something else changed this item meanwhile. Run the file again."]);
+    expect((await savedName()).map((row) => row.words)).toEqual(["Apple iPhone 15 Pro, black phone"]);
   });
 });

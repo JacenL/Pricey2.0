@@ -1,17 +1,19 @@
 import { z } from "zod";
 import { withoutAddress, type Step, type WritingDb } from "../db/client.ts";
 import { storedFingerprint } from "./fingerprint.ts";
-import { credit } from "./names.ts";
+import { credit, label as catalogueLabel } from "./names.ts";
 import { lookInput, priceInput, versionInput, webLink, type LookInput, type PriceInput, type VersionDetails } from "./types.ts";
 
-export type Report = { added: string[]; refreshed: string[]; checked: string[]; unchanged: string[]; removed: string[]; refused: string[] };
+export type Report = { added: string[]; refreshed: string[]; checked: string[]; unchanged: string[]; removed: string[]; refused: string[]; recognition: string[] };
 
 type ParsedVersion = { label: string; json: string; prices: PriceInput[] };
 type ParsedPicture = { url: string; credit?: string; sha256: string; width: number; height: number; vector: string };
+type ParsedName = { words: string; vector: string };
 type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
 type ParsedItem = {
   label: string; look: LookInput; different: string[]; versions: ParsedVersion[];
   pictures: ParsedPicture[]; hasPictures: boolean; picturesValid: boolean; twins: ParsedTwin[] | null; twinsValid: boolean; wrongPictures: string[];
+  name: ParsedName | null; nameValid: boolean;
 };
 type ExistingLook = { id: number; category: string; maker: string; model: string; checked_at: string | null; twins_checked_at: string | null };
 type ExistingVersion = { id: number; details_key: string; checked_at: string | null };
@@ -31,6 +33,7 @@ type SavedState = {
   picturesBySha: Map<string, ExistingPicture>;
   lookTwinIds: Set<number>;
   outsideTwins: Map<string, string>;
+  savedWords?: string;
 };
 
 /**
@@ -40,7 +43,7 @@ type SavedState = {
  */
 export const CATALOGUE_LOCK = 7003003;
 const STALE_MSG = "Something else changed this item meanwhile. Run the file again.";
-const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], refused: [] });
+const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], refused: [], recognition: [] });
 const normName = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 const lookLabel = (maker: string, model: string) => `${maker} ${model}`;
 const errorText = (error: unknown) => withoutAddress(error instanceof Error ? error.message : "Database error");
@@ -57,6 +60,8 @@ const STATE_SQL = `
     'pictures', coalesce((select jsonb_agg(jsonb_build_array(r.id, r.url, r.credit, r.sha256, r.width, r.height, f.numbers::text) order by r.id)
       from reference_pictures r join looks l on l.id = r.look_id left join fingerprints_models_1 f on f.picture_id = r.id
       where l.maker_key = name_key($1) and l.model_key = name_key($2)), '[]'::jsonb),
+    'name', coalesce((select jsonb_agg(jsonb_build_array(n.words, n.numbers::text))
+      from name_fingerprints_models_1 n join looks l on l.id = n.look_id where l.maker_key = name_key($1) and l.model_key = name_key($2)), '[]'::jsonb),
     'look_twins', coalesce((select jsonb_agg(jsonb_build_array(t.look_id, t.twin_id) order by t.look_id, t.twin_id)
       from look_twins t join looks l on l.id in (t.look_id, t.twin_id) where l.maker_key = name_key($1) and l.model_key = name_key($2)), '[]'::jsonb),
     'outside_twins', coalesce((select jsonb_agg(jsonb_build_array(o.maker_key, o.model_key, o.source_url) order by o.maker_key, o.model_key)
@@ -102,6 +107,8 @@ const itemShape = z.strictObject({
   versions: z.array(z.unknown()),
   pictures: z.array(z.unknown()).optional(),
   wrongPictures: z.array(z.unknown()).optional(),
+  words: z.unknown().optional(),
+  nameFingerprint: z.unknown().optional(),
 });
 const versionShape = z.strictObject({ details: z.record(z.string(), z.unknown()), prices: z.array(z.unknown()) });
 const twinShape = z.strictObject({ maker: z.unknown(), model: z.unknown(), sourceUrl: webLink.optional() });
@@ -111,6 +118,9 @@ const pictureShape = z.strictObject({
   height: z.int().positive().max(100_000, "must be at most 100,000"),
   fingerprint: z.array(z.number()),
 });
+
+/** What can be seen, made into numbers by scripts/fingerprint-names.py. */
+const nameShape = z.strictObject({ words: catalogueLabel(200, 40), nameFingerprint: z.array(z.number()) });
 
 function rawName(raw: unknown, index: number): string {
   if (typeof raw === "object" && raw !== null) {
@@ -210,7 +220,26 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
     else wrongPictures.push(res.data);
   }
 
-  return { ok: true, item: { label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, picturesValid, twins, twinsValid, wrongPictures }, refused };
+  let name: ParsedName | null = null;
+  let nameValid = true;
+  const { words, nameFingerprint } = shape.data;
+  if (words !== undefined || nameFingerprint !== undefined) {
+    const nLabel = `${label}, name fingerprint`;
+    const res = nameShape.safeParse({ words, nameFingerprint });
+    nameValid = false;
+    if (words === undefined || nameFingerprint === undefined) refused.push(`${nLabel}: words and nameFingerprint go together.`);
+    else if (!res.success) refused.push(`${nLabel}: ${firstIssue(res.error)}.`);
+    else {
+      try {
+        name = { words: res.data.words, vector: storedFingerprint(res.data.nameFingerprint) };
+        nameValid = true;
+      } catch (error) {
+        refused.push(`${nLabel}: ${errorText(error)}.`);
+      }
+    }
+  }
+
+  return { ok: true, item: { name, nameValid, label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, picturesValid, twins, twinsValid, wrongPictures }, refused };
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
@@ -249,8 +278,10 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[], twins: 
     "select maker_key, model_key, source_url from outside_twins where look_id = $1",
     [exact.id],
   );
+  const [savedName] = await db.query<{ words: string }>("select words from name_fingerprints_models_1 where look_id = $1", [exact.id]);
   return {
     hash, state, exact, similar,
+    savedWords: savedName?.words,
     versionsByKey: new Map(versions.map((v) => [v.details_key, v])),
     pricesByKey: new Map(prices.map((p) => [`${p.version_id}:${p.condition}`, p])),
     picturesBySha: new Map(pics.map((p) => [p.sha256, p])),
@@ -370,9 +401,32 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
   }
 }
 
+/** How many of these items the app could recognise once they are checked, and what the others lack. */
+async function recognition(db: WritingDb, items: { look: LookInput; label: string }[]): Promise<string[]> {
+  const found = new Map<number, string[]>();
+  const without: string[] = [];
+  for (const { look, label } of items) {
+    const [row] = await db.query<{ id: number; picture: boolean; name: boolean; price: boolean }>(
+      `select l.id,
+         exists(select from reference_pictures r join fingerprints_models_1 f on f.picture_id = r.id where r.look_id = l.id) as picture,
+         exists(select from name_fingerprints_models_1 n where n.look_id = l.id) as name,
+         exists(select from versions v join prices p on p.version_id = v.id where v.look_id = l.id) as price
+       from looks l where l.maker_key = name_key($1) and l.model_key = name_key($2)`,
+      [look.maker, look.model],
+    );
+    if (!row || found.has(row.id)) continue;
+    const missing = [row.picture ? "" : "no picture", row.name ? "" : "no name fingerprint", row.price ? "" : "no price"].filter(Boolean);
+    found.set(row.id, missing);
+    if (missing.length) without.push(`${label}: ${missing.join(", ")}.`);
+  }
+  if (found.size === 0) return [];
+  return [`The app could recognise ${found.size - without.length} of ${found.size} items once they are checked.`, ...without];
+}
+
 /** Saves items, versions, prices, pictures and fingerprints as not checked yet. */
 export async function addItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
   const pendingTwins: { look: LookInput; label: string; twins: ParsedTwin[] }[] = [];
+  const savedItems: { look: LookInput; label: string }[] = [];
   const report = await forEachItem(db, input, today, async (item, saved, report) => {
     if (item.wrongPictures.length > 0) report.refused.push(`${item.label}, wrongPictures: Only used with check.`);
     const allowed = new Set(item.different.map(normName));
@@ -473,17 +527,42 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
       ]);
     }
 
-    if (touchedPicture) {
+    let addedName = false;
+    if (item.name) {
+      const nLabel = `${item.label}, name fingerprint`;
+      if (saved.savedWords === undefined) {
+        steps.push([
+          "insert into name_fingerprints_models_1 (look_id, words, numbers) select id, $3, $4::vector from looks where maker_key = name_key($1) and model_key = name_key($2)",
+          [item.look.maker, item.look.model, item.name.words, item.name.vector],
+        ]);
+        pending.added.push(nLabel);
+        addedName = true;
+      } else if (saved.savedWords !== item.name.words) {
+        report.refused.push(`${nLabel}: Other words are saved for this item, and what is saved never changes.`);
+      } else {
+        const [row] = await db.query<{ distance: number }>("select numbers <=> $2::vector as distance from name_fingerprints_models_1 where look_id = $1", [saved.exact!.id, item.name.vector]);
+        if ((row?.distance ?? 1) > 0.001) report.refused.push(`${nLabel}: Other numbers are saved for these words, and what is saved never changes.`);
+        else pending.unchanged.push(nLabel);
+      }
+    }
+
+    if (touchedPicture || addedName) {
       steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
     if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
     report.added.push(...pending.added);
     report.refreshed.push(...pending.refreshed);
     report.unchanged.push(...pending.unchanged);
+    savedItems.push({ look: item.look, label: item.label });
 
     if (item.twins !== null && item.twins.length > 0) pendingTwins.push({ look: item.look, label: item.label, twins: item.twins });
   });
   await saveTwins(db, pendingTwins, report);
+  try {
+    report.recognition.push(...(await recognition(db, savedItems)));
+  } catch (error) {
+    report.recognition.push(`Could not work out what the app could recognise: ${errorText(error)}.`); // what was saved still gets reported
+  }
   return report;
 }
 
@@ -514,8 +593,12 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       steps.push(["delete from reference_pictures where look_id = $1 and sha256 = any($2::text[])", [saved.exact.id, [...toDelete]]]);
     }
 
+    // The look is confirmed only with exactly the saved words. A checked look needs none in the file.
+    const wordsMatch = item.nameValid && (item.name ? item.name.words === saved.savedWords : saved.savedWords === undefined || !!saved.exact.checked_at);
     if (!picturesValid) {
       report.refused.push(`${item.label}, pictures: Some picture entries are invalid or contradictory.`);
+    } else if (!wordsMatch) {
+      report.refused.push(`${item.label}, words: The words in the file are not the saved ones.`);
     } else if (saved.exact.checked_at && !item.hasPictures) {
       pending.unchanged.push(item.label);
     } else {
@@ -575,13 +658,14 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
     report.checked.push(...pending.checked);
     report.unchanged.push(...pending.unchanged);
     report.removed.push(...pending.removed);
+    if (saved.savedWords === undefined) report.recognition.push(`${item.label}: The app cannot recognise it yet: no name fingerprint.`);
   });
 }
 
 export function formatReport(report: Report): string {
   const sections: [string, string[]][] = [
     ["Added", report.added], ["Refreshed", report.refreshed], ["Checked", report.checked],
-    ["Unchanged", report.unchanged], ["Removed", report.removed], ["Refused", report.refused],
+    ["Unchanged", report.unchanged], ["Removed", report.removed], ["Refused", report.refused], ["Recognition", report.recognition],
   ];
   return sections
     .filter(([, entries]) => entries.length > 0)
