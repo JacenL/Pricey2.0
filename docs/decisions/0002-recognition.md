@@ -22,7 +22,7 @@ Status: accepted, 25 December 2026. Feature 1 tests it.
 - How many taps will need Claude. That depends on how many items have a near twin, and it decides how long the credit lasts.
 
 ## Near twins (25 December 2026)
-Near twins are products that look almost the same but are not the same item: another generation, version or size. Examples: two generations of the same car, or a phone and its larger version.
+Near twins are different looks that are easy to confuse: another generation or another size. Examples: two generations of the same car, or a phone and its larger model. Versions of one look, such as two storage sizes, are never near twins. Nobody can see the difference, so they share one answer and the tag shows the range of their prices (S3.6).
 
 **Decision (agreed with the owner):**
 - The phone answers alone only when the best match has no near twin.
@@ -31,7 +31,7 @@ Near twins are products that look almost the same but are not the same item: ano
 - We store no reference photos and our server does not open their links (0003). The server gives Claude the links, and Anthropic fetches the pictures. On 25 December 2026 this worked for all 44 links tried from six makers' and shops' sites, usually in about a second. Wikimedia refuses it, so its photos can be used for fingerprints but not here.
 - If a link fails, that photo is left out and the question is asked once more without it. A look with no working photo is sent by name only. If fewer than two of the five looks have a photo, Claude is not asked and the app shows the choices.
 - Record the size of every reference picture and prefer a link to a small version, about 500 pixels. Makers' full-size pictures took 350 to 3,200 tokens each, so ten of them could cost five times as much as the test below. The server leaves out pictures that would break the limit for one call.
-- A near twin counts even when it is not in the database. Whoever adds an item also records whether look-alike versions of it exist.
+- A near twin counts even when it is not in the database. Whoever adds an item also records whether it has near twins.
 
 **The test:** 27 photos of nine of the owner's items, matched against product photos of those items and 18 look-alikes among 1,149 items. In 33 more questions the right product was left out. The phone's five nearest looks held the right one in 25 of the 27.
 
@@ -44,7 +44,7 @@ Near twins are products that look almost the same but are not the same item: ano
 
 - This is a small test: three photos per item, one prompt. A perfect 20 of 20 still allows a true rate of about 86%. It does not replace the full test in SPEC.md.
 - The times leave out the phone's upload, our own server and fetching the reference photos. In this test the photos were sent along, at most 448 pixels wide or high.
-- **With paid AI off** an item with a near twin gets up to three choices (S6.4, changed by the owner on 25 December 2026). SPEC.md also asks for one answer for at least 80% of known items with paid AI off. **That goal stays for now, and only the owner may change it.** So every accuracy report shows how much near twins cost: the share of known items with a near twin, the share nobody has checked for twins yet, and the answer rate with paid AI off three times: for all known items, for those without a twin, and as it would be if twins did not matter. The first report comes with the first items of the catalogue.
+- **With paid AI off** an item with a near twin gets up to three choices (S6.4, changed by the owner on 25 December 2026). All other known items still get one answer. That means the same as with paid AI on: one answer when the match is sure enough (step 3). S3.5 always applies, so an unsure match shows choices or asks for another angle, and never a guess. SPEC.md also asks for one answer for at least 80% of known items with paid AI off. **That goal stays for now, and only the owner may change it.** So every accuracy report shows how much near twins cost: the share of known items with a near twin, the share nobody has checked for twins yet, and the answer rate with paid AI off three times: for all known items, for those without a twin, and as it would be if twins did not matter. The first report comes with the first items of the catalogue.
 - Tried first, and not enough: four larger fingerprint models, comparing photos patch by patch, and better item descriptions. One item never came first with any of them.
 - PE-Core base at 224 pixels is better than the small model (public objects 93% against 90% right first, cars 79% against 75%), but takes about 94 MB in 8 bit. The limit is 60 MB for everything. Look at it again if too many taps need Claude.
 
