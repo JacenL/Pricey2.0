@@ -25,6 +25,9 @@ jobs:
       - run: pnpm tsc --noEmit
       - run: pnpm test
       - run: pnpm build
+      - name: Tests in a real browser
+        if: hashFiles('playwright.config.ts') != ''
+        run: pnpm exec playwright install --with-deps --only-shell chromium && pnpm e2e
       - name: Only the task's own files changed
         if: startsWith(github.ref_name, 'task/')
         env:
