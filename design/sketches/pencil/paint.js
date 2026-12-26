@@ -474,7 +474,7 @@
     }
 
     let current = null;
-    function use(name, values) {
+    function load(name, values) {
       const next = programs[name];
       if (current !== next) {
         gl.useProgram(next.program);
@@ -687,10 +687,10 @@
       }
       refill(rope, data, index);
       if (shadow) {
-        use("twine", { uDrop: drop, uGrow: 2.6, uSoft: 1, uAlpha: shadow, uDeep: theme.markShade });
+        load("twine", { uDrop: drop, uGrow: 2.6, uSoft: 1, uAlpha: shadow, uDeep: theme.markShade });
         draw(rope);
       }
-      use("twine", { uDrop: [0, 0], uGrow: 1, uSoft: 0, uAlpha: 1, uA: theme.twineA, uB: theme.twineB, uDeep: theme.markShade });
+      load("twine", { uDrop: [0, 0], uGrow: 1, uSoft: 0, uAlpha: 1, uA: theme.twineA, uB: theme.twineB, uDeep: theme.markShade });
       draw(rope);
     }
 
@@ -715,7 +715,7 @@
 
     /** The wall. With an edge, only the part of it below the picture. */
     function wall(theme, rub, edge = 0) {
-      use("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge });
+      load("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge });
       draw(plain);
     }
 
@@ -733,20 +733,20 @@
         gl.stencilMask(1 << k);
         gl.stencilFunc(gl.ALWAYS, 0, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
-        use("mask", { uFlat: flat });
+        load("mask", { uFlat: flat });
         draw(cut);
       });
       gl.colorMask(true, true, true, true);
       gl.stencilFunc(gl.EQUAL, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      use("wall", { uColor: theme.veil, uPlain: 1, uAlpha: alpha, uRub: 0 });
+      load("wall", { uColor: theme.veil, uPlain: 1, uAlpha: alpha, uRub: 0 });
       draw(plain);
       gl.disable(gl.STENCIL_TEST);
     }
 
     /** A line on the picture: white pencil, with a soft dark one under it so it also shows on white. */
     function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1 } = {}) {
-      use("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
+      load("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
       if (under) {
         set({ uPencil: theme.markShade, uWide: wide * 2.5, uSoft: 1, uAlpha: under, uWear: Math.min(1, wear * 1.3), uPress: 1 });
         draw(m);
@@ -767,7 +767,7 @@
     function shadow(pose, sheetShape, theme, lift, dark) {
       const [half, top, low, corner] = sheetShape.size;
       const blur = 6 + lift * 0.85;
-      use("paper", {
+      load("paper", {
         ...bodyOf(pose),
         uCurl: [0, 1, 0, 0],
         uPose: [pose.x, pose.y, pose.s, 1],
@@ -784,7 +784,7 @@
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      use("paper", {
+      load("paper", {
         ...bodyOf(pose),
         uPose: [pose.x, pose.y, pose.s, 1],
         uRect: [-half - 2, top - 2, half + 2, low + 2],
@@ -805,11 +805,11 @@
       if (writing.words) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, writing.words.tex);
-        use("words", values);
+        load("words", values);
         draw(writing.words);
       }
       if (writing.lines) {
-        use("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
+        load("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
         draw(writing.lines);
       }
       gl.depthMask(true);
@@ -817,7 +817,7 @@
     }
 
     function pencil(x, y, angle, scale, theme) {
-      use("pencil", { uTip: [x, y, angle, scale], uSoft: 1, uDeep: theme.markShade });
+      load("pencil", { uTip: [x, y, angle, scale], uSoft: 1, uDeep: theme.markShade });
       draw(plain);
       set({ uSoft: 0, uBarrel: theme.barrel, uLead: theme.lead, uWood: theme.wood, uCap: theme.twineA });
       draw(plain);
