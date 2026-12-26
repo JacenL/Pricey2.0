@@ -58,16 +58,22 @@ function prepare(ranked: Offer[], photo: Photo) {
 }
 type Question = ReturnType<typeof prepare>;
 
+type References = Map<string, { offer: Offer; url: string }>;
+
 function message(photo: Photo, q: Question) {
   const content: Anthropic.ContentBlockParam[] = [];
+  const references: References = new Map();
   q.offers.forEach((offer, i) => {
     content.push({ type: "text", text: q.labels[i]! });
-    for (const { url } of offer.pictures) content.push({ type: "image", source: { type: "url", url } });
+    for (const { url } of offer.pictures) {
+      references.set(`messages.0.content.${content.length}`, { offer, url });
+      content.push({ type: "image", source: { type: "url", url } });
+    }
   });
   content.push({ type: "text", text: "Photo T" },
     { type: "image", source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(photo.bytes).toString("base64") } },
     { type: "text", text: q.prompt });
-  return content;
+  return { content, references };
 }
 
 const tokens = z.int().nonnegative();
@@ -114,23 +120,31 @@ const freeError = z.object({
   status: z.int().refine(n => (n >= 400 && n < 500) || n === 529),
   error: z.object({ error: z.object({ message: z.string().min(1), details: z.unknown().optional() }) }),
 });
-const download = z.object({ error_code: z.literal("media_download_failed"), paths: z.array(z.string()).length(1) });
-function failedPicture(error: { message: string; details?: unknown }, content: Anthropic.ContentBlockParam[]) {
-  const path = download.safeParse(error.details).data?.paths[0];
-  const index = path?.match(/^messages\.0\.content\.(\d+)$/)?.[1];
-  if (index) {
-    const block = content[Number(index)];
-    return block?.type === "image" && block.source.type === "url" ? block.source.url : undefined;
+const download = z.object({ error_code: z.literal("media_download_failed"), paths: z.unknown().optional() });
+const downloadPaths = z.array(z.string()).min(1);
+function failedOffers(error: { message: string; details?: unknown }, references: References) {
+  const details = download.safeParse(error.details).data;
+  if (details) {
+    // Structured errors must identify only references. Never guess from the message if a path is invalid.
+    const paths = downloadPaths.safeParse(details.paths).data;
+    if (!paths) return;
+    const failed = new Set<Offer>();
+    for (const path of paths) {
+      const reference = references.get(path);
+      if (!reference) return;
+      failed.add(reference.offer);
+    }
+    return failed;
   }
   if (!/(?:could not|unable to|failed to|error (?:while )?|cannot )\s*(?:fetch|download)|(?:fetch|download)\S* (?:failed|error)/i.test(error.message)) return;
   const urls = error.message.match(/https:\/\/[^\s"<>]+/g);
   if (urls?.length !== 1) return;
   const reported = urls[0]!;
-  for (const block of content) {
-    if (block.type !== "image" || block.source.type !== "url") continue;
-    const url = block.source.url;
-    if (reported === url || reported.replace(/[.,:;')]+$/, "") === url) return url;
+  const failed = new Set<Offer>();
+  for (const { offer, url } of references.values()) {
+    if (reported === url || reported.replace(/[.,:;')]+$/, "") === url) failed.add(offer);
   }
+  return failed.size ? failed : undefined;
 }
 
 export async function look(db: Db, session: string, request: string, fingerprint: number[], photo: Photo,
@@ -144,7 +158,7 @@ export async function look(db: Db, session: string, request: string, fingerprint
     async run(signal) {
       const client = new Anthropic({ apiKey, maxRetries: 0, logLevel: "off" });
       for (let attempt = 0; ; attempt++) {
-        const content = message(photo, q);
+        const { content, references } = message(photo, q);
         let response;
         try {
           response = await client.messages.create({
@@ -154,9 +168,9 @@ export async function look(db: Db, session: string, request: string, fingerprint
         } catch (error) {
           const free = freeError.safeParse(error).data;
           if (!free) throw new Error("Unknown call outcome");
-          const url = failedPicture(free.error.error, content);
-          if (attempt || !url || signal.aborted) throw new NotCharged();
-          for (const offer of q.offers) if (offer.pictures.some(p => p.url === url)) offer.pictures = [];
+          const failed = failedOffers(free.error.error, references);
+          if (attempt || !failed || signal.aborted) throw new NotCharged();
+          for (const offer of failed) offer.pictures = [];
           continue;
         }
         return { cost: cost(response?.usage), answer: interpret(response, q, choices) };

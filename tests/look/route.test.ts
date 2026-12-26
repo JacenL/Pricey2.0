@@ -165,6 +165,31 @@ it("retries one failed URL with that look's pictures removed under the same rese
   expect(JSON.stringify(requestBody(1))).not.toContain("https://");
   expect(await spending()).toEqual([{reserved:expect.any(Number),cost:608}]);
 });
+it.each([
+  { scenario: "two paths in one look", paths: [1, 2], removed: [1, 2] },
+  { scenario: "one path in each of two looks", paths: [2, 4], removed: [1, 2, 4, 5] },
+])("retries once for $scenario and keeps unaffected references", async ({ paths, removed }) => {
+  for (const model of ["Wave", "Other", "Third"]) await offer(model, [400, 500]);
+  create.mockRejectedValueOnce(apiError(400, "download failed", {
+    error_code: "media_download_failed", paths: paths.map(i => `messages.0.content.${i}`),
+  }));
+  expect((await ask()).answer).toBe("unsure");
+  expect(create).toHaveBeenCalledTimes(2);
+  const original = requestBody().messages[0].content;
+  expect(requestBody(1).messages[0].content).toEqual(original.filter((_: unknown, i: number) => !removed.includes(i)));
+  expect(await spending()).toMatchObject([{ cost: 608 }]);
+});
+
+it("refuses a reference path mixed with photo T even if the message names the reference URL", async () => {
+  await offer();
+  create.mockRejectedValueOnce(apiError(400, "Could not fetch image https://example.com/Wave/500", {
+    error_code: "media_download_failed", paths: ["messages.0.content.1", "messages.0.content.3"],
+  }));
+  expect((await ask()).answer).toBe("failed");
+  expect(create).toHaveBeenCalledOnce();
+  expect(await spending()).toMatchObject([{ cost: 0 }]);
+});
+
 it("recognises a structured download error but never retries twice", async () => {
   await offer();
   await offer("Second");
