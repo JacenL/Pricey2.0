@@ -156,17 +156,17 @@ describe("tries (S6.2)", () => {
   });
 
   it("tells nothing if finish_password_try fails or returns false, and does not block after a failed delete", async () => {
-    for (let i = 0; i < 9; i++) expect(await begin("a")).toBeNull();
+    for (let i = 0; i < 9; i++) expect(await begin("fail-delete")).toBeNull();
     const failingDb: Db = {
       query: async <Row>(text: string, params: unknown[] = []) => {
         if (text.includes("finish_password_try")) throw new Error("database vanished");
         return db.query<Row>(text, params);
       },
     };
-    await expect(tryPassword(failingDb, "a", password, none)).rejects.toThrow("database vanished");
+    await expect(tryPassword(failingDb, "fail-delete", password, none)).rejects.toThrow("database vanished");
     // The unfinished try is cleared after 40 seconds and never counted as wrong.
     await db.query("update password_tries set tried_at = clock_timestamp() - interval '41 seconds' where not wrong");
-    expect(await tryPassword(db, "a", password, none)).toEqual({ result: "ok", version: await version() });
+    expect(await tryPassword(db, "fail-delete", password, none)).toEqual({ result: "ok", version: await version() });
     // If finish_password_try returns false, tryPassword throws instead of revealing right or wrong.
     const vanishedDb: Db = {
       query: async <Row>(text: string, params: unknown[] = []) => {
@@ -174,8 +174,128 @@ describe("tries (S6.2)", () => {
         return db.query<Row>(text, params);
       },
     };
-    await expect(tryPassword(vanishedDb, "a", password, none)).rejects.toThrow();
-    await expect(tryPassword(vanishedDb, "a", "wrong", none)).rejects.toThrow();
+    await expect(tryPassword(vanishedDb, "vanished-right", password, none)).rejects.toThrow("The password try could not be finished");
+    await expect(tryPassword(vanishedDb, "vanished-wrong", "wrong", none)).rejects.toThrow("The password try could not be finished");
+  });
+
+  it("holds back new tries when a slow tenth try could still block after the first nine leave 15 minutes", async () => {
+    for (let i = 0; i < 9; i++) expect(await begin("slow-tenth")).toBeNull();
+    await db.query("update password_tries set tried_at = tried_at - interval '899 seconds'");
+    const tenth = await start("slow-tenth");
+    expect(tenth.try_id).not.toBeNull();
+    // Two seconds later the first nine are 901s old, outside 15 minutes, while the tenth is still being compared.
+    await db.query("update password_tries set tried_at = tried_at - interval '2 seconds'");
+    const next = await start("slow-tenth");
+    expect(next.must_wait).toBe(true);
+    expect(next.try_id).toBeNull();
+    expect(next.blocked).toBeNull();
+    // Once the tenth finishes wrong, the address is blocked.
+    expect(await finish(tenth.try_id!, true)).toBe(true);
+    const after = await start("slow-tenth");
+    expect(after.blocked).toBeGreaterThan(0);
+    expect(after.try_id).toBeNull();
+  });
+
+  it("clears and ignores leftover tries from other addresses when counting tries_everywhere", async () => {
+    await db.query("insert into password_tries (address, tried_at, wrong) select 'stale' || n, clock_timestamp() - interval '41 seconds', false from generate_series(1, 60) n");
+    const wait = vi.fn(none);
+    expect((await tryPassword(db, "fresh", password, wait)).result).toBe("ok");
+    expect(wait).toHaveBeenCalledExactlyOnceWith(0);
+    expect(await tries()).toBe(0);
+  });
+
+  it("refuses to finish a try older than 40 seconds", async () => {
+    const first = await start("expired-wrong");
+    await db.query("update password_tries set tried_at = clock_timestamp() - interval '41 seconds' where id = $1", [first.try_id]);
+    expect(await finish(first.try_id!, true)).toBe(false);
+    const rows = await db.query<{ wrong: boolean }>("select wrong from password_tries where id = $1", [first.try_id]);
+    expect(rows[0]!.wrong).toBe(false);
+
+    const second = await start("expired-right");
+    await db.query("update password_tries set tried_at = clock_timestamp() - interval '41 seconds' where id = $1", [second.try_id]);
+    expect(await finish(second.try_id!, false)).toBe(false);
+  });
+
+  it("holds every block rule across 4,000 random steps on two addresses", async () => {
+    let seed = 0x5eed2026;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const pick = <T,>(items: readonly T[]) => items[Math.floor(rand() * items.length)]!;
+    const blockUntil = (times: number[], at: number) => {
+      const recent = times.filter((time) => at - time < 1800).sort((a, b) => a - b);
+      let max = -Infinity;
+      for (let i = 9; i < recent.length; i++) {
+        if (recent[i]! - recent[i - 9]! < 900) max = Math.max(max, recent[i]! + 900);
+      }
+      return max;
+    };
+
+    const addrs = ["a", "b"] as const;
+    let now = 0;
+    const pending: { id: string; addr: string; startedAt: number; abandoned: boolean }[] = [];
+    const wrongTimes: Record<string, number[]> = { a: [], b: [] };
+    const answeredStarts: { addr: string; startedAt: number }[] = [];
+
+    for (let step = 0; step < 4_000; step++) {
+      const roll = rand();
+      if (roll < 0.4) {
+        const addr = pick(addrs);
+        const row = await start(addr);
+        const wrongs = wrongTimes[addr]!;
+        const activePending = pending.filter((p) => p.addr === addr && now - p.startedAt < 40).map((p) => p.startedAt);
+        const wrongBlock = blockUntil(wrongs, now);
+        const pendingBlock = blockUntil([...wrongs, ...activePending], now);
+
+        if (row.blocked !== null) {
+          expect(wrongBlock > now, `step ${step} (${addr} t=${now}): told blocked outside block`).toBe(true);
+        } else if (row.must_wait) {
+          expect(pendingBlock > now, `step ${step} (${addr} t=${now}): held back with fewer than 10 pending in 15m`).toBe(true);
+        } else {
+          expect(row.try_id).not.toBeNull();
+          expect(wrongBlock > now, `step ${step} (${addr} t=${now}): started inside wrong block`).toBe(false);
+          expect(pendingBlock > now, `step ${step} (${addr} t=${now}): started when pending tries could block`).toBe(false);
+          pending.push({ id: row.try_id!, addr, startedAt: now, abandoned: false });
+        }
+      } else if (roll < 0.6 && pending.length > 0) {
+        const idx = Math.floor(rand() * pending.length);
+        const item = pending.splice(idx, 1)[0]!;
+        if (item.abandoned) continue;
+        const isWrong = rand() < 0.7;
+        const ok = await finish(item.id, isWrong);
+        if (now - item.startedAt >= 40) {
+          expect(ok, `step ${step} (${item.addr} age=${now - item.startedAt}): expired try should not finish`).toBe(false);
+        }
+        if (ok) {
+          answeredStarts.push({ addr: item.addr, startedAt: item.startedAt });
+          if (isWrong) wrongTimes[item.addr]!.push(item.startedAt);
+        }
+      } else if (roll < 0.65 && pending.length > 0) {
+        const item = pick(pending);
+        item.abandoned = true;
+      } else {
+        // Mostly short waits so bursts build up; occasionally jump just before an active wrong try leaves 15 minutes.
+        const addr = pick(addrs);
+        const recentWrongs = wrongTimes[addr]!.filter((time) => now - time < 890);
+        const jump = recentWrongs.length >= 8 && rand() < 0.5 ? Math.max(1, recentWrongs[0]! + 900 - now - pick([1, 2, 3] as const)) : pick([1, 2, 3, 5, 10] as const);
+        now += jump;
+        await db.query("update password_tries set tried_at = tried_at - make_interval(secs => $1::int)", [jump]);
+      }
+    }
+
+    // Final model check from wrong tries alone: no try that got an answer started inside a block.
+    for (const addr of addrs) {
+      const wrongs = wrongTimes[addr]!.sort((a, b) => a - b);
+      const blocks: [number, number][] = [];
+      for (let i = 9; i < wrongs.length; i++) {
+        if (wrongs[i]! - wrongs[i - 9]! < 900) blocks.push([wrongs[i]!, wrongs[i]! + 900]);
+      }
+      for (const started of answeredStarts.filter((s) => s.addr === addr)) {
+        const inside = blocks.some(([from, to]) => started.startedAt > from && started.startedAt < to);
+        expect(inside, `${addr} try at t=${started.startedAt} started inside a block`).toBe(false);
+      }
+    }
   });
 
   it("deletes tries older than one day on begin_password_try and on session check", async () => {
