@@ -4,7 +4,10 @@ import type { Db } from "@/db/client";
 /** Throw this from a call when it certainly cost nothing, such as a refused connection. Anything else counts in full. */
 export class NotCharged extends Error {}
 
-type Call<T> = {
+/** What can be saved and read back unchanged. */
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
+
+type Call<T extends Json> = {
   /** The signed-in phone, and the random ID it made for this tap. The same tap always sends the same ID. */
   session: string;
   request: string;
@@ -17,17 +20,21 @@ type Call<T> = {
   run: (signal: AbortSignal) => Promise<{ answer: T; cost: number }>;
 };
 
+/** How long a stopped call may still take to answer or fail, and how long one try to write down the end may take, in milliseconds. */
+const GRACE = 2_000;
+const WRITE = 1_500;
+
 export type Paid<T> = { state: "finished"; answer: T } | { state: "busy" | "paused" | "phone limit" | "failed" | "lost" };
-// "failed": asking again with the same request ID makes a new call. "lost": nobody knows how it ended, so it is never made again.
+// "failed": asking again with the same request ID makes a new call, but only once this one has really ended. "lost": nobody knows how it ended, so it is never made again.
 // Only a new tap, with a new ID, starts another one.
 
-const digest = (use: string, { session, request, service }: Pick<Call<unknown>, "session" | "request" | "service">) => createHash("sha256").update(JSON.stringify([use, session, request, service])).digest();
+const digest = (use: string, { session, request, service }: Pick<Call<Json>, "session" | "request" | "service">) => createHash("sha256").update(JSON.stringify([use, session, request, service])).digest();
 
 // The database keeps neither the request ID nor the key, so nobody can read a saved answer there (S5.5).
-function lock(key: Buffer, answer: unknown): string {
+function lock(key: Buffer, answer: string): string {
   const start = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, start);
-  const body = Buffer.concat([cipher.update(JSON.stringify(answer)), cipher.final()]);
+  const body = Buffer.concat([cipher.update(answer), cipher.final()]);
   return Buffer.concat([start, cipher.getAuthTag(), body]).toString("base64");
 }
 function unlock(key: Buffer, saved: string): unknown {
@@ -37,7 +44,7 @@ function unlock(key: Buffer, saved: string): unknown {
 }
 
 /** The only way to make a paid call (S6.3). It never tries again by itself: only a person can ask again (S3.8). */
-export async function paidCall<T>(db: Db, call: Call<T>): Promise<Paid<T>> {
+export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<Paid<T>> {
   if (!Number.isSafeInteger(call.most) || call.most <= 0) throw new Error("A paid call needs a highest cost");
   if (!(call.seconds > 0 && call.seconds <= 300)) throw new Error("A paid call needs a time limit");
   const key = digest("answer", call);
@@ -49,41 +56,55 @@ export async function paidCall<T>(db: Db, call: Call<T>): Promise<Paid<T>> {
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
   if (begun.state !== "go") return { state: begun.state };
 
-  let result: { answer: T; cost: number };
-  try {
-    const signal = AbortSignal.timeout(Math.ceil(call.seconds * 1_000));
-    const stopped = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("too slow")), { once: true }));
-    result = await Promise.race([call.run(signal), stopped]);
-    if (!result) throw new Error("no answer");
-  } catch (error) {
-    await finish(db, begun.call_id, error instanceof NotCharged ? 0 : null, true, null);
+  const id = begun.call_id;
+  const failed = async (error: unknown): Promise<Paid<T>> => {
+    await finish(db, id, error instanceof NotCharged ? 0 : null, true, null);
     return { state: "failed" };
-  }
-  const known = Number.isFinite(result.cost) && result.cost >= 0;
-  if (!known || result.cost > call.most) console.error(`Paid call ${begun.call_id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
-  let saved: string | null = null;
-  try {
-    saved = lock(key, result.answer);
-  } catch {
-    console.error(`The answer of paid call ${begun.call_id} could not be saved`); // it is paid for, so the person still gets it
-  }
-  await finish(db, begun.call_id, known ? Math.ceil(result.cost) : null, false, saved);
-  return { state: "finished", answer: result.answer };
+  };
+  const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
+    if (!result) return failed(new Error("no answer"));
+    const known = Number.isFinite(result.cost) && result.cost >= 0;
+    if (!known || result.cost > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
+    let { answer } = result;
+    let saved: string | null = null;
+    try {
+      const text = JSON.stringify(answer);
+      saved = lock(key, text);
+      answer = JSON.parse(text) as T; // so the first answer is exactly what asking again gives
+    } catch {
+      console.error(`The answer of paid call ${id} could not be saved`); // it is paid for, so the person still gets it
+    }
+    await finish(db, id, known ? Math.ceil(result.cost) : null, false, saved);
+    return { state: "finished", answer };
+  };
+
+  // Stopping a call does not prove that it ended. Until it does, it may still have been paid for, so nothing is written
+  // down: the same request is "busy", then "lost". A late answer or error is written down when it comes.
+  const limit = Math.ceil(call.seconds * 1_000);
+  const signal = AbortSignal.timeout(limit);
+  const outcome = (async () => call.run(signal))().then((result) => () => finished(result), (error: unknown) => () => failed(error));
+  const writeDown = await within(outcome, limit + GRACE);
+  if (writeDown) return writeDown();
+  void outcome.then((late) => late());
+  return { state: "failed" };
+}
+
+/** What `work` gives, or undefined when it takes longer. The work itself goes on. */
+async function within<T>(work: Promise<T>, milliseconds: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, milliseconds, undefined); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 /**
- * Writes down how a call ended, with up to three tries. If none works, the reservation stays counted and the request
- * counts as lost. That is the safe side, so the person still gets the answer.
+ * Writes down how a call ended, with up to three tries. A second time changes nothing. If none works, the reservation
+ * stays counted and the request counts as lost. That is the safe side, so the person still gets the answer.
  */
 async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null) {
   for (const pause of [0, 100, 400]) {
     if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
-    try {
-      await db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'))", [id, cost, failed, answer]);
-      return;
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("already known")) return; // the last try worked, only its reply was lost
-    }
+    const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'))", [id, cost, failed, answer]).then(() => true, () => false);
+    if (await within(written, WRITE)) return;
   }
   console.error(`Paid call ${id} could not be settled`);
 }

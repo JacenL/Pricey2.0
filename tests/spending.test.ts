@@ -188,6 +188,65 @@ describe("asking again (S3.8)", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it("keeps an answer that comes just after the time limit", async () => {
+    const request = randomUUID();
+    run.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ answer: "Late", cost: 40 }), 100)));
+    expect(await ask({ request, seconds: 0.05 })).toEqual({ state: "finished", answer: "Late" });
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "Late" });
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+
+  it("does not make a second call while a stopped one may still answer, and keeps that answer when it comes", async () => {
+    const request = randomUUID();
+    let answer: (result: { answer: string; cost: number }) => void = () => {};
+    run.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    expect(await ask({ request, seconds: 0.05 })).toEqual({ state: "failed" });
+    expect(await ask({ request })).toEqual({ state: "busy" });
+    await over();
+    expect(await ask({ request })).toEqual({ state: "lost" });
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    answer({ answer: "Very late", cost: 40 });
+    await vi.waitFor(async () => expect(await ask({ request })).toEqual({ state: "finished", answer: "Very late" }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+
+  it("may be made again when a stopped call ends with an error much later", async () => {
+    const request = randomUUID();
+    let fail: (error: Error) => void = () => {};
+    run.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    expect(await ask({ request, seconds: 0.05 })).toEqual({ state: "failed" });
+    fail(new Error("gone at last"));
+    await vi.waitFor(async () => expect((await ask({ request })).state).toBe("finished"));
+    expect(await spent()).toEqual({ total: 140, today: 140 });
+  });
+
+  it("gives the answer when the database hangs while the end is written down", async () => {
+    const hanging: Db = { query: ((text: string, params?: unknown[]) => (text.includes("finish_paid_call") ? new Promise(() => {}) : db.query(text, params))) as Db["query"] };
+    const start = Date.now();
+    expect(await paidCall(hanging, { session: phone, request: randomUUID(), service: "closer look", model: "made-up", most: 100, seconds: 0.05, run })).toEqual({ state: "finished", answer: "Acme One" });
+    expect(Date.now() - start).toBeLessThan(6_000);
+  }, 10_000);
+
+  it("saves the answer also when the lead filled in the cost before it came", async () => {
+    const request = randomUUID();
+    run.mockImplementation(async () => { await db.query("select finish_paid_call(id, 25) from spending"); return { answer: "One", cost: 40 }; });
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "One" });
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "One" });
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 25, today: 25 });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("gives exactly the same the first time and every time after", async () => {
+    const request = randomUUID();
+    run.mockResolvedValue({ answer: { on: new Date(0), left: undefined, size: NaN, name: "One" } as unknown as string, cost: 40 });
+    const first = await ask({ request });
+    expect(first).toStrictEqual({ state: "finished", answer: { on: "1970-01-01T00:00:00.000Z", size: null, name: "One" } });
+    expect(await ask({ request })).toStrictEqual(first);
+  });
+
   it("makes one call for one tap, also when the first reservation arrives very late", async () => {
     const request = randomUUID();
     let arrive = () => {};
@@ -230,7 +289,7 @@ describe("when a call goes wrong", () => {
   it("counts the whole reservation when it is stopped after the service accepted it, and does not repeat it", async () => {
     const request = randomUUID();
     let stopped = false;
-    run.mockImplementation(((signal: AbortSignal) => new Promise(() => signal.addEventListener("abort", () => { stopped = true; }))) as unknown as typeof run);
+    run.mockImplementation(((signal: AbortSignal) => new Promise((_, reject) => signal.addEventListener("abort", () => { stopped = true; reject(signal.reason); }))) as unknown as typeof run);
     expect(await ask({ request, seconds: 0.05 })).toEqual({ state: "failed" });
     expect([stopped, run.mock.calls.length]).toEqual([true, 1]);
     expect(await spent()).toEqual({ total: 100, today: 100 });

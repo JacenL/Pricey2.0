@@ -8,7 +8,10 @@ const wholeNumber = (text: string) => {
   if (!Number.isSafeInteger(number)) throw new Error("A number in the database is too large to read exactly");
   return number;
 };
-const bytes = (text: string) => Uint8Array.from(Buffer.from(text.slice(2), "hex"));
+const bytes = (text: string) => {
+  if (!text.startsWith("\\x")) throw new Error("The database gives bytes in a form this app does not read"); // bytea_output must be 'hex', the default
+  return Uint8Array.from(Buffer.from(text.slice(2), "hex"));
+};
 const each = (read: (text: string) => unknown) => function inside(value: unknown): unknown {
   return Array.isArray(value) ? value.map(inside) : value === null ? null : read(value as string);
 };
