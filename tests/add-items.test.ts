@@ -373,11 +373,14 @@ describe("addItems", () => {
   });
 
   it("refuses the item at which the database fails, without the address, and still looks at the next one", async () => {
-    let calls = 0;
-    const flaky = through((text, query, params) => (text.includes("similar_looks") && calls++ === 0 ? Promise.reject(new Error("postgres://u:secret@h/db failed")) : query(text, params)));
+    const failing = (failure: (query: Db["query"]) => Promise<unknown[]>, calls = 0) =>
+      through((text, query, params) => (text.includes("similar_looks") && calls++ === 0 ? failure(query) : query(text, params)));
     await addItems(db, [goodItem({ maker: "Google", model: "Pixel 9", category: "tablet", versions: [], pictures: [] })], TODAY);
-    const report = await addItems(flaky, [goodItem(), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] })], TODAY);
-    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: (database address) failed.", "Google Pixel 9: Saved under category tablet, not phone."]);
+    const file = [goodItem(), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] })];
+    const rest = "Google Pixel 9: Saved under category tablet, not phone.";
+    expect((await addItems(failing(async () => { throw new Error("postgres://u:secret@h/db failed"); }), file, TODAY)).refused).toEqual([NOTHING, "Apple iPhone 15 Pro: (database address) failed.", rest]);
+    // After a mistake that Postgres itself knows about, only the savepoint lets the next item be looked at.
+    expect((await addItems(failing((query) => query("select 1 / 0")), file, TODAY)).refused).toEqual([NOTHING, "Apple iPhone 15 Pro: division by zero.", rest]);
   });
 });
 

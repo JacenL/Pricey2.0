@@ -289,7 +289,9 @@ async function findTwice(db: Db, entries: Entry[]) {
       else if (seen.has(key)) refused.push(`${label}: ${TWICE}`);
       seen.add(key);
     }
-    if (name) places.set(name.key, [...(places.get(name.key) ?? []), index + 1]);
+    if (!name) continue;
+    if (!places.has(name.key)) places.set(name.key, []);
+    places.get(name.key)!.push(index + 1);
   }
   // Two entries for one item could contradict each other, and then their order would decide.
   for (const { label, name, refused } of entries) {

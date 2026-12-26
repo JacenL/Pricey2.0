@@ -19,6 +19,7 @@ const message = (type: string, ...parts: (string | number[])[]) => {
   return Buffer.concat([head, body]);
 };
 
+const servers = new Set<Server>();
 /** The other end of the Neon package's WebSocket: a small Postgres in memory. Nothing leaves this computer. */
 class Server extends EventTarget {
   binaryType = "arraybuffer";
@@ -31,6 +32,7 @@ class Server extends EventTarget {
     super();
     if (address.includes("hidden-word")) throw new Error("the address of the socket holds the password");
     open += 1;
+    servers.add(this);
     setTimeout(() => this.dispatchEvent(new Event("open")));
   }
   send(data: Uint8Array) {
@@ -87,6 +89,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.stubGlobal("WebSocket", Server);
   trouble = null;
+  servers.clear();
   await pg.exec("truncate notes");
 });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -170,6 +173,17 @@ describe("neonWhole", () => {
     expect(everything(error)).not.toContain("hidden-word");
     if (how === "refuse") expect(error).toMatchObject({ code: "53300", message: "no room at (database address)" });
     expect(await saved()).toEqual(left);
+  });
+
+  it("does not end the program when the connection breaks between two questions", async () => {
+    await expect(neonWhole(url)(async (db) => {
+      await db.query("insert into notes (words) values ('a')");
+      for (const server of servers) server.close();
+      await vi.waitFor(() => { expect(open).toBe(0); });
+      await db.query("insert into notes (words) values ('b')");
+      return { keep: true, result: null };
+    })).rejects.toThrow(/connection/i);
+    expect(await saved()).toEqual([]);
   });
 
   it("fails when there is no connection at all, without the address", async () => {
