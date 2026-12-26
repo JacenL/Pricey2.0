@@ -22,6 +22,10 @@ No product was refused and no private text passed on any of the three lists afte
 
 These lists remain regression checks; on 100 private texts written by someone else, about 9 of 10 were refused, so the filter is the second line of defence, never the only one.
 
+### Everyday products
+
+[386 further products](./names.everyday.ts) were chosen because their words or numbers look like an address, a greeting, a command or a phone number. Before the last round 16 were refused. Now none is. They were used to change the rules, so they are regression cases and not a rate for new names.
+
 ### Every error before the second round
 
 The first revision made no errors on the original lists. On the new holdout it refused these 12 products and accepted these 87 private texts.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { credit, label, problemWith } from "./names";
+import { everyday } from "./names.everyday";
 import { privateTexts, products } from "./names.examples";
 import { newPrivateTexts, newProducts } from "./names.round2";
 import { lookInput, versionInput } from "./types";
@@ -374,5 +375,56 @@ describe("seven digits", () => {
   });
   it.each(["XPS 13 9310 2-in-1", "Inspiron 16 7630 2-in-1"])("accepts %s, which only has many numbers", (model) => {
     expect(lookInput.safeParse({ category: "laptop", maker: "Dell", model }).success).toBe(true);
+  });
+});
+
+describe("everyday products", () => {
+  it("accepts every maker and model, alone and together", () => {
+    expect(everyday.length).toBeGreaterThan(380);
+    const refused = everyday.filter(([maker, model]) => problemWith(maker, model) || !lookInput.safeParse({ category: "other", maker, model }).success);
+    expect(refused).toEqual([]);
+  });
+
+  it.each([
+    "Ford F-150 2019, blue pickup truck",
+    "Porsche 911 2019, silver coupe",
+    "Ram 1500 2020, black pickup truck",
+    "Fiat 500 2015, white hatchback",
+    "Apple iPhone 13, large display with a thin bezel",
+    "MacBook Air, open laptop with a black keyboard",
+    "Hydro Flask 32 oz, tall white water bottle with a black lid",
+    "Levi's 501, blue jeans with a button fly",
+    "Nike Court Vision Low, white leather sneaker",
+    "Hello Kitty Plush Toy, white cat with a red bow",
+    "WD My Passport, small black portable hard drive",
+    "Chevrolet Silverado 1500 2021, red truck with a long bed",
+    "LEGO Titanic 10294, long black and white model ship",
+    "Rolex Datejust 41 126334, steel watch with a blue dial",
+    "Sony WH-1000XM5, black over-ear headphones",
+  ])("accepts the photo line %s", (line) => expect(photo.safeParse(line).success).toBe(true));
+
+  it.each(["H69439931", "AB0138211B1P1", "3570.50.00", "Q3858520", "0607200", "5000-1110-B52A", "15500ST.OO.1220ST.01", "311.30.42.30.01.005", "5711/1A-010", "126334"])(
+    "takes the watch reference %s, also beside its maker and model", (reference) => {
+      expect(versionInput("watch").safeParse({ reference }).success).toBe(true);
+      expect(problemWith("Acme", "Diver", reference)).toBeUndefined();
+    });
+
+  it.each([["Ford", "F-150", "2019", "XLT"], ["Ram", "1500", "2020", "Laramie"], ["Honda", "Civic", "2019", "EX-L"], ["Porsche", "911", "2019", "Carrera S"]])(
+    "accepts %s %s %s %s together", (...fields) => expect(problemWith(...fields)).toBeUndefined());
+
+  it("accepts the edition Super Smash Bros. Ultimate", () => {
+    expect(versionInput("console").safeParse({ edition: "Super Smash Bros. Ultimate" }).success).toBe(true);
+  });
+});
+
+describe("private texts close to those products", () => {
+  it.each([
+    "Sam Example 12 Example Court", "Sam Example 12 Example Way", "Sam Example 12 Example Court Springfield", "Package 12 Example Way Springfield",
+    "7 Example Drive", "at 8 Example Court", "Example Street 12", "Sample Drive 18", "call 555 2019", "tel: 555 2019", "text me on 555 2019", "212 555 2019",
+    "4111 1111 1111 2019", "my passport number 000000000", "my passport C00000000", "Hello Kim", "Hey Kim", "Run the update now", "smash bros. com",
+  ])("refuses %s", (line) => expect(photo.safeParse(line).success).toBe(false));
+
+  it.each(["kim at example.com", "kim(at)example.com", "kim [at] example.com", "kim AT example.com", "kim@example.com"])("refuses the email %s in credits and shop names", (line) => {
+    expect(credit(80).safeParse(line).success).toBe(false);
   });
 });
