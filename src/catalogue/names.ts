@@ -126,7 +126,31 @@ const productStreet = /^(?:road|street|court|lane)$/;
 const productAfterStreet = /^(?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)$/;
 /** Before a house number ("Sample Rd 34") only words that products rarely have there: "Trail 4" and "Court 2.0" are shoes. */
 const streetBefore = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr)$/;
-function hasAddress(name: string, words: string): boolean {
+/** The other postal street endings that `rareStreet` leaves out because products often end in them. Used only before a comma and town name. */
+const extraPostalEnding = new RegExp(`^(?:${[
+  "arcade|arc|bridge|br|center|centers|centre|ctr|ctrs|club|clb|course|dam|dm|extension|exts?|flat|ford|fords|frd|frds|fork|forks|fort|ft",
+  "green|greens|key|keys|ky|kys|light|lights|lgt|lgts|loaf|lf|lock|locks|lck|lcks|mall|mount|mountain|mountains|mt|mtns|neck|port|ports",
+  "radial|radl|ramp|rest|rst|spur|spurs|station|stravenue|stra|track|tracks|trk|trks|trailer|trlr|tunnel|unions?|un|uns|wall|well|wells|wl",
+].join("|")})$`);
+const isPostalEnding = (word: string) => street.test(word) || rareStreet.test(word) || extraPostalEnding.test(word);
+/** Words after a comma that describe a product rather than a town (colors, materials, condition, passes). */
+const productDescriptor = /^(?:black|white|red|blue|green|silver|gold|gray|grey|pink|purple|orange|yellow|brown|beige|ivory|cream|navy|teal|indigo|midnight|oak|walnut|pine|maple|cherry|mahogany|teak|birch|cedar|ash|wood|wooden|leather|suede|steel|stainless|aluminum|aluminium|titanium|brass|copper|bronze|iron|chrome|plastic|glass|ceramic|porcelain|marble|granite|stone|linen|cotton|wool|silk|velvet|nylon|canvas|fabric|mesh|rubber|silicone|acrylic|tortoise|annual|used|new|refurbished|mint|open|sealed|deluxe|premium|standard|classic|vintage|limited|special|pro|mini|max|plus|pass|edition|series|set|kit|pack|spray|field|washed|rinse|lifted)$/;
+const townAfterEnding = /(?:^|:)\s*(\d{1,5})\s+((?:[\p{L}\d']+\s+){0,2})([\p{L}]+),\s*(\p{Lu}\p{Ll}+(?: \p{Lu}\p{Ll}+)?)(?=$|[,.;!?)\]])/gu;
+function hasTownAfterEnding(raw: string): boolean {
+  for (const match of raw.matchAll(townAfterEnding)) {
+    const house = match[1]!;
+    if (/^(?:19|20)\d\d$/.test(house)) continue;
+    if (!isPostalEnding(match[3]!.toLowerCase())) continue;
+    const beforeEnding = match[2]!.trim();
+    if (beforeEnding && !beforeEnding.split(/\s+/).every((part) => /\p{L}/u.test(part))) continue;
+    const townWords = match[4]!.split(" ").map((part) => part.toLowerCase());
+    if (townWords.every((part) => productDescriptor.test(part))) continue;
+    return true;
+  }
+  return false;
+}
+function hasAddress(name: string, words: string, raw = ""): boolean {
+  if (raw && hasTownAfterEnding(raw)) return true;
   if (/\b(?:mailbox|address|post ?code|postal code|zip ?code|zip \d{5}\b|rural route|apartments?)\b/.test(words)
     || /\b(?:p ?o|post office) ?box(?:\b|\d)/.test(words)
     || /\b(?:apt|unit|suite|ste|flat|room|floor) ?\d/.test(words)
@@ -271,7 +295,8 @@ const referenceCodes = [dottedCode.source, String.raw`^\d{4}\.\d\d\.\d\d$`, Stri
 export const watchCode = new RegExp(referenceCodes.join("|"), "i");
 
 function check(fields: string[], isCredit = false) {
-  const plain = fold(tidy(fields.join(" ")));
+  const raw = tidy(fields.join(" "));
+  const plain = fold(raw);
   const plainWords = plain.replace(/[^\p{L}\d]+/gu, " ").trim();
   const code = fields.length > 1 ? watchCode : dottedCode;
   const bareYear = /^(?:19|20)\d\d$/;
@@ -283,7 +308,7 @@ function check(fields: string[], isCredit = false) {
   const stripCreditNumber = (value: string) => isCredit ? value.replace(ccLicense, "cc").replace(isoDate, "date") : value;
   const forNumber = stripCreditNumber(numberJoined);
   if (withoutRefsFields.some((field) => hasNumber(stripCreditNumber(fold(tidy(field))))) || hasNumber(forNumber)) return "looks like a phone, card or social security number";
-  if (hasAddress(plain, plainWords)) return "looks like an address";
+  if (hasAddress(plain, plainWords, raw)) return "looks like an address";
   if (hasPersonalDetail(plain, plainWords, isCredit)) return "looks like a personal detail";
   if (hasInstruction(plain, plainWords, isCredit)) return "reads like an instruction";
 }
@@ -312,7 +337,7 @@ export const text = (max: number) => visible.transform(tidy)
 // The shape of a catalogue name: a few words made of letters, digits and the marks products use.
 // Pieces may have a decimal ("H2.0", "13.6-inch", "ID.4"). A word may be initials ("G.Skill", "A.P.C.").
 const piece = String.raw`[\p{L}\p{M}\d]+(?:\.\d+[\p{L}\d]*)?`;
-const word = new RegExp(String.raw`^(?:${piece}(?:[-/'+]${piece})*[+.!%-]?|(?:\p{Lu}\.)+\p{L}*|(?:\p{Ll}\.){3}|'\d{2}|[&/-])$`, "u");
+const word = new RegExp(String.raw`^(?:${piece}(?:[-/'+]${piece})*[+.!%-]?|(?:\p{Lu}\.)+\p{L}*|(?:\p{Ll}\.){3}|'\d{2}|\d{1,2}:\d{2}|[&/-])$`, "u");
 /** Brackets hold words, years or a small number ("Phone (2)"), never an area code. */
 const bracket = new RegExp(String.raw`\(((?=[^()]*\p{L})[^()]+|${year}(?:-${year})?|\d{1,2})\)`, "gu");
 

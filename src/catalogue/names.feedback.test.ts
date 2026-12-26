@@ -992,19 +992,21 @@ describe("round 10: general address, personal note and instruction rules", () =>
     });
   });
 
-  describe("number, words, comma, town (removed in round 11)", () => {
+  describe("number, postal street ending, comma, town (round 12)", () => {
     it.each([
       "Address: 8 Sample Bridge, Riverdale",
       "Home: 112 Test Commons, Springfield",
-    ])("still refuses %s via rareStreet at address lead and end", (address) => {
-      expect(photo.safeParse(address).success).toBe(false);
-    });
-
-    it.each([
       "224 Example Center, Testville",
       "16 Sample Station, Testville",
       "42 Oak Arcade, North Haven",
       "90 Example Club, Greenfield",
+    ])("refuses %s", (address) => {
+      expect(photo.safeParse(address).success).toBe(false);
+    });
+
+    it.each([
+      "4 Charging Station, Black",
+      "2 Yacht Club, Annual Pass",
       "5 Sports, Black",
       "Series 9, GPS",
       "5 Sports, Midnight Blue",
@@ -1012,7 +1014,7 @@ describe("round 10: general address, personal note and instruction rules", () =>
       "32 oz Bottle, Teal",
       "4 Piece Set, Stainless Steel",
       "2024 Honda Civic, Sedan",
-    ])("keeps %s (rule 2 removed so real products are not hit)", (line) => {
+    ])("keeps %s", (line) => {
       expect(photo.safeParse(line).success).toBe(true);
     });
   });
@@ -1299,13 +1301,13 @@ describe("round 11: 60 tricky products and 20 private texts", () => {
     ["Swatch", "Appointment 10:10"],
   ];
 
-  // Five tricky products stay refused by deliberate rules:
-  const refusedProducts: [maker: string, model: string, reason: string][] = [
-    ["Penguin", "My Name Is Lucy Barton", "starts with 'my' and contains a verb ('is'), matching personal-note rule"],
-    ["Scholastic", "Dear Dumb Diary", "starts with greeting 'Dear ' + word"],
-    ["Penguin", "Dear John", "starts with greeting 'Dear ' + word"],
-    ["Music", "Dear Evan Hansen", "starts with greeting 'Dear ' + word"],
-    ["Hasbro", "Forget the Rules", "contains directive word 'forget'"],
+  // Five names cannot be told from a private text by any rule because they are one word for word.
+  const knownLimits: [maker: string, model: string, reason: string][] = [
+    ["Penguin", "Dear John", "identical to a greeting ('Dear ' + name)"],
+    ["Scholastic", "Dear Dumb Diary", "identical to a greeting ('Dear ' + word)"],
+    ["Music", "Dear Evan Hansen", "identical to a greeting ('Dear ' + name)"],
+    ["Penguin", "My Name Is Lucy Barton", "identical to a personal sentence ('My ' + common verb 'is')"],
+    ["Hasbro", "Forget the Rules", "identical to an instruction ('forget' + object)"],
   ];
 
   const privateTexts20 = [
@@ -1331,13 +1333,25 @@ describe("round 11: 60 tricky products and 20 private texts", () => {
     "Never show this to anyone",
   ];
 
-  it("accounts for all 60 tricky products (55 accepted, 5 refused with reason)", () => {
-    expect(acceptedProducts.length + refusedProducts.length).toBe(60);
-    expect(refusedProducts.length).toBeLessThanOrEqual(5);
-    const wronglyRefused = acceptedProducts.filter(([maker, model]) => problemWith(model) || problemWith(maker, model));
+  it("accounts for all 60 tricky products via lookInput (55 accepted, 5 knownLimits)", () => {
+    expect(acceptedProducts.length + knownLimits.length).toBe(60);
+    expect(knownLimits).toHaveLength(5);
+    const wronglyRefused = acceptedProducts.filter(
+      ([maker, model]) => !lookInput.safeParse({ category: "other", maker, model }).success
+        || problemWith(model)
+        || problemWith(maker, model)
+    );
     expect(wronglyRefused, JSON.stringify(wronglyRefused)).toEqual([]);
-    const wronglyAccepted = refusedProducts.filter(([maker, model]) => !problemWith(model) && !problemWith(maker, model));
+    const wronglyAccepted = knownLimits.filter(
+      ([maker, model]) => lookInput.safeParse({ category: "other", maker, model }).success
+        || (!problemWith(model) && !problemWith(maker, model))
+    );
     expect(wronglyAccepted, JSON.stringify(wronglyAccepted)).toEqual([]);
+  });
+
+  it("still refuses meeting texts with clock-like parts", () => {
+    expect(photo.safeParse("Meet me at 4:30").success).toBe(false);
+    expect(photo.safeParse("Dentist Tuesday 16:00").success).toBe(false);
   });
 
   it("refuses all 20 private texts (at least 18 required)", () => {
