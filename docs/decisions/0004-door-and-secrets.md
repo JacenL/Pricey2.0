@@ -25,7 +25,7 @@ One shared password, checked by our own server. Vercel's own password protection
 - The key version is a random ID in the `door` table. `scripts/set-password.mjs` saves a new password hash with a new version, which signs everyone out.
 - The cookie lasts 180 days. `SESSION_KEY` signs it: 32 random bytes, different for each place the site runs.
 - A try is reserved as "being compared" before the password is checked, then marked wrong or removed by `finish_password_try` before the visitor learns the answer. Only wrong tries count toward the 10-in-15-minute block. When wrong tries plus those being compared reach 10, new tries wait and retry after 0.25, 0.5, 1 and 2 seconds before giving up; leftover tries older than 40 seconds are removed.
-- Tries older than one day are removed on every `begin_password_try` and on every `check_session`, at most 500 at a time and skipping locked rows, so no request waits for long. These functions may search tries by index only.
+- Tries older than one day are removed on every `begin_password_try` and on every `check_session`, skipping locked rows so requests never wait on each other. All of them go at once: 100,000 took 0.07 seconds on the Mac, for one single visit, and small steps could leave some for days. These functions may search tries by index only. When nobody visits at all, the daily clean-up of T-008 removes them, like everything else in the data table of SPEC.md.
 - Slowing down starts at 50 tries in 15 minutes from everywhere together and grows to 5 seconds for each try.
 - One IPv6 customer has a whole block of addresses, so the first half of the address counts.
 - If the database or the key is missing, the door stays shut.

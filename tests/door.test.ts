@@ -355,7 +355,7 @@ describe("tries (S6.2)", () => {
     await call("begin_password_try('a third')");
   });
 
-  it("clears a flood of old tries in small steps, also when the database still expects them to be there", async () => {
+  it("clears a flood of old tries at once and by index, also when the database still expects them to be there", async () => {
     // A new database, because one that has answered this before may reuse an older and better plan.
     const own = await testDb();
     const add = (name: string, hours: number, times: number) => own.query("insert into password_tries (address, tried_at, wrong) select $1::text || n, statement_timestamp() - make_interval(hours => $2::int), true from generate_series(1, $3::int) n", [name, hours, times]);
@@ -365,9 +365,8 @@ describe("tries (S6.2)", () => {
     await add("old-", 25, 9_000);
     await add("fresh-", 22, 1_000);
     await own.query("analyze password_tries");
+    // One visit clears them all, because the next one may be days away.
     await call("check_session(v)");
-    expect(await left()).toBe(9_500);
-    await call("check_session(v)", 17);
     expect(await left()).toBe(1_000);
     await call("check_session(v)", 3);
     await call("begin_password_try('new')");

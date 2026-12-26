@@ -43,14 +43,13 @@ $$;
 -- The functions a visitor calls have enable_seqscan off. They search tries by index only, whatever the database
 -- expects to find, so stored tries never slow down a page.
 
--- Tries are kept for one day. Each call removes the 500 oldest, so clearing up after a flood never holds up a page.
+-- Tries are kept for one day. One call removes all older ones, because the next visit may be days away.
 -- Rows that another request is working on are skipped, so nobody waits.
 create function public.forget_old_tries(checked_at timestamptz) returns void
 language sql as $$
   delete from password_tries where id = any(array(
     select p.id from password_tries p
     where p.tried_at < checked_at - interval '1 day'
-    order by p.tried_at limit 500
     for update skip locked
   ))
 $$;
@@ -73,7 +72,6 @@ begin
   delete from password_tries where id = any(array(
     select p.id from password_tries p
     where not p.wrong and p.tried_at <= checked_at - interval '40 seconds'
-    order by p.tried_at limit 500
     for update skip locked
   ));
 
