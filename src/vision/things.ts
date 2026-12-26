@@ -103,7 +103,7 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
     // Mostly the model says two kinds in one answer, not in two.
     const rival = { kind: 0, score: -Infinity };
     if (share(thing.score) >= SEEN) {
-      for (let kind = 0; kind < kinds; kind++) if (scores[row * kinds + kind]! > rival.score && !isNever(kind) && categoryOf(kind) !== categoryOf(thing.kind)) [rival.kind, rival.score] = [kind, scores[row * kinds + kind]!];
+      for (let kind = 0; kind < kinds; kind++) if (scores[row * kinds + kind]! > rival.score && !isNever(kind) && !alike(kind, thing.kind)) [rival.kind, rival.score] = [kind, scores[row * kinds + kind]!];
     }
     const at = row * 4;
     found.push({ thing, rival, never, box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
@@ -140,8 +140,8 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
       if (twins.every(({ kind }) => isNever(kind))) kept.push(next);
       continue;
     }
-    // Another category may be the best guess of another answer here, or the second guess of one that agrees on the best.
-    const others = rest.filter((other) => !isNever(other.kind) && samePlace(other, next)).map((other) => (categoryOf(other.kind) === categoryOf(next.kind) ? other.rival ?? 0 : other.sure));
+    // Another kind of thing may be the best guess of another answer here, or the second guess of one that agrees on the best.
+    const others = rest.filter((other) => !isNever(other.kind) && samePlace(other, next)).map((other) => (alike(other.kind, next.kind) ? other.rival ?? 0 : other.sure));
     // It stays next to a person, an animal or a paper, but it may be the same thing.
     const one: Seen = { ...next, doubt: next.doubt || kept.some((other) => isNever(other.kind) && isClear(other) && (samePlace(other, next) || isOneBox(other, next))), rival: Math.max(next.rival ?? 0, ...others) };
     const same = twins.filter((twin) => !isNever(twin.kind) && overlap(twin.box, one.box) >= ONE).sort((a, b) => overlap(b.box, one.box) - overlap(a.box, one.box))[0];
@@ -261,7 +261,7 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
     if (!twin) { sights.push(sight); continue; }
     both.add(twin);
     const [best, other] = sight.one.sure > twin.one.sure ? [sight.one, twin.one] : [twin.one, sight.one];
-    const rival = Math.max(best.rival ?? 0, categoryOf(best.kind) === categoryOf(other.kind) ? other.rival ?? 0 : other.sure);
+    const rival = Math.max(best.rival ?? 0, alike(best.kind, other.kind) ? other.rival ?? 0 : other.sure);
     twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
     twin.strong ||= sight.strong;
   }

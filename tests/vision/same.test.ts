@@ -847,8 +847,10 @@ describe("what people see and what they tap", () => {
         const outlines = await eyes.look(camera);
         story.push(`${scene.whole.map((one) => `${kinds[kindOfRow(one)]} ${told({ result: sureOf(one).toFixed(2), box: placeOf(one) })}`).join(" + ") || "nothing"} gives ${outlines.map(({ id, box }) => told({ result: `${id}`, box })).join(" + ")}`);
         for (const { id, box } of outlines) {
+          // Where two outlines hold the spot, either may be meant.
+          if (outlines.some((other) => other.id !== id && holds(other.box, middle(box)))) continue;
           const answer = await eyes.tap(camera, middle(box));
-          if (answer.result === "item" && overlap(answer.thing.box, box) > 0.9 && answer.thing.id !== id) return `${story.join("; ")}: the tap on ${id} gives ${answer.thing.id}`;
+          if ("thing" in answer && overlap(answer.thing.box, box) > 0.65 && answer.thing.id !== id) return `${story.join("; ")}: the tap on ${id} gives ${answer.thing.id}`;
         }
       }
       return "";
@@ -888,6 +890,86 @@ describe("the six outlines", () => {
       const outlines = await eyes.look(camera);
       const without = now.filter(({ at }) => !outlines.some(({ box }) => holds(box, at)));
       return without.length ? `${before} before, ${now.length} now: no outline on ${without.map(({ name }) => name).join(", ")}` : "";
+    });
+  });
+});
+
+describe("things that stand still", () => {
+  it("keep their numbers when others beside them, also partly behind them, come and go (S2.2)", async () => {
+    await always(21, async (random) => {
+      const wanted = random.whole(2, 5);
+      const things: Row[] = [];
+      for (let tries = 0; things.length < wanted && tries < 60; tries++) {
+        const beside = things.length && random.chance(0.6) ? placeOf(random.one(things)) : undefined;
+        const box = beside
+          ? { ...beside, x: beside.x + random.between(-0.5, 0.5) * beside.w, y: beside.y + random.between(-0.2, 0.2) * beside.h }
+          : boxAt(random.between(0.25, 0.75), random.between(0.25, 0.75), random.between(0.12, 0.3), random.between(0.12, 0.3));
+        if (!fits(box)) continue;
+        const name = thingKind(random);
+        // Each kind once, so what is seen says which one it is. And no two in one place, for those are one thing.
+        if (things.some((other) => alike(kindOfRow(other), kindOf(name)) || overlap(placeOf(other), box) >= 0.62)) continue;
+        things.push(row(name, box, random.between(SHOW, 0.98)));
+      }
+      if (things.length < 2) return undefined;
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const numbers = new Map<Row, number>();
+      const missing = new Map<Row, number>();
+      const story: string[] = [];
+      for (let look = 0; look < 7; look++) {
+        scene.whole = random.shuffled(things.filter((one) => (missing.get(one) ?? 0) >= GAP || random.chance(0.6)));
+        for (const one of things) missing.set(one, scene.whole.includes(one) ? 0 : (missing.get(one) ?? 0) + 1);
+        const outlines = await eyes.look(camera);
+        story.push(`${scene.whole.map((one) => `${kinds[kindOfRow(one)]} ${told({ result: "", box: placeOf(one) })}`).join(" + ") || "nothing"} gives ${outlines.map(({ id }) => id).join(", ")}`);
+        for (const one of scene.whole) {
+          const [best] = outlines.filter(({ box }) => overlap(box, placeOf(one)) > 0.95);
+          if (!best) continue;
+          const before = numbers.get(one);
+          if (before !== undefined && before !== best.id) return `${story.join("; ")}: ${kinds[kindOfRow(one)]} was ${before}, is ${best.id}`;
+          numbers.set(one, best.id);
+        }
+      }
+      return "";
+    });
+  });
+});
+
+describe("a kind that is not known", () => {
+  it("is asked about first when two unlike kinds are about equally sure, also when neither has a category of its own (S2.3)", async () => {
+    await always(22, async (random) => {
+      const [one, other] = [thingKind(random), thingKind(random)];
+      if (alike(kindOf(one), kindOf(other)) || isBig(kindOf(one)) || isBig(kindOf(other))) return undefined;
+      const sure = random.between(0.5, 0.95);
+      const box = boxAt(0.5, 0.5, random.between(0.1, 0.3), random.between(0.1, 0.3));
+      const rows = random.chance(0.5)
+        ? [row(one, box, sure), row(other, box, sure * random.between(0.9, 1))]
+        : [{ ...row(one, box, sure), rival: { kind: kindOf(other), score: Math.log(sure / (1 - sure)) } }];
+      const { result } = await eyesOn({ whole: rows, closer: [] }).tap(camera, { x: 0.5, y: 0.5 });
+      return result === "item" ? `${one} or ${other} at ${sure.toFixed(2)} is taken for an item` : "";
+    });
+  });
+});
+
+describe("two things that cross", () => {
+  it("never give a tap on the only outline the number of the other (S2.2, S2.3)", async () => {
+    await always(23, async (random) => {
+      const [one, other] = [thingKind(random), thingKind(random)];
+      if (alike(kindOf(one), kindOf(other))) return undefined;
+      const size = random.between(0.08, 0.25);
+      const [left, right] = [random.between(0.2, 0.35), random.between(0.65, 0.8)];
+      const [first, second] = [random.between(SHOW, 0.98), random.between(SHOW, 0.98)];
+      const steps = random.whole(4, 12);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      for (let i = 0; i <= steps; i++) {
+        const [x1, x2] = [left + ((right - left) * i) / steps, right - ((right - left) * i) / steps];
+        scene.whole = [row(one, boxAt(x1, 0.5, size, size), first), row(other, boxAt(x2, 0.5, size, size), second)];
+        for (const { id, box } of await eyes.look(camera)) {
+          const answer = await eyes.tap(camera, middle(box));
+          if ("thing" in answer && overlap(answer.thing.box, box) > 0.65 && answer.thing.id !== id) return `${one} ${first.toFixed(2)} and ${other} ${second.toFixed(2)}, ${size.toFixed(2)} wide, look ${i} of ${steps}: the tap on ${id} gives ${answer.thing.id} (${answer.result})`;
+        }
+      }
+      return "";
     });
   });
 });
