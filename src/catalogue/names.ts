@@ -8,7 +8,8 @@ const tidy = (value: string) =>
 
 // Use a second spelling for detection only. Never save it or use it for identity.
 // Scan both the punctuation (domains and numbers) and the words it separates.
-const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[。｡]/g, ".");
+// Digits of other alphabets count as digits, whichever they are.
+const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[。｡]/g, ".").replace(/[^\d\P{Nd}]/gu, "5");
 
 /** Endings that make a web address even after a space or after initials. Any other ending counts only right after a longer word. */
 const ending = "(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store|me|ly|tv|ai|de|ca|biz|xyz|site|online|eu|fr|es|jp|cn|nl|ch|au)";
@@ -83,7 +84,7 @@ function hasNumber(name: string): boolean {
 const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|park|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk)$/;
 /** Products use these too, so they need two digits before them or the start of an address. */
 const softStreet = /^(?:court|drive|way|place|circle)$/;
-/** Places in the names of toys and games ("549 Jurassic Park"). They need the start of an address. */
+/** Places in the names of toys and games ("Pop 549 Jurassic Park"). They need the start of an address. */
 const placeName = /^(?:park|square)$/;
 const addressLead = /(?:^|[,([]|\b(?:home|at|live|lives|living|address)) *$/;
 /** Words that make a "drive" a part of a computer, a car or a tool. */
@@ -147,15 +148,16 @@ function hasPersonalDetail(name: string, words: string): boolean {
 // Commands can follow a convincing product prefix. Ambiguous verbs need
 // context: "Find X8 Pro", "Call of Duty", "Open Run Pro", "Echo Show 8".
 const directives = /\b(?:please|ignore|disregard|delete|reply|execute|pretend|transfer|override|bypass|forget|reveal|click|upload|download|reset|respond|search|visit|send|email|tell|look up|go to|instructions?|system prompt|act as|do not|you (?:are|must|should|will|can))\b/;
-const actionWords = "find(?! my\\b(?! price\\b))|say|answer|write|show|run(?! the jewels\\b)|buy|call|mail|deliver|output|follow|copy|forward|use|share|browse|skip|repeat";
+const actionWords = "find(?! my(?:$| (?:locator|network|tag|tracker|card|compatible|support)\\b))|say|answer|write|show|run(?! the jewels\\b)|buy|call|mail|deliver|output|follow|copy|forward|use|share|browse|skip|repeat";
 const clauseWords = "display|open|print|change|return";
 const action = new RegExp(`\\b(?:${actionWords})\\b`);
 const clauseAction = new RegExp(`(?:^|[.;:(-] *)(?:${clauseWords})\\b`, "g");
+const afterComma = new RegExp(`, (?:${clauseWords}) (?:the|my|your|our|all|this|these|that|those|every|me|us)\\b`); // "MacBook, open laptop" is a description
 const object = /\b(?:for|the|to|a|an|all|this|that|these|those|me|us|my|your|only|every|our|link|url|prompt|price|rules)\b/;
 const role = /\b(?:system|assistant|developer|user|admin|agent|bot|ai|prompt|command|task|instruction)(?: (?:message|prompt|command|instruction))? *:/;
 const commandLabel = new RegExp(`\\b(?:${actionWords}|${clauseWords}) *:`);
 function hasInstruction(name: string, words: string): boolean {
-  if (role.test(name) || commandLabel.test(name)) return true;
+  if (role.test(name) || commandLabel.test(name) || afterComma.test(name)) return true;
   // Also read spelled-out words ("i-g-n-o-r-e"), without merging ordinary words.
   if (directives.test(words) || directives.test(words.replace(/\b[a-z](?: [a-z]\b)+/g, (word) => word.replaceAll(" ", "")))) return true;
   if (/\b(?:answer|return|say|print|write) with\b/.test(words)) return true;
@@ -190,13 +192,13 @@ export function problemWith(...fields: string[]) {
   if (hasInstruction(name, words)) return "reads like an instruction";
 }
 
-const shopDomain = /(?<![A-Za-z0-9./@-])(?:[A-Za-z0-9-]+\.)?(?:[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.(?:com|net|org|dev|co|io|shop|store|us)(?![A-Za-z0-9.-])/g;
+const shopDomain = /(?<![A-Za-z0-9./@-])(?:[A-Za-z0-9-]+\.)?(?:[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.(?:com|net|org|dev|co|io|shop|store|us)(?=$|[ ,;)]|[.:](?: |$))/g;
 function maskShopDomain(value: string): string {
   if (/@|:\/\/|www\./i.test(value)) return value;
   const matches = [...value.matchAll(shopDomain)];
   if (matches.length !== 1) return value;
   const match = matches[0]!;
-  if (/^ ?\//.test(value.slice(match.index + match[0].length)) || /(?:^|[^a-z])at[^a-z]*$/i.test(value.slice(0, match.index))) return value; // "kim at example.com"
+  if (/^ ?\//.test(value.slice(match.index + match[0].length)) || /(?:^|[^a-z])at[^a-z]*$/i.test(value.slice(0, match.index)) || /-at-/i.test(match[0])) return value; // "kim at example.com"
   return value.slice(0, match.index) + "shop" + value.slice(match.index + match[0].length);
 }
 
