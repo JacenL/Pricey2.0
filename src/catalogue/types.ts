@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { label, text } from "./names";
+import { credit, label, problemWith, text } from "./names";
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {
@@ -25,15 +25,22 @@ export const mileageBands = ["under 10,000", "10,000 to 30,000", "30,000 to 60,0
 // Some fields have one spelling for one version, so it cannot be saved twice with two prices.
 const amount = String.raw`[1-9]\d{0,3}(?:\.\d{1,2})?`;
 const plain = (number: string) => String(Number(number));
-/** "1024GB" is "1 TB". */
+const units = ["MB", "GB", "TB"];
+/** "1024GB" is "1 TB", and "1500 GB" and "1536 GB" are "1.5 TB". */
 const capacity = text(16).transform((value, context) => {
-  const [, number, unit] = new RegExp(`^(${amount}) ?(MB|GB|TB)$`, "i").exec(value) ?? [];
-  if (number && unit) {
-    const terabytes = unit.toUpperCase() === "GB" ? [1000, 1024].map((size) => Number(number) / size).find((size) => Number.isInteger(size)) : undefined;
-    return terabytes ? `${terabytes} TB` : `${plain(number)} ${unit.toUpperCase()}`;
+  const [, number, unit = ""] = new RegExp(`^(${amount}) ?(MB|GB|TB)$`, "i").exec(value) ?? [];
+  if (!number) {
+    context.addIssue({ code: "custom", message: "must be a capacity with units" });
+    return z.NEVER;
   }
-  context.addIssue({ code: "custom", message: "must be a capacity with units" });
-  return z.NEVER;
+  let [size, step] = [Number(number), units.indexOf(unit.toUpperCase())];
+  while (step < 2) {
+    const larger = [size / 1000, size / 1024].find((next) => next >= 1 && Number.isInteger(Number((next * 100).toFixed(6))));
+    if (!larger) break;
+    size = larger;
+    step += 1;
+  }
+  return `${size} ${units[step]}`;
 });
 /** "55-inch" is "55 in". */
 const size = text(24).transform((value, context) => {
@@ -47,6 +54,8 @@ const size = text(24).transform((value, context) => {
 const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...answers, ...Object.keys(same)]).transform((value) => same[value] ?? value);
 /** Watch references with more digits than a phone number: "310.30.42.50.01.001" (Omega), "T137.407.11.041.00" (Tissot and others). */
 const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d)$/;
+/** Every part has a digit, except a few letters before or after a hyphen ("DW-5600E-1V"). So a web address does not fit. */
+const watchReference = /^(?=.*\d)(?:[a-z]{1,4}-)?[a-z]*\d[a-z0-9]*(?:[-./][a-z]*\d[a-z0-9]*|-[a-z]{1,4})*$/i;
 const versionFields = {
   storage: capacity,
   memory: capacity,
@@ -56,7 +65,7 @@ const versionFields = {
   layout: z.enum(["ANSI", "ISO", "JIS", "QWERTY", "AZERTY", "QWERTZ", "Dvorak", "Colemak"]),
   edition: label(60, 6),
   lens: label(80, 12),
-  reference: z.union([z.string().trim().regex(watchCode), text(32).refine((value) => /^(?=.*\d)[a-z0-9]+(?:[-./][a-z0-9]+)*$/i.test(value), "must be a reference code")]),
+  reference: z.union([z.string().trim().regex(watchCode), text(32).refine((value) => watchReference.test(value), "must be a reference code")]),
   material: oneOf(["stainless steel", "titanium", "gold", "yellow gold", "white gold", "rose gold", "platinum", "silver", "aluminum", "ceramic", "carbon fiber", "resin", "plastic", "brass", "bronze", "two-tone"],
     { steel: "stainless steel", aluminium: "aluminum", "carbon fibre": "carbon fiber" }),
   colourway: label(60, 8),
@@ -79,7 +88,10 @@ export const webLink = z.string().trim().transform((value, context) => {
   return z.NEVER;
 });
 
-export const lookInput = z.strictObject({ category: z.enum(categoryNames), maker: label(60, 8, true), model: label(120, 16) });
+export const lookInput = z.strictObject({ category: z.enum(categoryNames), maker: label(60, 8, true), model: label(120, 16) }).superRefine(({ maker, model }, context) => {
+  const problem = problemWith(maker, model); // half a phone number in each field is still a phone number
+  if (problem) context.addIssue({ code: "custom", path: ["model"], message: problem });
+});
 export type LookInput = z.infer<typeof lookInput>;
 
 export type VersionDetails = Record<string, string>;
@@ -112,8 +124,8 @@ export function priceInput(category: Category, today: string) {
     basis: z.enum(["retail", "listings", "guides"]),
     evidenceCount: z.int().positive().max(1_000_000),
     sourceUrl: webLink,
-    sourceName: text(80),
-    sourceCredit: text(200).optional(),
+    sourceName: credit(80),
+    sourceCredit: credit(200).optional(),
     moreSourceUrls: z.array(webLink).max(20).default([]),
     provider: z.enum(["web", "auto.dev"]).default("web"),
     pricedOn: z.iso.date().refine((date) => date >= "2000-01-01", "must be on or after 2000-01-01"),

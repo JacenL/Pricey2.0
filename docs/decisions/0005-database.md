@@ -10,7 +10,7 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 - **Near twins** are products that look almost the same. A look's twins are `none` only after someone checked, `present` if any is recorded, and otherwise `unknown`. Unknown is treated like present: no instant answer.
 - A twin we have an entry for goes in `look_twins`, any other in `outside_twins`. A look with a recorded twin cannot be deleted, or the other one would seem safe. The cleanup of old discovered items must first turn the pair into an outside twin.
 - **Names** are compared by `name_key`. It ignores capitals, accents, trademark signs, brackets, commas, colons, spaces and hyphens inside words. It keeps what tells products apart: "S24+" is not "S24", "Model O-" is not "Model O", "2.5" is not "25".
-- **A hyphen with a space beside it** may belong to the name: "Model O- Wireless" is not "Model O Wireless", and "Model O- (2023)" is not "Model O (2023)". It is closed up only before a code and after a digit: "WH- 1000XM5" is "WH-1000XM5", "M4- Pro" is "M4-Pro". When it is unclear we prefer two entries to one, because a wrongly joined product shows a wrong price.
+- **A hyphen with a space beside it** may belong to the name: "Model O- Wireless" is not "Model O Wireless", and "Model O- (2023)" is not "Model O (2023)". It is closed up only before a code and after a digit: "WH- 1000XM5" is "WH-1000XM5", "M4- Pro" is "M4-Pro". A small number or a year is not a code. When it is unclear we prefer two entries to one, because a wrongly joined product shows a wrong price.
 - `similar_looks(maker, model)` lists saved names that differ only in hyphens. Every tool that adds items must show that list to the person who confirms the name, and must never join entries by itself. It does not know that "HP" is "Hewlett-Packard".
 - **One fingerprint table for each model release** (`fingerprints_models_1`), so numbers from different models can never be compared (S5.6). A new release adds a table and changes the view.
 - **Reference pictures** are links with a check code and size. The pictures are not stored (0003).
@@ -21,12 +21,18 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 ## What a name may look like (S5.5)
 Every maker, model and version must pass `lookInput` and `versionInput` before it is searched or saved, also when items are added in bulk. The app promises:
 
-1. **What is checked is what is saved.** Spaces, hyphens and apostrophes get one spelling first, and trademark signs go. The checks run on that text, and that text is saved.
+1. **What is checked is what is saved.** Spaces, hyphens and apostrophes get one spelling first, and trademark signs go. The checks run on that text, and that text is saved. Shop names and credits are the exception: they are checked the same way but saved exactly as their owner wrote them.
 2. **Only known fields.** A version has only the fields of its category. Storage, memory, mobile data, layout, material, size, year and mileage come from fixed lists or have fixed units, with one spelling for the same thing: "1024 GB" is "1 TB", "55-inch" is "55 in", "aluminium" is "aluminum". A watch reference is one code. Something that does not fit is left out, and the version is not known.
 3. **Only the shape of a name.** Maker, model, chip, switches, edition, lens, colourway and trim are a few words of letters, digits and the marks products use. Brackets hold words, years or a small number. A maker has a letter, and several numbers without any letter are not a name.
-4. **Never these:** email and web addresses, ten digits with no letter between them (years in brackets do not count), a social security number, a PO box, a house number followed within three words by a street word, and sentences that start like an instruction. Short street words such as "St" and "Dr", and words products also use such as "Lane" and "Court", count only at the end, before a comma or before a flat number.
+4. **Never these,** also when maker and model are read together as one line:
+   - `@`, `://` or `www.`
+   - ten digits with no letter between them (years in brackets do not count), or three, two and four digits like a social security number
+   - "PO box", or a house number followed within three words by a street word. Short street words such as "St" and "Dr", and words products also use such as "Lane" and "Court", count only at the end, before a comma or before a flat number.
+   - text that starts with one of the command words in `names.ts`, or has one of its phrases, such as "ignore ... all" or "you must"
 
-**What it cannot see:** a person's name, a short number, a street without a street word ("5 Example Mews"), an address without commas ("12 Example St Springfield"), or an instruction in unusual words. They can look exactly like a product. It also refuses a few real names. When one turns up, add it to the tests and widen the shape. Never go around the check.
+**What it cannot see:** a person's name, a short number, a street without a street word ("5 Example Mews"), an address without commas ("12 Example St Springfield"), or an instruction in other words. They can look exactly like a product, and no list will ever be complete. So when a new spelling gets through, it is added to the tests and the rules as a small task of its own. It is not a reason to hold back the tables. The same goes for a real name that is refused: widen the shape, and never go around the check.
+
+A step that uses several fields at once, such as the web search, first asks `problemWith` about all of them together.
 
 So this is the second line of defence. The first is in 0002: the picture step can only fill in maker, model and version, a person confirms them before anything is searched or saved (S3.3), the search treats them as data, and links come only from search results.
 
