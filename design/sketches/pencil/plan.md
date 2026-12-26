@@ -124,7 +124,7 @@ Small upright screens gained too: at 320 by 568 the tag takes more of the screen
 ### How it was checked
 In the owner's Yab browser on this Mac, from a small local server, with pretend touches and clicks. Nobody has tried it on a phone.
 - **All flows** at 402 by 874, 320 by 568, 320 by 693, 375 by 667, 667 by 375, 852 by 393 and 568 by 320, including both other colours, a version, "Not right?" and "None of these". Turning sideways and back in four moments. Less motion.
-- **Pictures looked at** in Snow, Coal and Kraft, upright and sideways, also with pretend edges for a camera island. Most were on the bright photo, one on the dark one.
+- **Pictures looked at** in Snow, Coal and Kraft, upright and sideways, also with pretend edges for a camera island. Most were on the bright photo, a few on the dark one.
 - **Contrast**, measured in pictures of three upright and three sideways pages in all three themes, on the bright photo. The lowest was 5.0 to 1: "Details" on the curled corner, sideways in Kraft.
 - **One frame** at 804 by 1748: 0.7 to 1.0 ms in the middle, 1.5 ms or less in 95 of 100. The slowest was 6.5 ms, the one in which a new wall is laid out. The drawings are laid out once and then only moved. It sleeps when all is still.
 
