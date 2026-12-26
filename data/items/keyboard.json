@@ -58,7 +58,7 @@
       {
         "maker": "Apple",
         "model": "Magic Keyboard with Touch ID and Numeric Keypad",
-        "tell": "Top-right of main block is a recessed Touch ID ring instead of lock"
+        "tell": "Key right of F12 is a round Touch ID sensor instead of an eject key"
       }
     ]
   },
@@ -70,7 +70,7 @@
       {
         "maker": "Apple",
         "model": "Magic Keyboard with Numeric Keypad",
-        "tell": "Top-right of main block is a recessed Touch ID ring instead of lock"
+        "tell": "Key right of F12 is a round Touch ID sensor instead of an eject key"
       }
     ]
   },

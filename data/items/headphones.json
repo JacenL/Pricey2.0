@@ -120,7 +120,7 @@
       {
         "maker": "Beats",
         "model": "Studio Pro",
-        "tell": "Studio Pro has USB-C under the left earcup; Studio3 has micro-USB"
+        "tell": "Studio Pro has USB-C under the right earcup; Studio3 has micro-USB"
       }
     ]
   },
@@ -132,7 +132,7 @@
       {
         "maker": "Beats",
         "model": "Studio3 Wireless",
-        "tell": "Studio Pro has USB-C under the left earcup; Studio3 has micro-USB"
+        "tell": "Studio Pro has USB-C under the right earcup; Studio3 has micro-USB"
       }
     ]
   },
