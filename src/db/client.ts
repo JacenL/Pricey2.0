@@ -1,7 +1,16 @@
-import { neon } from "@neondatabase/serverless";
+import { neon, types } from "@neondatabase/serverless";
 
 /** The one way the app talks to Postgres, so tests can use a small database in memory. */
 export type Db = { query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Row[]> };
+
+const wholeNumber = (text: string) => {
+  const number = Number(text);
+  if (!Number.isSafeInteger(number)) throw new Error("A number in the database is too large to read exactly");
+  return number;
+};
+/** How some values come back, by the number of their type. The tests' database uses these too, so both give the same: an ID or a count is a number, and a day is text such as "2026-12-25". */
+export const parsers: Record<number, (text: string) => unknown> = { 20: wholeNumber, 1082: String };
+const reading = { types: { getTypeParser: (id: number, format?: "text" | "binary") => parsers[id] ?? types.getTypeParser(id, format) } };
 
 /** The address holds the password, so it never goes into a message or a log. */
 export const withoutAddress = (message: string) => message.replace(/postgres(ql)?:\/\/\S+/gi, "(database address)");
@@ -17,7 +26,7 @@ export function neonDb(url: string): Db {
   return {
     query: async <Row>(text: string, params: unknown[] = []) => {
       try {
-        return (await sql.query(text, params)) as Row[];
+        return (await sql.query(text, params, reading)) as Row[]; // the package ignores "types" given to neon() itself
       } catch (error) {
         // A new error with the cleaned message and Postgres's own code. Every other field of the old one may repeat the address.
         const { message, code } = error as { message?: unknown; code?: unknown };

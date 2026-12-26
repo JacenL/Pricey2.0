@@ -1,6 +1,8 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { storedFingerprint } from "@/catalogue/fingerprint";
 import { categoryNames, lookInput, webLink } from "@/catalogue/types";
-import type { Db } from "@/db/client";
+import { neonDb, type Db } from "@/db/client";
+import reference from "@/phone-check/reference.json";
 import { fingerprint, testDb } from "./test-db";
 
 let db: Db;
@@ -67,6 +69,12 @@ describe("names", () => {
         if (i === 0) await addLook("Acme", name);
       }
     }
+  });
+
+  it.each([["Model O (2nd generation)", "Model O-(2nd generation)"], ["Model O (2nd generation)", "(Model O)-2nd generation"], ["WH-1000XM5", "WH-(1000XM5)"], ["WH-1000XM5", "(WH)-1000XM5"]])("counts a bracket as a space: beside it, the hyphen makes %j and %j two names, shown as similar", async (plain, other) => {
+    expect(await key(other)).not.toBe(await key(plain));
+    const look = await addLook("Acme", plain);
+    expect(await db.query("select look_id from similar_looks('Acme', $1)", [other])).toEqual([{ look_id: look }]);
   });
 
   it("does not save the same look twice under another spelling", async () => {
@@ -270,6 +278,30 @@ it("lists names that differ only in a hyphen between digits", async () => {
   expect(await db.query("select look_id from similar_looks('Acme', '910005620')")).toEqual([{ look_id: look }]);
 });
 
+it("stores a fingerprint as the phone makes it, once it has length 1", async () => {
+  const picture = await addPicture(await addLook("Acme", "One"));
+  await addFingerprint(picture, storedFingerprint(reference.fingerprint));
+  await expect(db.query("update fingerprints_models_1 set numbers = $1", [`[${reference.fingerprint.join()}]`])).rejects.toThrow("check");
+  expect(await db.query("select vector_norm(numbers)::numeric(4, 3)::text as length from fingerprints_models_1")).toEqual([{ length: "1.000" }]);
+});
+
+it("reads every kind of value the same way from Neon as from the tests' database", async () => {
+  const values = { id: "'10'::bigint", big: "9007199254740991::bigint", many: "count(*)", whole: "7", day: "'2026-12-25'::date", moment: "'2026-12-25 20:00:00.123+00'::timestamptz", yes: "true", words: "'a \"b\"'::text", none: "null::bigint", list: "array['a', 'b,c']", json: "'{\"a\": [1, null]}'::jsonb", half: "0.5::real", exact: "0.50::numeric", numbers: "'[1,0.5]'::vector" };
+  const names = Object.keys(values);
+  const [here] = await db.query(`select ${Object.entries(values).map(([name, value]) => `${value} as ${name}`).join()}`);
+  const [kinds] = await db.query<Record<string, number>>(`select ${Object.entries(values).map(([name, value]) => `pg_typeof(${value})::oid::int as ${name}`).join()}`);
+  const [written] = await db.query<Record<string, string | null>>(`select ${Object.entries(values).map(([name, value]) => `(${value})::text as ${name}`).join()}`);
+  // Neon sends every value as text, with the number of its type.
+  vi.stubGlobal("fetch", async () => Response.json({ command: "SELECT", rowCount: 1, fields: names.map((name) => ({ name, dataTypeID: kinds![name] })), rows: [names.map((name) => (name === "yes" ? "t" : written![name]))] }));
+  const [there] = await neonDb("postgresql://user:word@db.example.com/x").query("select 1").finally(() => vi.unstubAllGlobals());
+  expect(there).toEqual(here);
+  expect(here).toMatchObject({ id: 10, big: 9007199254740991, many: 1, day: "2026-12-25", none: null });
+});
+
+it("never rounds a number that is too large", async () => {
+  await expect(db.query("select 9007199254740993::bigint as id")).rejects.toThrow("too large");
+});
+
 it("refuses punctuation-only names in the database too", async () => {
   const look = await addLook("Acme", "One");
   for (const name of ["-", "+", "(-)", "'", "///"]) {
@@ -289,7 +321,7 @@ it("refuses credentials, ports, backslashes and controls before URL repair", asy
 
 it("refuses two guide links on the same site in the database too", async () => {
   const version = await addVersion(await addLook("Acme", "One"));
-  for (const [source_url, other] of [[link, link], [link, "https://www.example.com/"], ["https://abc.de/", "https://www.abc.de/"], ["https://a.example.co.uk/", "https://b.example.co.uk/"]]) {
+  for (const [source_url, other] of [[link, link], [link, "https://www.example.com/"], ["https://abc.de/", "https://www.abc.de/"], ["https://a.example.co.uk/", "https://b.example.co.uk/"], ["https://ne.de/quote", "https://www.ne.de/quote"], ["https://a.com.xx/", "https://b.com.xx/"]]) {
     await expect(addPrice(version, { basis: "guides", evidence_count: 2, high_cents: 12_000, source_url, more_source_urls: [other] })).rejects.toThrow("check");
   }
 });
