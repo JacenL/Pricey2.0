@@ -18,27 +18,38 @@ const shortStreetWord = /^(?:st|ave|rd|blvd|ln|dr|ct)$/i;
 const otherStreetWord = /^(?:drive|lane|court|place|circle|terrace|way|highway|parkway|square|alley)$/i;
 function hasAddress(name: string): boolean {
   const words = name.replace(/[();]/g, " ").replace(/[,:]| -(?= )/g, ", ").replace(/ +,/g, ",").trim().split(/ +/).map((part) => ({ word: part.replace(/[.,]+$/, ""), ends: part.endsWith(",") }));
-  return words.some(({ word: house }, i) => /^\d{1,5}[a-z]?$/i.test(house) && [2, 3, 4].some((step) => {
+  return words.some(({ word: house }, i) => /^\d{1,5}(?:-\d{1,5})?[a-z]?$/i.test(house) && [2, 3, 4].some((step) => {
     const [street, next] = [words[i + step], words[i + step + 1]];
     if (!street) return false;
-    const atEnd = street.ends || !next || /^(?:apt|apartment|unit|suite|ste|floor|flat|#.*)$/i.test(next.word);
+    const beforeFlat = !!next && /^(?:apt|apartment|unit|suite|ste|floor|flat|#.*)$/i.test(next.word);
+    const atEnd = street.ends || !next || beforeFlat;
     const isUnit = /^(?:tb|gb|mm|cm|inch)$/i.test(words[i + 1]!.word);
-    return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && /^\d\d/.test(house) && !isUnit)));
+    return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && (beforeFlat || /^\d\d/.test(house)) && !isUnit)));
   }));
 }
+
+/** The first group starts no product name. Words such as "Find" and "Write" do ("Find X8 Pro"), so they need a small word after them. */
+const commands = /^(?:please|ignore|disregard|delete|reply|execute|pretend|transfer)\b|^(?:search|find|open|visit|send|tell|say|answer|write|show|print|run|buy|call|email)\b.*\b(?:for|the|to|a|an|all|this|that|me|us)\b/i;
 
 const notAName: [problem: string, found: (name: string) => boolean][] = [
   ["has an email or web address", (name) => /@|:\/\/|www\./i.test(name)],
   ["looks like a phone or card number", hasPhoneNumber],
-  ["looks like a social security number", (name) => /(?<!\w)\d{3}[ .-]\d{2}[ .-]\d{4}(?!\w)/.test(name)],
-  ["looks like an address", (name) => hasAddress(name) || /\bp[. ]*o[. ]*box\b/i.test(name)],
-  ["reads like an instruction", (name) => /\b(ignore|disregard|forget|override|bypass)\b.*\b(previous|prior|above|earlier|all|any|every|the|your|instructions?|rules?)\b|\b(instructions?|system prompt)\b|\byou (are|must|should|will|can)\b|^(please|search|find|open|visit|send|tell|say|reply|answer|write|show|print|delete)\b.*\b(for|the|to|a|an|all|this|that|me)\b/i.test(name)],
+  ["looks like a social security number", (name) => /(?<!\w)\d{3}[ .-]{1,3}\d{2}[ .-]{1,3}\d{4}(?!\w)/.test(name)],
+  ["looks like an address", (name) => hasAddress(name) || /\bp[. -]*o[. -]*box\b/i.test(name)],
+  ["reads like an instruction", (name) => commands.test(name) || /\b(?:ignore|disregard|forget|override|bypass)\b.*\b(?:previous|prior|above|earlier|all|any|every|the|your|instructions?|rules?)\b|\b(?:instructions?|system prompt)\b|\byou (?:are|must|should|will|can)\b/i.test(name)],
 ];
 
-export const text = (max: number) => z.string().trim().regex(/^\P{C}*$/u, "has invisible characters").transform(tidy)
+/** What makes these words something else than a name, read together as one line. Every step that uses several fields at once asks this too. */
+export const problemWith = (...fields: string[]) => notAName.find(([, found]) => found(fields.join(" ")))?.[0];
+
+const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
+/** Credit and shop names stay exactly as their owner wrote them, "©" included. */
+export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(tidy(value)), "has something private in it");
+
+export const text = (max: number) => visible.transform(tidy)
   .pipe(z.string().min(1).max(max).regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((name, context) => {
-    const problem = notAName.find(([, found]) => found(name));
-    if (problem) context.addIssue({ code: "custom", message: problem[0] });
+    const problem = problemWith(name);
+    if (problem) context.addIssue({ code: "custom", message: problem });
   }));
 
 // The shape of a catalogue name: a few words made of letters, digits and the marks products use.

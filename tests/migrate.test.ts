@@ -70,3 +70,10 @@ it("applies input in number order", async () => {
   ])).toEqual(["0001_a.sql", "0002_b.sql"]);
   expect(await db.query("select * from a")).toEqual([{ id: 1 }]);
 });
+
+it("tells each of two runs at the same moment only what it did itself", async () => {
+  const db = await emptyDb();
+  const one = { name: "0001_a.sql", sql: "create table a (id int)" };
+  const applied = await Promise.all([applyMigrations(db, [one]), applyMigrations(db, [one])]);
+  expect(applied.flat()).toEqual(["0001_a.sql"]);
+});
