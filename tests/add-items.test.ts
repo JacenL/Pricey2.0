@@ -56,7 +56,8 @@ const goodItem = (overrides: Record<string, unknown> = {}) => ({
 
 const WORDS = "Apple iPhone 15 Pro, blue titanium phone";
 /** An item with what can be seen and its made-up numbers, as scripts/fingerprint-names.py would leave it. */
-const named = (overrides: Record<string, unknown> = {}) => goodItem({ words: WORDS, nameFingerprint: unitVector(511), ...overrides });
+const named = (overrides: Record<string, unknown> = {}) =>
+  goodItem({ words: WORDS.replace("Apple iPhone 15 Pro", `${overrides.maker ?? "Apple"} ${overrides.model ?? "iPhone 15 Pro"}`), nameFingerprint: unitVector(511), ...overrides });
 
 let db: WritingDb;
 beforeAll(async () => {
@@ -137,7 +138,7 @@ describe("addItems", () => {
 
     const badTwin = await addItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24 Ultra" }] })], TODAY);
     expect(badTwin.refused).toHaveLength(2);
-    expect(badTwin.refused[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
+    expect(badTwin.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(badTwin.refused[1]).toContain("Galaxy S24 Ultra");
     expect(badTwin.refused[1]).toContain("source link");
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
@@ -271,7 +272,7 @@ describe("addItems", () => {
       twins: [
         { maker: "Apple", model: "iPhone 14 Pro" },
         { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" },
-        { maker: "Google", model: "Pixel 8 Pro" }, // missing sourceUrl -> refuses all of a's twins
+        { maker: "Google", model: "Pixel 8 Pro" }, // in this file, but refused there -> none of a's twins are saved
       ],
       pictures: [goodPicture(0)],
     });
@@ -281,11 +282,13 @@ describe("addItems", () => {
       twins: [{ maker: "Apple", model: "iPhone 15 Pro" }],
       pictures: [goodPicture(1)],
     });
-    const report = await addItems(db, [a, b], TODAY);
-    expect(report.refused).toHaveLength(2);
-    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
-    expect(report.refused[1]).toContain("Pixel 8 Pro");
-    expect(report.refused[1]).toContain("source link");
+    const c = goodItem({ maker: "Google", model: "Pixel 8 Pro", pictures: [goodPicture(2, { width: 0 })] });
+    const report = await addItems(db, [a, b, c], TODAY);
+    const ofA = report.refused.filter((line) => line.startsWith("Apple iPhone 15 Pro"));
+    expect(ofA).toHaveLength(2);
+    expect(ofA[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
+    expect(ofA[1]).toContain("Pixel 8 Pro");
+    expect(ofA[1]).toContain("source link");
     expect(await db.query("select count(*)::int as n from look_twins where look_id < twin_id")).toEqual([{ n: 1 }]);
     expect(await db.query("select maker, model from outside_twins")).toEqual([]);
   });
@@ -1297,9 +1300,9 @@ describe("Round 7 fixes", () => {
   const pic0 = goodPicture(0);
 
   it.each([
-    ["a width of 0", goodPicture(0, { width: 0 }), pic0.sha256],
-    ["capital letters", goodPicture(9, { sha256: "A".repeat(64) }), "a".repeat(64)],
-  ])("1. refuses a malformed picture entry (%s) and deletes nothing", async (_, entry, wrong) => {
+    ["a width of 0", goodPicture(0, { width: 0 }), pic0.sha256, "picture 00000000: width"],
+    ["capital letters", goodPicture(9, { sha256: "A".repeat(64) }), "a".repeat(64), "picture 1 of the file: sha256"],
+  ])("1. refuses a malformed picture entry (%s) and deletes nothing", async (_, entry, wrong, reason) => {
     const saved = goodPicture(0, { sha256: wrong });
     await addItems(db, [goodItem({ pictures: [saved] })], TODAY);
     const before = await everything();
@@ -1307,7 +1310,7 @@ describe("Round 7 fixes", () => {
     expect(await everything()).toEqual(before);
     expect(report.removed).toEqual([]);
     expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
-    expect(report.refused[1]).toContain("picture 1 of the file");
+    expect(report.refused[1]).toContain(reason);
   });
 
   it("1. deletes nothing when any picture entry is malformed", async () => {
@@ -1565,10 +1568,15 @@ describe("one wrong part refuses the whole item", () => {
   });
 
   it("saves all twins of an item or none", async () => {
-    const report = await addItems(db, [goodItem({ twins: [outside, { maker: "Google", model: "Pixel 9" }] })], TODAY);
+    // The twin stands in the same file, but is refused there. That is only known once the items are saved.
+    const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
+    const report = await addItems(db, [goodItem({ twins: [outside, { maker: "Google", model: "Pixel 9" }] }), refusedTwin], TODAY);
+    expect(await db.query("select model from looks")).toEqual([{ model: "iPhone 15 Pro" }]);
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
-    expect(report.refused.some((line) => line.includes("Google Pixel 9") && line.includes("source link"))).toBe(true);
-    expect(report.refused.some((line) => line.includes("None of its twins were saved"))).toBe(true);
+    expect(report.refused.slice(0, 2)).toEqual([
+      "Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.",
+      "Apple iPhone 15 Pro, twin Google Pixel 9: An outside twin needs a source link.",
+    ]);
   });
 
   it("check never confirms the price of a version that is spelled in another way", async () => {
@@ -1603,5 +1611,52 @@ describe("one wrong part refuses the whole item", () => {
     await addItems(db, [goodItem({ pictures: [picture(0), picture(1, { sha256 })] })], TODAY);
     const report = await addItems(db, [goodItem({ pictures: [picture(0), picture(1, { sha256, width: 801 })] })], TODAY);
     expect(report.refused.slice(1)).toEqual([expect.stringMatching(/^Apple iPhone 15 Pro, picture ab12cd34: Different size/)]);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["itself as a twin", { twins: [outside, { maker: "APPLE", model: "iphone 15  pro" }] }],
+    ["a new twin without a link", { twins: [outside, { maker: "Google", model: "Pixel 9" }] }],
+    ["another link for a saved twin", { twins: [{ ...outside, sourceUrl: "https://example.com/else" }] }],
+  ])("a refused twin changes nothing about a checked item (%s)", async (_, wrong) => {
+    const item = goodItem({ twins: [outside], pictures: [picture(0)] });
+    await addItems(db, [item], TODAY);
+    await checkItems(db, [item], TODAY);
+    const before = await everything();
+    const report = await addItems(db, [goodItem({ pictures: [picture(0, { url: "https://example.com/new.jpg" })], ...wrong })], TODAY);
+    expect(await everything()).toEqual(before);
+    expect(report.refused[0]).toContain("Nothing about this item was changed");
+    expect(report.refused[1]).toContain("twin");
+  });
+
+  it("takes a twin without a link when it stands in the same file, in either order", async () => {
+    const a = goodItem({ twins: [{ maker: "Google", model: "Pixel 9" }] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)], twins: [{ maker: "Apple", model: "iPhone 15 Pro" }] });
+    expect((await addItems(db, [a, b], TODAY)).refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
+  });
+
+  it.each(["Google Pixel 9, black phone", "iPhone 15 Pro by Apple", "Apple iPhone 15 Pros, blue phone", "Apple iPhone 15"])("refuses words that describe something else: %s", async (words) => {
+    const report = await addItems(db, [named({ words })], TODAY);
+    expect(report.refused[1]).toBe('Apple iPhone 15 Pro, name fingerprint: words must begin with "Apple iPhone 15 Pro".');
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+  });
+
+  it.each(["Apple iPhone 15 Pro", "APPLE iPhone 15 Pro, blue phone", "Apple iPhone 15 Pro (blue)"])("takes words that begin with the name: %s", async (words) => {
+    expect((await addItems(db, [named({ words })], TODAY)).refused).toEqual([]);
+  });
+
+  it("refuses the same picture twice in wrongPictures", async () => {
+    await addItems(db, [goodItem({ pictures: [picture(0), picture(1)] })], TODAY);
+    const before = await everything();
+    const { sha256 } = picture(1);
+    const report = await checkItems(db, [goodItem({ pictures: [picture(0)], wrongPictures: [sha256, sha256] })], TODAY);
+    expect(await everything()).toEqual(before);
+    expect(report.removed).toEqual([]);
+    expect(report.refused[1]).toContain("Appears twice in wrongPictures");
+  });
+
+  it("names a wrong picture by its sha256 and says everything that is wrong with it", async () => {
+    const report = await addItems(db, [goodItem({ pictures: [picture(0, { sha256: "abcdef12".padEnd(64, "0"), width: 0, height: 0 })] })], TODAY);
+    expect(report.refused[1]).toMatch(/^Apple iPhone 15 Pro, picture abcdef12: width .*, height /);
   });
 });
