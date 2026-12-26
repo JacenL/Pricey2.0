@@ -6,6 +6,7 @@ set -euo pipefail
 branch="${1:?Usage: request-review.sh BRANCH codex|claude|agy [effort]}"
 reviewer="${2:?Name the reviewer: codex, claude or agy}"
 effort="${3:-medium}"  # agy uses its own saved setting
+scripts=$(cd "$(dirname "$0")" && pwd)
 git fetch -q origin
 commit=$(git rev-parse --verify "origin/$branch^{commit}")
 work=$(mktemp -d)
@@ -36,7 +37,10 @@ case "$(grep -v '^[[:space:]]*$' "$report" | tail -n 1)" in
   "VERDICT: fail") state=failure ;;
   *) echo "No clear verdict, so nothing was posted. Report: $report" >&2; exit 1 ;;
 esac
-gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$report"
+# The report is public, so take out folder names from the owner's Mac.
+public="$work/public.md"
+node "$scripts/clean-report.mjs" "$work" < "$report" > "$public"
+gh api "repos/{owner}/{repo}/commits/$commit/comments" --silent -F body=@"$public"
 gh api "repos/{owner}/{repo}/statuses/$commit" --silent \
   -f state="$state" -f context=cross-review -f description="Reviewed by $reviewer"
-cat "$report"
+cat "$public"

@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node scripts/get-models.mjs && pnpm build",
+  "git": { "deploymentEnabled": { "**": false, "main": true, "next": true } }
+}
