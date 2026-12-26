@@ -601,7 +601,7 @@
       {
         "maker": "Dell",
         "model": "XPS 13 9315",
-        "tell": "9315 is thinner with fewer ports and a slightly flatter keyboard deck"
+        "tell": "9315 is thinner, with fewer ports on its side edges"
       }
     ]
   },
@@ -613,7 +613,7 @@
       {
         "maker": "Dell",
         "model": "XPS 13 9310",
-        "tell": "9315 is thinner with fewer ports and a slightly flatter keyboard deck"
+        "tell": "9315 is thinner, with fewer ports on its side edges"
       }
     ]
   },
@@ -1168,7 +1168,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Laptop Studio 2",
-        "tell": "Studio 2 is slightly thicker with a visible USB-A port and SD slot"
+        "tell": "Studio 2 adds a USB-A port and a microSD slot on a side edge"
       }
     ]
   },
@@ -1180,7 +1180,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Laptop Studio",
-        "tell": "Studio 2 is slightly thicker with a visible USB-A port and SD slot"
+        "tell": "Studio 2 adds a USB-A port and a microSD slot on a side edge"
       }
     ]
   },

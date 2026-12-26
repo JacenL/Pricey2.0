@@ -24,7 +24,7 @@
       {
         "maker": "Nike",
         "model": "Air Force 1 Mid '07",
-        "tell": "High rises taller with a higher cut collar and removable ankle strap"
+        "tell": "High rises taller up the ankle than the Mid"
       }
     ]
   },
@@ -41,7 +41,7 @@
       {
         "maker": "Nike",
         "model": "Air Force 1 High '07",
-        "tell": "High rises taller with a higher cut collar and removable ankle strap"
+        "tell": "High rises taller up the ankle than the Mid"
       }
     ]
   },
@@ -99,7 +99,7 @@
       {
         "maker": "Nike",
         "model": "Air Max 90",
-        "tell": "Air Max 90 adds ribbed rubber panels around the heel Air window"
+        "tell": "Air Max 90 has a bigger heel Air window framed by more layered panels"
       }
     ]
   },
@@ -111,7 +111,7 @@
       {
         "maker": "Nike",
         "model": "Air Max 1",
-        "tell": "Air Max 90 adds ribbed rubber panels around the heel Air window"
+        "tell": "Air Max 90 has a bigger heel Air window framed by more layered panels"
       }
     ]
   },
@@ -183,7 +183,7 @@
       {
         "maker": "Nike",
         "model": "P-6000",
-        "tell": "Vomero 5 adds a plastic ribbed heel cage; P-6000 has vertical stripes"
+        "tell": "Vomero 5 has a plastic cage along its side"
       }
     ]
   },
@@ -195,7 +195,7 @@
       {
         "maker": "Nike",
         "model": "Vomero 5",
-        "tell": "Vomero 5 adds a plastic ribbed heel cage; P-6000 has vertical stripes"
+        "tell": "Vomero 5 has a plastic cage along its side"
       }
     ]
   },
@@ -207,7 +207,7 @@
       {
         "maker": "Nike",
         "model": "Pegasus 41",
-        "tell": "Pegasus 41 has a taller chunky midsole with ReactX bevels at the heel"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -219,7 +219,7 @@
       {
         "maker": "Nike",
         "model": "Pegasus 40",
-        "tell": "Pegasus 41 has a taller chunky midsole with ReactX bevels at the heel"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -309,7 +309,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 1 Low OG",
-        "tell": "Low OG has Nike Air on tongue and higher heel Wings logo"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -321,7 +321,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 1 Low",
-        "tell": "Low OG has Nike Air on tongue and higher heel Wings logo"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -357,7 +357,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 11 Low",
-        "tell": "Low stops below the ankle; Mid rises over it"
+        "tell": "Low stops below the ankle; the original AJ11 rises above it"
       }
     ]
   },
@@ -369,7 +369,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 11",
-        "tell": "Low stops below the ankle; Mid rises over it"
+        "tell": "Low stops below the ankle; the original AJ11 rises above it"
       }
     ]
   },
@@ -405,7 +405,7 @@
       {
         "maker": "Adidas",
         "model": "Samba OG",
-        "tell": "Spezial has a rounded suede upper and flat recessed gum sole edge"
+        "tell": "Samba has leather sides with a suede toe; Spezial is suede all over"
       }
     ]
   },
@@ -531,7 +531,7 @@
       {
         "maker": "New Balance",
         "model": "2002R",
-        "tell": "1906R adds a glossy plastic N-Lock heel cage; 2002R uses suede overlays"
+        "tell": "1906R has a plastic heel cage and lace straps across the N logo"
       }
     ]
   },
@@ -543,7 +543,7 @@
       {
         "maker": "New Balance",
         "model": "1906R",
-        "tell": "1906R adds a glossy plastic N-Lock heel cage; 2002R uses suede overlays"
+        "tell": "1906R has a plastic heel cage and lace straps across the N logo"
       }
     ]
   },
@@ -577,7 +577,7 @@
       {
         "maker": "New Balance",
         "model": "990v5",
-        "tell": "v5 adds a translucent plastic collar strap beside the ankle"
+        "tell": "v5 adds a plastic strap wrapping the upper near the ankle"
       }
     ]
   },
@@ -589,12 +589,12 @@
       {
         "maker": "New Balance",
         "model": "990v4",
-        "tell": "v5 adds a translucent plastic collar strap beside the ankle"
+        "tell": "v5 adds a plastic strap wrapping the upper near the ankle"
       },
       {
         "maker": "New Balance",
         "model": "990v6",
-        "tell": "v6 has a taller FuelCell midsole and sculpted running silhouette"
+        "tell": "v6 has a chunkier, more sculpted midsole than v5"
       }
     ]
   },
@@ -606,7 +606,7 @@
       {
         "maker": "New Balance",
         "model": "990v5",
-        "tell": "v6 has a taller FuelCell midsole and sculpted running silhouette"
+        "tell": "v6 has a chunkier, more sculpted midsole than v5"
       }
     ]
   },
@@ -670,7 +670,7 @@
       {
         "maker": "New Balance",
         "model": "Fresh Foam X 1080v14",
-        "tell": "v14 adds thicker angled outsole rubber and a more structured upper"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -682,7 +682,7 @@
       {
         "maker": "New Balance",
         "model": "Fresh Foam X 1080v13",
-        "tell": "v14 adds thicker angled outsole rubber and a more structured upper"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -820,7 +820,12 @@
       {
         "maker": "ASICS",
         "model": "Gel-1130",
-        "tell": "Kayano 14 uses chunkier metallic overlays and visible heel gel pods"
+        "tell": "Kayano 14 has large exposed gel pods in its sole"
+      },
+      {
+        "maker": "ASICS",
+        "model": "GT-2160",
+        "tell": "Kayano 14 has large exposed gel pods in its sole"
       }
     ]
   },
@@ -832,12 +837,12 @@
       {
         "maker": "ASICS",
         "model": "Gel-Kayano 14",
-        "tell": "Kayano 14 uses chunkier metallic overlays and visible heel gel pods"
+        "tell": "Kayano 14 has large exposed gel pods in its sole"
       },
       {
         "maker": "ASICS",
         "model": "GT-2160",
-        "tell": "GT-2160 has wavy forefoot sculpting and a flatter toe profile"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -855,7 +860,12 @@
       {
         "maker": "ASICS",
         "model": "Gel-1130",
-        "tell": "GT-2160 has wavy forefoot sculpting and a flatter toe profile"
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "ASICS",
+        "model": "Gel-Kayano 14",
+        "tell": "Kayano 14 has large exposed gel pods in its sole"
       }
     ]
   },
@@ -885,7 +895,7 @@
       {
         "maker": "On",
         "model": "Cloud 6",
-        "tell": "Cloud 6 has a wider collar opening and slightly taller Cloud pods"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -897,7 +907,7 @@
       {
         "maker": "On",
         "model": "Cloud 5",
-        "tell": "Cloud 6 has a wider collar opening and slightly taller Cloud pods"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -945,7 +955,7 @@
       {
         "maker": "Hoka",
         "model": "Clifton 10",
-        "tell": "Clifton 10 has a taller sculpted stack height and updated heel pull"
+        "tell": "Clifton 10 has a taller heel stack than the 9"
       }
     ]
   },
@@ -957,7 +967,7 @@
       {
         "maker": "Hoka",
         "model": "Bondi 9",
-        "tell": "Bondi 9 has a smoother sculpted midsole with higher stack height"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -969,7 +979,7 @@
       {
         "maker": "Hoka",
         "model": "Bondi 8",
-        "tell": "Bondi 9 has a smoother sculpted midsole with higher stack height"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -987,7 +997,7 @@
       {
         "maker": "Hoka",
         "model": "Speedgoat 6",
-        "tell": "Speedgoat 6 replaces the flat mesh tongue with a woven gusseted upper"
+        "tell": "Speedgoat 6 has a woven textile upper; the 5 has mesh"
       }
     ]
   },
@@ -999,7 +1009,7 @@
       {
         "maker": "Hoka",
         "model": "Speedgoat 5",
-        "tell": "Speedgoat 6 replaces the flat mesh tongue with a woven gusseted upper"
+        "tell": "Speedgoat 6 has a woven textile upper; the 5 has mesh"
       }
     ]
   },
@@ -1011,7 +1021,7 @@
       {
         "maker": "Salomon",
         "model": "XT-4 OG",
-        "tell": "XT-4 has a more angular molded TPU chassis and wider forefoot cage"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1023,7 +1033,7 @@
       {
         "maker": "Salomon",
         "model": "XT-6",
-        "tell": "XT-4 has a more angular molded TPU chassis and wider forefoot cage"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1047,7 +1057,7 @@
       {
         "maker": "Brooks",
         "model": "Ghost 15",
-        "tell": "Ghost 16 has a smoother sculpted midsole and slightly slimmer tongue"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1107,12 +1117,12 @@
       {
         "maker": "Adidas",
         "model": "Gazelle",
-        "tell": "Samba has a T-shaped suede toe cap and cupsole; Gazelle is flatter"
+        "tell": "Samba has leather sides with a suede toe; Gazelle is suede all over"
       },
       {
         "maker": "Adidas",
         "model": "Handball Spezial",
-        "tell": "Spezial has a full suede upper and flat recessed gum sole edge"
+        "tell": "Samba has leather sides with a suede toe; Spezial is suede all over"
       }
     ]
   },
@@ -1124,7 +1134,7 @@
       {
         "maker": "Adidas",
         "model": "Samba OG",
-        "tell": "Samba has a T-shaped suede toe cap and cupsole; Gazelle is flatter"
+        "tell": "Samba has leather sides with a suede toe; Gazelle is suede all over"
       },
       {
         "maker": "Adidas",
@@ -1141,7 +1151,7 @@
       {
         "maker": "Brooks",
         "model": "Ghost 16",
-        "tell": "Ghost 16 has a smoother sculpted midsole and slightly slimmer tongue"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1153,7 +1163,7 @@
       {
         "maker": "Hoka",
         "model": "Clifton 9",
-        "tell": "Clifton 10 has a taller sculpted stack height and updated heel pull"
+        "tell": "Clifton 10 has a taller heel stack than the 9"
       }
     ]
   },

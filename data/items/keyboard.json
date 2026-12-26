@@ -12,7 +12,7 @@
       {
         "maker": "Apple",
         "model": "Magic Keyboard (USB-C)",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the older has a Lightning port and the newer a USB-C port"
       }
     ]
   },
@@ -24,7 +24,7 @@
       {
         "maker": "Apple",
         "model": "Magic Keyboard (2021)",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the older has a Lightning port and the newer a USB-C port"
       },
       {
         "maker": "Apple",
@@ -82,7 +82,7 @@
       {
         "maker": "Logitech",
         "model": "MX Keys S",
-        "tell": "F-row adds dictation, emoji and mic-mute icons instead of keyboard backlight"
+        "tell": "MX Keys S has an emoji key on its top row"
       }
     ]
   },
@@ -94,7 +94,7 @@
       {
         "maker": "Logitech",
         "model": "MX Keys",
-        "tell": "F-row adds dictation, emoji and mic-mute icons instead of keyboard backlight"
+        "tell": "MX Keys S has an emoji key on its top row"
       }
     ]
   },
@@ -124,7 +124,7 @@
       {
         "maker": "Logitech",
         "model": "Pebble Keys 2 K380s",
-        "tell": "K380s adds emoji, screenshot and mic-mute icons on the top row"
+        "tell": "K380s top row has screenshot, dictation and emoji keys"
       }
     ]
   },
@@ -136,7 +136,7 @@
       {
         "maker": "Logitech",
         "model": "K380",
-        "tell": "K380s adds emoji, screenshot and mic-mute icons on the top row"
+        "tell": "K380s top row has screenshot, dictation and emoji keys"
       }
     ]
   },
@@ -202,7 +202,7 @@
       {
         "maker": "Logitech",
         "model": "G915 X",
-        "tell": "G915 X moves G-keys slightly and uses thicker matte keycaps"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -214,7 +214,7 @@
       {
         "maker": "Logitech",
         "model": "G915",
-        "tell": "G915 X moves G-keys slightly and uses thicker matte keycaps"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -541,7 +541,7 @@
       {
         "maker": "SteelSeries",
         "model": "Apex Pro TKL Gen 3",
-        "tell": "Gen 3 moves the OLED screen slightly and uses a matte top plate"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -553,7 +553,7 @@
       {
         "maker": "SteelSeries",
         "model": "Apex Pro TKL (2023)",
-        "tell": "Gen 3 moves the OLED screen slightly and uses a matte top plate"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -607,7 +607,7 @@
       {
         "maker": "NuPhy",
         "model": "Air75",
-        "tell": "V2 adds a light bar strip and slightly taller feet underneath"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -619,7 +619,7 @@
       {
         "maker": "NuPhy",
         "model": "Air75 V2",
-        "tell": "V2 adds a light bar strip and slightly taller feet underneath"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -874,7 +874,7 @@
       {
         "maker": "Unicomp",
         "model": "New Model M",
-        "tell": "Unicomp uses a modern badge and optional Windows keys on the same shell"
+        "tell": "New Model M carries a Unicomp logo where the older has an IBM badge"
       }
     ]
   },
@@ -886,7 +886,7 @@
       {
         "maker": "IBM",
         "model": "Model M",
-        "tell": "Unicomp uses a modern badge and optional Windows keys on the same shell"
+        "tell": "New Model M carries a Unicomp logo where the older has an IBM badge"
       }
     ]
   },

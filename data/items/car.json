@@ -7,7 +7,7 @@
       {
         "maker": "Toyota",
         "model": "Camry (9th generation)",
-        "tell": "9th gen uses slim hammerhead headlights and a body-color mesh grille"
+        "tell": "9th gen has slim hammerhead headlights joined by a thin grille bar"
       }
     ]
   },
@@ -19,12 +19,12 @@
       {
         "maker": "Toyota",
         "model": "Camry (8th generation)",
-        "tell": "9th gen uses slim hammerhead headlights and a body-color mesh grille"
+        "tell": "9th gen has slim hammerhead headlights joined by a thin grille bar"
       },
       {
         "maker": "Toyota",
         "model": "Corolla (12th generation)",
-        "tell": "9th gen Camry is longer with wider rear shoulders and hammerhead lights"
+        "tell": "The Camry is longer and has slim hammerhead headlights"
       }
     ]
   },
@@ -36,7 +36,7 @@
       {
         "maker": "Toyota",
         "model": "Camry (9th generation)",
-        "tell": "9th gen Camry is longer with wider rear shoulders and hammerhead lights"
+        "tell": "The Camry is longer and has slim hammerhead headlights"
       }
     ]
   },
@@ -72,7 +72,7 @@
       {
         "maker": "Toyota",
         "model": "4Runner (6th generation)",
-        "tell": "6th gen has a taller front grille and sculpted fenders"
+        "tell": "6th gen has a reshaped grille and flared, sculpted wheel arches"
       }
     ]
   },
@@ -84,7 +84,7 @@
       {
         "maker": "Toyota",
         "model": "4Runner (5th generation)",
-        "tell": "6th gen has a taller front grille and sculpted fenders"
+        "tell": "6th gen has a reshaped grille and flared, sculpted wheel arches"
       }
     ]
   },
@@ -96,7 +96,7 @@
       {
         "maker": "Toyota",
         "model": "Tacoma (4th generation)",
-        "tell": "4th gen has slimmer angled headlights with vertical hood/bumper vents"
+        "tell": "4th gen has side vents under its headlights"
       }
     ]
   },
@@ -108,7 +108,7 @@
       {
         "maker": "Toyota",
         "model": "Tacoma (3rd generation)",
-        "tell": "4th gen has slimmer angled headlights with vertical hood/bumper vents"
+        "tell": "4th gen has side vents under its headlights"
       }
     ]
   },
@@ -210,7 +210,7 @@
       {
         "maker": "Honda",
         "model": "Accord (11th generation)",
-        "tell": "11th gen has a narrower hexagonal grille and full-width rear light bar"
+        "tell": "11th gen has a hexagonal grille and full-width taillights"
       }
     ]
   },
@@ -222,7 +222,7 @@
       {
         "maker": "Honda",
         "model": "Accord (10th generation)",
-        "tell": "11th gen has a narrower hexagonal grille and full-width rear light bar"
+        "tell": "11th gen has a hexagonal grille and full-width taillights"
       }
     ]
   },
@@ -234,7 +234,7 @@
       {
         "maker": "Honda",
         "model": "CR-V (6th generation)",
-        "tell": "6th gen has flatter boxy styling, longer hood and wider mesh grille"
+        "tell": "6th gen has a longer hood and a large upright grille"
       },
       {
         "maker": "Honda",
@@ -251,7 +251,7 @@
       {
         "maker": "Honda",
         "model": "CR-V (5th generation)",
-        "tell": "6th gen has flatter boxy styling, longer hood and wider mesh grille"
+        "tell": "6th gen has a longer hood and a large upright grille"
       }
     ]
   },
@@ -287,7 +287,7 @@
       {
         "maker": "Ford",
         "model": "F-150 (14th generation)",
-        "tell": "14th gen has C-clamp daytime lights and rounded front fender vents"
+        "tell": "14th gen grille no longer notches into the headlights"
       }
     ]
   },
@@ -304,7 +304,7 @@
       {
         "maker": "Ford",
         "model": "F-150 (13th generation)",
-        "tell": "14th gen has C-clamp daytime lights and rounded front fender vents"
+        "tell": "14th gen grille no longer notches into the headlights"
       },
       {
         "maker": "Ford",
@@ -351,7 +351,7 @@
       {
         "maker": "Ford",
         "model": "Mustang (7th generation)",
-        "tell": "7th gen has sharper angular headlights and a deeper three-bar crease"
+        "tell": "7th gen has slim rectangular headlights with three LED bars"
       }
     ]
   },
@@ -363,7 +363,7 @@
       {
         "maker": "Ford",
         "model": "Mustang (6th generation)",
-        "tell": "7th gen has sharper angular headlights and a deeper three-bar crease"
+        "tell": "7th gen has slim rectangular headlights with three LED bars"
       }
     ]
   },
@@ -405,7 +405,7 @@
       {
         "maker": "Ford",
         "model": "Explorer (5th generation)",
-        "tell": "6th gen has a longer hood, sharper grille and taller slanted headlights"
+        "tell": "6th gen has a sloping roofline, short front overhang and slimmer headlights"
       }
     ]
   },
@@ -429,12 +429,12 @@
       {
         "maker": "GMC",
         "model": "Sierra 1500 (5th generation)",
-        "tell": "Sierra uses vertical C-shaped headlights; Silverado splits headlights"
+        "tell": "Sierra's grille carries red GMC letters; Silverado's has a Chevy bowtie"
       },
       {
         "maker": "Chevrolet",
         "model": "Silverado 1500 (3rd generation)",
-        "tell": "4th gen has sculpted hood vents and stacked LED headlights"
+        "tell": "4th gen front fenders jut in between the upper and lower headlight parts"
       }
     ]
   },
@@ -464,7 +464,7 @@
       {
         "maker": "Chevrolet",
         "model": "Equinox (4th generation)",
-        "tell": "4th gen is boxier with split headlights and an upright C-pillar"
+        "tell": "4th gen is boxier, with thin lights above separate lower headlights"
       }
     ]
   },
@@ -476,7 +476,7 @@
       {
         "maker": "Chevrolet",
         "model": "Equinox (3rd generation)",
-        "tell": "4th gen is boxier with split headlights and an upright C-pillar"
+        "tell": "4th gen is boxier, with thin lights above separate lower headlights"
       }
     ]
   },
@@ -550,7 +550,7 @@
       {
         "maker": "Tesla",
         "model": "Model S (2021 refresh)",
-        "tell": "Model S is wider with a front bumper intake slot and longer hood"
+        "tell": "Model S is a liftback whose rear window lifts; Model 3 has a trunk lid"
       }
     ]
   },
@@ -579,7 +579,7 @@
       {
         "maker": "Tesla",
         "model": "Model X (2021 refresh)",
-        "tell": "Model X has a larger front intake grille bar and falcon-wing rear doors"
+        "tell": "Model X has falcon-wing rear doors that open upward"
       }
     ]
   },
@@ -591,7 +591,7 @@
       {
         "maker": "Tesla",
         "model": "Model 3 (2017-2023)",
-        "tell": "Model S is wider with a front bumper intake slot and longer hood"
+        "tell": "Model S is a liftback whose rear window lifts; Model 3 has a trunk lid"
       }
     ]
   },
@@ -603,7 +603,7 @@
       {
         "maker": "Tesla",
         "model": "Model Y (1st generation)",
-        "tell": "Model X has a larger front intake grille bar and falcon-wing rear doors"
+        "tell": "Model X has falcon-wing rear doors that open upward"
       }
     ]
   },
@@ -633,7 +633,7 @@
       {
         "maker": "Subaru",
         "model": "Forester (6th generation)",
-        "tell": "6th gen blends wider headlights into a squared-off dark front grille"
+        "tell": "6th gen's dark grille merges straight into thinner headlights"
       }
     ]
   },
@@ -645,7 +645,7 @@
       {
         "maker": "Subaru",
         "model": "Forester (5th generation)",
-        "tell": "6th gen blends wider headlights into a squared-off dark front grille"
+        "tell": "6th gen's dark grille merges straight into thinner headlights"
       }
     ]
   },
@@ -657,7 +657,7 @@
       {
         "maker": "Subaru",
         "model": "Crosstrek (3rd generation)",
-        "tell": "3rd gen extends black grille trim between headlights with sharper cladding"
+        "tell": "3rd gen has a frameless hexagonal grille and flat-topped arch cladding"
       }
     ]
   },
@@ -669,7 +669,7 @@
       {
         "maker": "Subaru",
         "model": "Crosstrek (2nd generation)",
-        "tell": "3rd gen extends black grille trim between headlights with sharper cladding"
+        "tell": "3rd gen has a frameless hexagonal grille and flat-topped arch cladding"
       },
       {
         "maker": "Subaru",
@@ -836,7 +836,7 @@
       {
         "maker": "Nissan",
         "model": "Sentra (8th generation)",
-        "tell": "Altima is longer with a deeper V-motion grille; Sentra is more compact"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -848,7 +848,7 @@
       {
         "maker": "Nissan",
         "model": "Altima (6th generation)",
-        "tell": "Altima is longer with a deeper V-motion grille; Sentra is more compact"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -966,7 +966,7 @@
       {
         "maker": "BMW",
         "model": "X5 (G05)",
-        "tell": "X5 is wider with taller kidney grilles and split horizontal taillights"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -978,7 +978,7 @@
       {
         "maker": "BMW",
         "model": "X3 (G01)",
-        "tell": "X5 is wider with taller kidney grilles and split horizontal taillights"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1007,7 +1007,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "E-Class (W214)",
-        "tell": "E-Class has a wider black grille surround and star-pattern taillights"
+        "tell": "E-Class has star-pattern taillights"
       }
     ]
   },
@@ -1019,7 +1019,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "C-Class (W206)",
-        "tell": "E-Class has a wider black grille surround and star-pattern taillights"
+        "tell": "E-Class has star-pattern taillights"
       }
     ]
   },
@@ -1031,7 +1031,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "GLE (V167)",
-        "tell": "GLE is taller with a thicker angled C-pillar and wider grille"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1043,7 +1043,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "GLC (X254)",
-        "tell": "GLE is taller with a thicker angled C-pillar and wider grille"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1085,7 +1085,7 @@
       {
         "maker": "Jeep",
         "model": "Grand Cherokee (WK2)",
-        "tell": "WL has slimmer recessed headlights and a flatter squared-off hood"
+        "tell": "WL has slimmer headlights than the WK2"
       }
     ]
   },
@@ -1097,7 +1097,7 @@
       {
         "maker": "Ram",
         "model": "1500 (4th generation)",
-        "tell": "5th gen replaces the crosshair grille with slim horizontal LED lights"
+        "tell": "4th gen has a crosshair grille; the 5th gen dropped it"
       }
     ]
   },
@@ -1109,7 +1109,7 @@
       {
         "maker": "Chevrolet",
         "model": "Silverado 1500 (4th generation)",
-        "tell": "Sierra uses vertical C-shaped headlights; Silverado splits headlights"
+        "tell": "Sierra's grille carries red GMC letters; Silverado's has a Chevy bowtie"
       }
     ]
   },
@@ -1205,7 +1205,7 @@
       {
         "maker": "Jeep",
         "model": "Grand Cherokee (WL)",
-        "tell": "WL has slimmer recessed headlights and a flatter squared-off hood"
+        "tell": "WL has slimmer headlights than the WK2"
       }
     ]
   },
@@ -1241,7 +1241,7 @@
       {
         "maker": "Chevrolet",
         "model": "Silverado 1500 (4th generation)",
-        "tell": "4th gen has sculpted hood vents and stacked LED headlights"
+        "tell": "4th gen front fenders jut in between the upper and lower headlight parts"
       }
     ]
   },
@@ -1253,7 +1253,7 @@
       {
         "maker": "Ram",
         "model": "1500 (5th generation)",
-        "tell": "5th gen replaces the crosshair grille with slim horizontal LED lights"
+        "tell": "4th gen has a crosshair grille; the 5th gen dropped it"
       }
     ]
   },
@@ -1294,7 +1294,7 @@
       {
         "maker": "Ford",
         "model": "Explorer (6th generation)",
-        "tell": "6th gen has a longer hood, sharper grille and taller slanted headlights"
+        "tell": "6th gen has a sloping roofline, short front overhang and slimmer headlights"
       }
     ]
   }

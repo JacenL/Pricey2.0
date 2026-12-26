@@ -299,6 +299,35 @@ describe("data/items catalogue lists", () => {
     return found;
   }
 
+  /** The product names in a tell that are not one of the pair's own. */
+  function nameFinder(names: Set<string>) {
+    const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escaped = [...names].sort((a, b) => b.length - a.length).map(escape);
+    // Capitals matter: "switch" and "edge" are words, "Switch" and "Edge" are products.
+    // A name takes the model words after it with it, so "Pixel 9 Pro" is never read out of "Pixel 9 Pro XL".
+    const anyName = new RegExp(`(?<![\\w.+-])(?:${escaped.join("|")})(?![\\w+]|\\.\\d|-(?:inch|in|mm)\\b)(?: (?:Pro|Max|XL|Plus|Ultra|Mini|Fold|Flip|FE|SE|II|III|IV)(?![\\w+]))*`, "g");
+    return (tell: string, own: Set<string>): string[] => {
+      const rest = tell
+        // "Gen 12" is checked as a generation below, not as the name "12".
+        .replace(/\b(?:gen(?:eration)?\.? ?\d+|\d+(?:st|nd|rd|th)[ -]gen(?:eration)?)\b/gi, "~")
+        // A bare number before a unit or a plain noun is a count, not a model.
+        .replace(/\b\d+(?=[ -](?:degrees?|o'clock|lace|hour|eyelets|minutes))/g, "~");
+      // Every name is read where it stands, longest first, and only then is it asked whose it is.
+      return [...rest.matchAll(anyName)].map(([found]) => found).filter((found) => !own.has(found));
+    };
+  }
+
+  it("reads a longer product name as a whole", () => {
+    const thirdNames = nameFinder(new Set(["Pixel 9", "9", "Pixel 9 Pro", "9 Pro", "Pixel 9 Pro XL", "9 Pro XL", "Razr", "Razr+"]));
+    const own = new Set([...namesOf("Pixel 9"), ...namesOf("Pixel 9 Pro")]);
+    expect(thirdNames("Pixel 9 Pro XL has three rear cameras", own)).toEqual(["Pixel 9 Pro XL"]);
+    expect(thirdNames("The 9 Pro XL is the one with three", own)).toEqual(["9 Pro XL"]);
+    expect(thirdNames("Pixel 9 Pro has three rear cameras; Pixel 9 has two", own)).toEqual([]);
+    // A longer name that no list holds is still not one of the pair.
+    expect(thirdNames("Pixel 9 Pro Fold opens like a book", own)).toEqual(["Pixel 9 Pro Fold"]);
+    expect(thirdNames("Razr+ has the larger screen", new Set(["Razr"]))).toEqual(["Razr+"]);
+  });
+
   it("names no third product in a tell, and no size where both have the same one", () => {
     const names = new Set<string>();
     for (const category of expectedCategories) {
@@ -307,10 +336,7 @@ describe("data/items catalogue lists", () => {
       }
     }
     // Longest first, so "S24 Ultra" is not read as "S24".
-    const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const escaped = [...names].sort((a, b) => b.length - a.length).map(escape);
-    // Capitals matter: "switch" and "edge" are words, "Switch" and "Edge" are products.
-    const anyName = new RegExp(`(?<![\\w.+-])(?:${escaped.join("|")})(?![\\w+]|\\.\\d|-(?:inch|in|mm)\\b)`, "g");
+    const thirdNames = nameFinder(names);
     const aboutSize = /\bsize[ds]?\b|\binch(?:es)?\b|\b(?:is|are) (?:\w+ )?(?:larger|smaller|bigger)\b|\b(?:larger|smaller|bigger) (?:body|screen|display|chassis|footprint)\b/i;
 
     const bad: string[] = [];
@@ -319,17 +345,7 @@ describe("data/items catalogue lists", () => {
         for (const twin of item.twins ?? []) {
           const pair = `${category}: ${item.maker} ${item.model} -> ${twin.maker} ${twin.model} :: "${twin.tell}"`;
           const own = new Set([...namesOf(item.model), ...namesOf(twin.model)]);
-          // The pair's own full names are taken out first, so their parts are not read as another product.
-          let rest = twin.tell;
-          for (const name of [...own].sort((a, b) => b.length - a.length)) {
-            rest = rest.replace(new RegExp(`(?<![\\w.])${escape(name)}(?![\\w+])`, "g"), "~");
-          }
-          // "Gen 12" is checked as a generation below, not as the name "12".
-          rest = rest.replace(/\b(?:gen(?:eration)?\.? ?\d+|\d+(?:st|nd|rd|th)[ -]gen(?:eration)?)\b/gi, "~");
-          // A bare number before a unit or a plain noun is a count, not a model.
-          for (const [found] of rest.replace(/\b\d+(?=[ -](?:degrees?|o'clock|lace|hour|eyelets|minutes))/g, "~").matchAll(anyName)) {
-            bad.push(`${pair} names "${found}"`);
-          }
+          for (const found of thirdNames(twin.tell, own)) bad.push(`${pair} names "${found}"`);
           const ownGenerations = new Set([...generationsIn(item.model), ...generationsIn(twin.model)]);
           for (const generation of generationsIn(twin.tell)) {
             if (!ownGenerations.has(generation)) bad.push(`${pair} names "${generation}"`);

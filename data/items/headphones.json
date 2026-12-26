@@ -31,7 +31,7 @@
       {
         "maker": "Apple",
         "model": "AirPods 4",
-        "tell": "AirPods 4 case is narrower with a flush hidden pairing button"
+        "tell": "AirPods 4 case is noticeably narrower than the wide 3rd generation case"
       }
     ]
   },
@@ -43,7 +43,7 @@
       {
         "maker": "Apple",
         "model": "AirPods (3rd generation)",
-        "tell": "AirPods 4 case is narrower with a flush hidden pairing button"
+        "tell": "AirPods 4 case is noticeably narrower than the wide 3rd generation case"
       },
       {
         "maker": "Apple",
@@ -120,7 +120,7 @@
       {
         "maker": "Beats",
         "model": "Studio Pro",
-        "tell": "Studio Pro has USB-C charging and matte earcup branding with less chrome"
+        "tell": "Studio Pro has USB-C under the left earcup; Studio3 has micro-USB"
       }
     ]
   },
@@ -132,7 +132,7 @@
       {
         "maker": "Beats",
         "model": "Studio3 Wireless",
-        "tell": "Studio Pro has USB-C charging and matte earcup branding with less chrome"
+        "tell": "Studio Pro has USB-C under the left earcup; Studio3 has micro-USB"
       }
     ]
   },
@@ -144,7 +144,7 @@
       {
         "maker": "Beats",
         "model": "Solo 4",
-        "tell": "Solo 4 has a USB-C port and matte finish accents instead of micro-USB"
+        "tell": "Solo 4 drops the shiny chrome accents of the Solo3"
       }
     ]
   },
@@ -156,7 +156,7 @@
       {
         "maker": "Beats",
         "model": "Solo3 Wireless",
-        "tell": "Solo 4 has a USB-C port and matte finish accents instead of micro-USB"
+        "tell": "Solo 4 drops the shiny chrome accents of the Solo3"
       }
     ]
   },
@@ -174,7 +174,7 @@
       {
         "maker": "Beats",
         "model": "Studio Buds+",
-        "tell": "Studio Buds+ adds a transparent option and larger acoustic vents on buds"
+        "tell": "Studio Buds+ has extra vents and also comes in a see-through finish"
       }
     ]
   },
@@ -186,7 +186,7 @@
       {
         "maker": "Beats",
         "model": "Studio Buds",
-        "tell": "Studio Buds+ adds a transparent option and larger acoustic vents on buds"
+        "tell": "Studio Buds+ has extra vents and also comes in a see-through finish"
       }
     ]
   },
@@ -216,7 +216,7 @@
       {
         "maker": "Beats",
         "model": "BeatsX",
-        "tell": "Flex has stiffer flat neckband ends and a USB-C charging port"
+        "tell": "Flex has box-shaped modules on its neckband; BeatsX has a slim inline remote"
       }
     ]
   },
@@ -228,7 +228,7 @@
       {
         "maker": "Sony",
         "model": "WH-1000XM4",
-        "tell": "XM4 has a matte band, smaller hinge gap and a wear sensor inside left cup"
+        "tell": "XM4 has a smaller gap between earcups and arms and a sensor inside the left cup"
       }
     ]
   },
@@ -240,7 +240,7 @@
       {
         "maker": "Sony",
         "model": "WH-1000XM3",
-        "tell": "XM4 has a matte band, smaller hinge gap and a wear sensor inside left cup"
+        "tell": "XM4 has a smaller gap between earcups and arms and a sensor inside the left cup"
       }
     ]
   },
@@ -324,12 +324,12 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 45",
-        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
+        "tell": "QC45 has USB-C under the right earcup; 35 II has micro-USB"
       },
       {
         "maker": "Bose",
         "model": "QuietComfort Headphones (2023)",
-        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
+        "tell": "The 2023 pair has USB-C under the right earcup; 35 II has micro-USB"
       }
     ]
   },
@@ -341,7 +341,7 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 35 II",
-        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
+        "tell": "QC45 has USB-C under the right earcup; 35 II has micro-USB"
       },
       {
         "maker": "Bose",
@@ -363,7 +363,7 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 35 II",
-        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
+        "tell": "The 2023 pair has USB-C under the right earcup; 35 II has micro-USB"
       }
     ]
   },
@@ -950,7 +950,7 @@
       {
         "maker": "Marshall",
         "model": "Major V",
-        "tell": "Major V adds a dedicated M-button on the left earcup"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -962,7 +962,7 @@
       {
         "maker": "Marshall",
         "model": "Major IV",
-        "tell": "Major V adds a dedicated M-button on the left earcup"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1016,7 +1016,7 @@
       {
         "maker": "HyperX",
         "model": "Cloud III",
-        "tell": "Cloud III has reshaped earcup yokes and an angled mesh mic"
+        "tell": "Cloud III drops the contrast stitching on the headband"
       }
     ]
   },
@@ -1028,7 +1028,7 @@
       {
         "maker": "HyperX",
         "model": "Cloud II",
-        "tell": "Cloud III has reshaped earcup yokes and an angled mesh mic"
+        "tell": "Cloud III drops the contrast stitching on the headband"
       }
     ]
   },

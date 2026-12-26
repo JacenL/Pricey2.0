@@ -256,12 +256,27 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
-        "tell": "14 has a slightly larger camera bump; the diagonal lens layout is the same"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Plus",
-        "tell": "14 Plus has a slightly larger camera bump; the diagonal lens layout is the same"
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15",
+        "tell": "15 has a pill-shaped screen cutout; 13 mini has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Plus",
+        "tell": "15 Plus has a pill-shaped screen cutout; 13 mini has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16e",
+        "tell": "16e has one rear camera; 13 mini has two"
       }
     ]
   },
@@ -278,12 +293,27 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
-        "tell": "14 has a slightly larger camera bump; nearly identical otherwise"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Plus",
-        "tell": "14 Plus has a slightly larger camera bump; nearly identical otherwise"
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15",
+        "tell": "15 has a pill-shaped screen cutout; 13 has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Plus",
+        "tell": "15 Plus has a pill-shaped screen cutout; 13 has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16e",
+        "tell": "16e has one rear camera; 13 has two"
       }
     ]
   },
@@ -381,12 +411,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 13",
-        "tell": "14 has a slightly larger camera bump; nearly identical otherwise"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 mini",
-        "tell": "14 has a slightly larger camera bump; the diagonal lens layout is the same"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -423,12 +453,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 13",
-        "tell": "14 Plus has a slightly larger camera bump; nearly identical otherwise"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 mini",
-        "tell": "14 Plus has a slightly larger camera bump; the diagonal lens layout is the same"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -525,6 +555,16 @@
         "maker": "Apple",
         "model": "iPhone 14 Plus",
         "tell": "15 has a pill-shaped screen cutout and matte back; 14 Plus a notch and glossy back"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "15 has a pill-shaped screen cutout; 13 has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "15 has a pill-shaped screen cutout; 13 mini has a notch"
       }
     ]
   },
@@ -547,6 +587,16 @@
         "maker": "Apple",
         "model": "iPhone 14",
         "tell": "15 Plus has a pill-shaped screen cutout and matte back; 14 a notch and glossy back"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "15 Plus has a pill-shaped screen cutout; 13 has a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "15 Plus has a pill-shaped screen cutout; 13 mini has a notch"
       }
     ]
   },
@@ -706,6 +756,16 @@
         "maker": "Apple",
         "model": "iPhone 14 Plus",
         "tell": "16e has one rear camera; 14 Plus has two"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "16e has one rear camera; 13 has two"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "16e has one rear camera; 13 mini has two"
       }
     ]
   },
@@ -969,7 +1029,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S22",
-        "tell": "S22 has flatter side rails and more even screen borders than S21"
+        "tell": "S22 has flatter side rails than S21"
       },
       {
         "maker": "Samsung",
@@ -979,7 +1039,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S22+",
-        "tell": "S22+ has flatter side rails and more even screen borders than S21"
+        "tell": "S22+ has flatter side rails than S21"
       }
     ]
   },
@@ -996,12 +1056,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S22+",
-        "tell": "S22+ has flatter side rails and more even screen borders than S21+"
+        "tell": "S22+ has flatter side rails than S21+"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy S22",
-        "tell": "S22 has flatter side rails and more even screen borders than S21+"
+        "tell": "S22 has flatter side rails than S21+"
       }
     ]
   },
@@ -1036,12 +1096,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S21",
-        "tell": "S22 has flatter side rails and more even screen borders than S21"
+        "tell": "S22 has flatter side rails than S21"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy S21+",
-        "tell": "S22 has flatter side rails and more even screen borders than S21+"
+        "tell": "S22 has flatter side rails than S21+"
       }
     ]
   },
@@ -1058,12 +1118,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S21+",
-        "tell": "S22+ has flatter side rails and more even screen borders than S21+"
+        "tell": "S22+ has flatter side rails than S21+"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy S21",
-        "tell": "S22+ has flatter side rails and more even screen borders than S21"
+        "tell": "S22+ has flatter side rails than S21"
       }
     ]
   },
@@ -1730,7 +1790,7 @@
       {
         "maker": "Google",
         "model": "Pixel 10",
-        "tell": "9 Pro has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "9 Pro has a temperature sensor under the flash; Pixel 10 does not"
       }
     ]
   },
@@ -1762,7 +1822,7 @@
       {
         "maker": "Google",
         "model": "Pixel 10",
-        "tell": "9 Pro XL has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "9 Pro XL has a temperature sensor under the flash; Pixel 10 does not"
       }
     ]
   },
@@ -1785,22 +1845,22 @@
       {
         "maker": "Google",
         "model": "Pixel 9 Pro",
-        "tell": "9 Pro has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "9 Pro has a temperature sensor under the flash; Pixel 10 does not"
       },
       {
         "maker": "Google",
         "model": "Pixel 9 Pro XL",
-        "tell": "9 Pro XL has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "9 Pro XL has a temperature sensor under the flash; Pixel 10 does not"
       },
       {
         "maker": "Google",
         "model": "Pixel 10 Pro",
-        "tell": "10 Pro has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "10 Pro has a temperature sensor under the flash; Pixel 10 does not"
       },
       {
         "maker": "Google",
         "model": "Pixel 10 Pro XL",
-        "tell": "10 Pro XL has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "10 Pro XL has a temperature sensor under the flash; Pixel 10 does not"
       }
     ]
   },
@@ -1832,7 +1892,7 @@
       {
         "maker": "Google",
         "model": "Pixel 10",
-        "tell": "10 Pro has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "10 Pro has a temperature sensor under the flash; Pixel 10 does not"
       }
     ]
   },
@@ -1864,7 +1924,7 @@
       {
         "maker": "Google",
         "model": "Pixel 10",
-        "tell": "10 Pro XL has a temperature sensor under the flash and a matte back; Pixel 10 does not"
+        "tell": "10 Pro XL has a temperature sensor under the flash; Pixel 10 does not"
       }
     ]
   },
@@ -1947,7 +2007,7 @@
       {
         "maker": "Motorola",
         "model": "Razr+ (2024)",
-        "tell": "2024 outer screen fills more of the cover around larger camera lenses"
+        "tell": "The 2024 outer screen fills more of the cover than the 2023 one"
       }
     ]
   },
@@ -1959,12 +2019,12 @@
       {
         "maker": "Motorola",
         "model": "Razr+ (2023)",
-        "tell": "2024 outer screen fills more of the cover around larger camera lenses"
+        "tell": "The 2024 outer screen fills more of the cover than the 2023 one"
       },
       {
         "maker": "Motorola",
         "model": "Razr (2024)",
-        "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short"
+        "tell": "Razr+ outer screen fills the whole cover; Razr has a wider black band by the hinge"
       }
     ]
   },
@@ -1976,7 +2036,7 @@
       {
         "maker": "Motorola",
         "model": "Razr+ (2024)",
-        "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short"
+        "tell": "Razr+ outer screen fills the whole cover; Razr has a wider black band by the hinge"
       }
     ]
   },

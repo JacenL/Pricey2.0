@@ -55,7 +55,7 @@
       {
         "maker": "Canon",
         "model": "EOS R1",
-        "tell": "R1 has a larger rounded prism hump and deeper molded grip"
+        "tell": "R1 grip has a cross-hatch texture; the R3 grip is dimpled"
       }
     ]
   },
@@ -67,7 +67,7 @@
       {
         "maker": "Canon",
         "model": "EOS R3",
-        "tell": "R1 has a larger rounded prism hump and deeper molded grip"
+        "tell": "R1 grip has a cross-hatch texture; the R3 grip is dimpled"
       }
     ]
   },
@@ -79,7 +79,7 @@
       {
         "maker": "Canon",
         "model": "EOS R10",
-        "tell": "R7 has a thicker weather-sealed grip and rear wheel around the joystick"
+        "tell": "R7 has a rear wheel around the joystick; R10 has a dial on top instead"
       }
     ]
   },
@@ -115,7 +115,7 @@
       {
         "maker": "Canon",
         "model": "EOS R7",
-        "tell": "R7 has a thicker weather-sealed grip and rear wheel around the joystick"
+        "tell": "R7 has a rear wheel around the joystick; R10 has a dial on top instead"
       }
     ]
   },
@@ -181,7 +181,7 @@
       {
         "maker": "Canon",
         "model": "EOS 5D Mark III",
-        "tell": "Mark IV puts the 5D badge lower and adds a front remote port cap"
+        "tell": "Mark IV has a remote port cover on the front, beside the lens mount"
       }
     ]
   },
@@ -193,7 +193,7 @@
       {
         "maker": "Canon",
         "model": "EOS 5D Mark IV",
-        "tell": "Mark IV puts the 5D badge lower and adds a front remote port cap"
+        "tell": "Mark IV has a remote port cover on the front, beside the lens mount"
       }
     ]
   },
@@ -229,7 +229,7 @@
       {
         "maker": "Canon",
         "model": "PowerShot G7 X Mark III",
-        "tell": "Mark III has a taller pop-up mic port side and cleaner front dial"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -241,7 +241,7 @@
       {
         "maker": "Canon",
         "model": "PowerShot G7 X Mark II",
-        "tell": "Mark III has a taller pop-up mic port side and cleaner front dial"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -265,7 +265,7 @@
       {
         "maker": "Canon",
         "model": "AE-1 Program",
-        "tell": "AE-1 Program adds a small right-side grip and green P on shutter dial"
+        "tell": "AE-1 Program has green Program lettering on the front and shutter dial"
       }
     ]
   },
@@ -277,7 +277,7 @@
       {
         "maker": "Canon",
         "model": "AE-1",
-        "tell": "AE-1 Program adds a small right-side grip and green P on shutter dial"
+        "tell": "AE-1 Program has green Program lettering on the front and shutter dial"
       }
     ]
   },
@@ -311,7 +311,7 @@
       {
         "maker": "Sony",
         "model": "a7S III",
-        "tell": "a7S III has a red-ringed movie button on top and no mode sub-dial"
+        "tell": "a7S III's exposure dial is marked with numbers; the a7 IV's is blank"
       }
     ]
   },
@@ -369,7 +369,7 @@
       {
         "maker": "Sony",
         "model": "a7 IV",
-        "tell": "a7S III has a red-ringed movie button on top and no mode sub-dial"
+        "tell": "a7S III's exposure dial is marked with numbers; the a7 IV's is blank"
       }
     ]
   },
@@ -438,7 +438,7 @@
       {
         "maker": "Sony",
         "model": "a1 II",
-        "tell": "a1 II has a rounder deeper grip and larger tilting rear screen hinge"
+        "tell": "a1 II has a deeper grip and a rear screen that swings out as well as tilts"
       }
     ]
   },
@@ -450,7 +450,7 @@
       {
         "maker": "Sony",
         "model": "a1",
-        "tell": "a1 II has a rounder deeper grip and larger tilting rear screen hinge"
+        "tell": "a1 II has a deeper grip and a rear screen that swings out as well as tilts"
       }
     ]
   },
@@ -610,7 +610,7 @@
       {
         "maker": "Sony",
         "model": "FX30",
-        "tell": "FX30 has a slightly smaller image sensor badge; bodies look identical"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -622,7 +622,7 @@
       {
         "maker": "Sony",
         "model": "FX3",
-        "tell": "FX30 has a slightly smaller image sensor badge; bodies look identical"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -876,7 +876,7 @@
       {
         "maker": "Fujifilm",
         "model": "X-T3",
-        "tell": "X-T4 has a thicker body and side-hinged flip-out rear screen"
+        "tell": "X-T4 has a side-hinged flip-out rear screen; the X-T3 does not"
       }
     ]
   },
@@ -888,7 +888,7 @@
       {
         "maker": "Fujifilm",
         "model": "X-T4",
-        "tell": "X-T4 has a thicker body and side-hinged flip-out rear screen"
+        "tell": "X-T4 has a side-hinged flip-out rear screen; the X-T3 does not"
       }
     ]
   },
@@ -1206,6 +1206,11 @@
         "maker": "GoPro",
         "model": "HERO10 Black",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO13 Black",
+        "tell": "HERO13 has a tripod thread between its mounting fingers; HERO11 has none"
       }
     ]
   },
@@ -1222,7 +1227,7 @@
       {
         "maker": "GoPro",
         "model": "HERO13 Black",
-        "tell": "HERO13 adds horizontal cooling fins under the front lens"
+        "tell": "nothing visible"
       },
       {
         "maker": "GoPro",
@@ -1239,7 +1244,17 @@
       {
         "maker": "GoPro",
         "model": "HERO12 Black",
-        "tell": "HERO13 adds horizontal cooling fins under the front lens"
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO11 Black",
+        "tell": "HERO13 has a tripod thread between its mounting fingers; HERO11 has none"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO10 Black",
+        "tell": "HERO13 has a tripod thread between its mounting fingers; HERO10 has none"
       }
     ]
   },
@@ -1257,7 +1272,7 @@
       {
         "maker": "DJI",
         "model": "Osmo Action 5 Pro",
-        "tell": "Action 5 Pro has slightly larger OLED screen bezels and new side text"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1269,7 +1284,7 @@
       {
         "maker": "DJI",
         "model": "Osmo Action 4",
-        "tell": "Action 5 Pro has slightly larger OLED screen bezels and new side text"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1281,7 +1296,7 @@
       {
         "maker": "Insta360",
         "model": "X4",
-        "tell": "X4 is taller with a diagonal-textured rear shell and removable lens guards"
+        "tell": "X4 is taller and has removable lens guards"
       }
     ]
   },
@@ -1293,7 +1308,7 @@
       {
         "maker": "Insta360",
         "model": "X3",
-        "tell": "X4 is taller with a diagonal-textured rear shell and removable lens guards"
+        "tell": "X4 is taller and has removable lens guards"
       }
     ]
   },
@@ -1311,7 +1326,7 @@
       {
         "maker": "Polaroid",
         "model": "Polaroid Now",
-        "tell": "Gen 2 uses USB-C charging instead of micro-USB; shells look alike"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1358,6 +1373,11 @@
         "maker": "GoPro",
         "model": "HERO12 Black",
         "tell": "HERO12 has blue-speckled matte housing and a tripod mount between fingers"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO13 Black",
+        "tell": "HERO13 has a tripod thread between its mounting fingers; HERO10 has none"
       }
     ]
   }

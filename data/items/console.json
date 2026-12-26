@@ -24,7 +24,7 @@
       {
         "maker": "Nintendo",
         "model": "Switch 2",
-        "tell": "Switch 2 is larger with matte black curved Joy-Cons and accent rings"
+        "tell": "Switch 2 is larger than the OLED model and has matte black Joy-Cons"
       }
     ]
   },
@@ -42,7 +42,7 @@
       {
         "maker": "Nintendo",
         "model": "Switch (OLED model)",
-        "tell": "Switch 2 is larger with matte black curved Joy-Cons and accent rings"
+        "tell": "Switch 2 is larger than the OLED model and has matte black Joy-Cons"
       }
     ]
   },
@@ -198,7 +198,7 @@
       {
         "maker": "Anbernic",
         "model": "RG35XX SP",
-        "tell": "RG35XX SP adds extra X/Y buttons and matte dual-SD slots on the shell"
+        "tell": "RG35XX SP has four face buttons; GBA SP has two"
       }
     ]
   },
@@ -239,7 +239,7 @@
       {
         "maker": "Nintendo",
         "model": "Nintendo DSi XL",
-        "tell": "Same matte layout; XL has glossy lid finish and is noticeably wider"
+        "tell": "DSi XL has a glossy lid and is wider; the DSi lid is matte"
       }
     ]
   },
@@ -251,7 +251,7 @@
       {
         "maker": "Nintendo",
         "model": "Nintendo DSi",
-        "tell": "Same matte layout; XL has glossy lid finish and is noticeably wider"
+        "tell": "DSi XL has a glossy lid and is wider; the DSi lid is matte"
       }
     ]
   },
@@ -549,7 +549,7 @@
       {
         "maker": "Sony",
         "model": "PSP-3000",
-        "tell": "3000 has oval Home/Start/Select buttons and a thinner UMD ring on back"
+        "tell": "3000 has a PS logo button instead of a Home label, and a mic hole below the screen"
       }
     ]
   },
@@ -566,7 +566,7 @@
       {
         "maker": "Sony",
         "model": "PSP-3000",
-        "tell": "3000 has oval bottom buttons, a mic hole and a thinner rear UMD ring"
+        "tell": "3000 has a PS logo button and a mic hole below the screen; 2000 says Home"
       }
     ]
   },
@@ -578,12 +578,12 @@
       {
         "maker": "Sony",
         "model": "PSP-1000",
-        "tell": "3000 has oval Home/Start/Select buttons and a thinner UMD ring on back"
+        "tell": "3000 has a PS logo button instead of a Home label, and a mic hole below the screen"
       },
       {
         "maker": "Sony",
         "model": "PSP-2000",
-        "tell": "3000 has oval bottom buttons, a mic hole and a thinner rear UMD ring"
+        "tell": "3000 has a PS logo button and a mic hole below the screen; 2000 says Home"
       }
     ]
   },
@@ -601,7 +601,7 @@
       {
         "maker": "Sony",
         "model": "PlayStation Vita 2000",
-        "tell": "2000 has rounder oval Start/Select buttons and a matte rear panel"
+        "tell": "The newer Vita has round Start and Select buttons; the older has oval ones"
       }
     ]
   },
@@ -613,7 +613,7 @@
       {
         "maker": "Sony",
         "model": "PlayStation Vita 1000",
-        "tell": "2000 has rounder oval Start/Select buttons and a matte rear panel"
+        "tell": "The newer Vita has round Start and Select buttons; the older has oval ones"
       }
     ]
   },
@@ -654,7 +654,7 @@
       {
         "maker": "Microsoft",
         "model": "Xbox One X",
-        "tell": "One S is usually white with larger circular vent holes; One X is dark gray and smaller"
+        "tell": "One S is usually white with a dotted vent patch on top; One X is black with a plain top"
       }
     ]
   },
@@ -683,7 +683,7 @@
       {
         "maker": "Microsoft",
         "model": "Xbox One S",
-        "tell": "One S is usually white with larger circular vent holes; One X is dark gray and smaller"
+        "tell": "One S is usually white with a dotted vent patch on top; One X is black with a plain top"
       }
     ]
   },
@@ -917,7 +917,7 @@
       {
         "maker": "Atari",
         "model": "2600+",
-        "tell": "2600+ is slightly smaller with a lit red Atari logo on the front"
+        "tell": "2600+ is slightly smaller with a lit Atari logo on the front"
       }
     ]
   },
@@ -929,7 +929,7 @@
       {
         "maker": "Atari",
         "model": "2600",
-        "tell": "2600+ is slightly smaller with a lit red Atari logo on the front"
+        "tell": "2600+ is slightly smaller with a lit Atari logo on the front"
       }
     ]
   },
@@ -1019,7 +1019,7 @@
       {
         "maker": "Nintendo",
         "model": "Game Boy Advance SP",
-        "tell": "RG35XX SP adds extra X/Y buttons and matte dual-SD slots on the shell"
+        "tell": "RG35XX SP has four face buttons; GBA SP has two"
       }
     ]
   },
