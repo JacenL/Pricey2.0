@@ -4,6 +4,8 @@ Status: accepted, 25 December 2026. Codex planned it separately first, and the b
 ## Decision
 Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code talks to it through `src/db/client.ts`. Rules about names, versions and prices live in `src/catalogue/types.ts`, and the database checks most of them again.
 
+**Everything that writes goes through the checks in `src/catalogue/types.ts` first.** The checks in the database are a second net, for a mistake in our own code. They are not a wall against someone who types SQL by hand, who could also remove the tables.
+
 ## The catalogue (`0001_catalogue.sql`)
 - **looks → versions → prices.** Fingerprints belong to a look, prices to a version (SPEC.md, "Words used here").
 - **Nothing is marked "known" by hand.** The view `known_looks` works it out: checked name, a checked price on a checked version, and a fingerprint.
@@ -20,7 +22,7 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 - **Reference pictures** are links with a check code and size. The pictures are not stored (0003).
 - **Auto.dev:** a price with any link to auto.dev must name `auto.dev` as its provider, so all of its prices can be deleted at once (0003). The app and the database both check every link. A price worked out from Auto.dev data but linked elsewhere must be tagged by whoever imports it. No link can show that.
 - **Price dates** run from 2000 to today. That is the day of the price, not the age of the item. The database only knows the lower limit.
-- **Links** are https with a normal domain: no sign-in part, port, backslash or invisible character. Two price guides must be two different sites. Both layers compare the last part of the host name and know common double endings such as `co.uk`. Whether two sites have different owners is for a person to check.
+- **Links** are https with a normal domain: no sign-in part, port, backslash or invisible character, and no domain in letters of other alphabets ("xn--"), which can imitate another site. Two price guides must be two different sites. Both layers compare the last part of the host name and know common double endings such as `co.uk`. Whether two sites have different owners is for a person to check.
 
 ## What a name may look like (S5.5)
 **This part belongs to T-014.** Six reviews each found new spellings that get through, so the list below is where that task starts, not yet a promise. Nothing in the app may save or search a name before T-014 has landed. A spelling that gets through is no reason to hold back the tables.
