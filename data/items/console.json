@@ -60,7 +60,7 @@
       {
         "maker": "Nintendo",
         "model": "Wii Family Edition",
-        "tell": "Family Edition rotates the Wii logo sideways and drops GameCube ports"
+        "tell": "Family Edition has its logo turned sideways and no controller-port flaps"
       }
     ]
   },
@@ -72,7 +72,7 @@
       {
         "maker": "Nintendo",
         "model": "Wii",
-        "tell": "Family Edition rotates the Wii logo sideways and drops GameCube ports"
+        "tell": "Family Edition has its logo turned sideways and no controller-port flaps"
       }
     ]
   },
@@ -352,7 +352,7 @@
       {
         "maker": "Sony",
         "model": "PlayStation 5 Digital Edition",
-        "tell": "Digital Edition has symmetrical flat sides with no disc slot bulge"
+        "tell": "Digital Edition has no disc slot and no bulge for a drive"
       },
       {
         "maker": "Sony",
@@ -369,7 +369,7 @@
       {
         "maker": "Sony",
         "model": "PlayStation 5",
-        "tell": "Digital Edition has symmetrical flat sides with no disc slot bulge"
+        "tell": "Digital Edition has no disc slot and no bulge for a drive"
       },
       {
         "maker": "Sony",
@@ -701,7 +701,7 @@
       {
         "maker": "Microsoft",
         "model": "Xbox 360 E",
-        "tell": "360 E is boxier with flat matte and glossy panels like an Xbox One"
+        "tell": "360 E is boxier with a two-part matte and glossy shell; 360 S is more sculpted"
       }
     ]
   },
@@ -713,7 +713,7 @@
       {
         "maker": "Microsoft",
         "model": "Xbox 360 S",
-        "tell": "360 E is boxier with flat matte and glossy panels like an Xbox One"
+        "tell": "360 E is boxier with a two-part matte and glossy shell; 360 S is more sculpted"
       }
     ]
   },

@@ -301,7 +301,7 @@
       {
         "maker": "Sony",
         "model": "a7R V",
-        "tell": "a7R V has a thicker rear tilting screen hinge and red-accent R badge"
+        "tell": "a7R V screen can tilt away from the body before swinging; a7 IV screen only swings out"
       },
       {
         "maker": "Sony",
@@ -336,6 +336,11 @@
         "maker": "Sony",
         "model": "a7 IV",
         "tell": "a7 IV adds a photo/video sub-dial and a fully articulating rear screen"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7R V",
+        "tell": "a7R V screen swings out to the side as well as tilting; a7R IV screen only tilts"
       }
     ]
   },
@@ -347,7 +352,12 @@
       {
         "maker": "Sony",
         "model": "a7 IV",
-        "tell": "a7R V has a thicker rear tilting screen hinge and red-accent R badge"
+        "tell": "a7R V screen can tilt away from the body before swinging; a7 IV screen only swings out"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7R IV",
+        "tell": "a7R V screen swings out to the side as well as tilting; a7R IV screen only tilts"
       }
     ]
   },
@@ -376,7 +386,7 @@
       {
         "maker": "Sony",
         "model": "a7CR",
-        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
+        "tell": "a7CR adds a front command dial on the grip and a photo/video switch"
       }
     ]
   },
@@ -410,7 +420,7 @@
       {
         "maker": "Sony",
         "model": "a7C",
-        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
+        "tell": "a7CR adds a front command dial on the grip and a photo/video switch"
       }
     ]
   },
@@ -452,12 +462,12 @@
       {
         "maker": "Sony",
         "model": "a6100",
-        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts to about 90 degrees"
       },
       {
         "maker": "Sony",
         "model": "a6400",
-        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+        "tell": "a6400 has a flip-up rear screen; a6000 only tilts to about 90 degrees"
       }
     ]
   },
@@ -469,7 +479,7 @@
       {
         "maker": "Sony",
         "model": "a6000",
-        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts to about 90 degrees"
       },
       {
         "maker": "Sony",
@@ -501,7 +511,7 @@
       {
         "maker": "Sony",
         "model": "a6000",
-        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+        "tell": "a6400 has a flip-up rear screen; a6000 only tilts to about 90 degrees"
       }
     ]
   },
@@ -530,7 +540,7 @@
       {
         "maker": "Sony",
         "model": "ZV-E10 II",
-        "tell": "Mark II has a thicker grip and a rotary switch replacing the mode button"
+        "tell": "ZV-E10 II has a thicker grip and a lever in place of the mode button"
       }
     ]
   },
@@ -542,7 +552,7 @@
       {
         "maker": "Sony",
         "model": "ZV-E10",
-        "tell": "Mark II has a thicker grip and a rotary switch replacing the mode button"
+        "tell": "ZV-E10 II has a thicker grip and a lever in place of the mode button"
       }
     ]
   },
@@ -803,7 +813,7 @@
       {
         "maker": "Fujifilm",
         "model": "X100F",
-        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+        "tell": "X100V has a tilting rear screen; X100F has a fixed one"
       }
     ]
   },
@@ -820,7 +830,7 @@
       {
         "maker": "Fujifilm",
         "model": "X100F",
-        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+        "tell": "X100VI has a tilting rear screen; X100F has a fixed one"
       }
     ]
   },
@@ -832,12 +842,12 @@
       {
         "maker": "Fujifilm",
         "model": "X100V",
-        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+        "tell": "X100V has a tilting rear screen; X100F has a fixed one"
       },
       {
         "maker": "Fujifilm",
         "model": "X100VI",
-        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+        "tell": "X100VI has a tilting rear screen; X100F has a fixed one"
       }
     ]
   },

@@ -12,7 +12,7 @@
       {
         "maker": "Apple",
         "model": "iPad (9th generation)",
-        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
+        "tell": "Silver 9th gen has a black screen border; silver 7th gen has a white one"
       }
     ]
   },
@@ -29,7 +29,7 @@
       {
         "maker": "Apple",
         "model": "iPad (9th generation)",
-        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
+        "tell": "Silver 9th gen has a black screen border; silver 8th gen has a white one"
       }
     ]
   },
@@ -41,12 +41,12 @@
       {
         "maker": "Apple",
         "model": "iPad (7th generation)",
-        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
+        "tell": "Silver 9th gen has a black screen border; silver 7th gen has a white one"
       },
       {
         "maker": "Apple",
         "model": "iPad (8th generation)",
-        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
+        "tell": "Silver 9th gen has a black screen border; silver 8th gen has a white one"
       }
     ]
   },
@@ -63,12 +63,12 @@
       {
         "maker": "Apple",
         "model": "iPad Air (4th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       },
       {
         "maker": "Apple",
         "model": "iPad Air (5th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       }
     ]
   },
@@ -85,12 +85,12 @@
       {
         "maker": "Apple",
         "model": "iPad Air (4th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       },
       {
         "maker": "Apple",
         "model": "iPad Air (5th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       }
     ]
   },
@@ -167,12 +167,32 @@
       {
         "maker": "Apple",
         "model": "iPad (10th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       },
       {
         "maker": "Apple",
         "model": "iPad (A16)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 11-inch (M2)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 11-inch (M3)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 13-inch (M2)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 13-inch (M3)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
       }
     ]
   },
@@ -189,12 +209,32 @@
       {
         "maker": "Apple",
         "model": "iPad (10th generation)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
       },
       {
         "maker": "Apple",
         "model": "iPad (A16)",
-        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+        "tell": "The Air has a magnetic Pencil strip on one side and its front camera on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 11-inch (M2)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 11-inch (M3)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 13-inch (M2)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air 13-inch (M3)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
       }
     ]
   },
@@ -217,6 +257,16 @@
         "maker": "Apple",
         "model": "iPad Air 13-inch (M3)",
         "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (4th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (5th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
       }
     ]
   },
@@ -239,6 +289,16 @@
         "maker": "Apple",
         "model": "iPad Air 13-inch (M2)",
         "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (4th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (5th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
       }
     ]
   },
@@ -261,6 +321,16 @@
         "maker": "Apple",
         "model": "iPad Air 11-inch (M3)",
         "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (4th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (5th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
       }
     ]
   },
@@ -283,6 +353,16 @@
         "maker": "Apple",
         "model": "iPad Air 11-inch (M2)",
         "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (4th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 4th gen has it on a short edge"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (5th generation)",
+        "tell": "The newer Air has its front camera on a long edge; the 5th gen has it on a short edge"
       }
     ]
   },
@@ -626,7 +706,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S7 FE",
-        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
+        "tell": "S7+ has two rear cameras; S7 FE has one"
       }
     ]
   },
@@ -638,12 +718,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S7+",
-        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
+        "tell": "S7+ has two rear cameras; S7 FE has one"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S8+",
-        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
+        "tell": "S8+ has two rear cameras; S7 FE has one"
       }
     ]
   },
@@ -672,7 +752,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S7 FE",
-        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
+        "tell": "S8+ has two rear cameras; S7 FE has one"
       }
     ]
   },
@@ -684,12 +764,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S9 Ultra",
-        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
+        "tell": "S9 Ultra has separate rear camera rings; S8 Ultra has them in one black strip"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S10 Ultra",
-        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
+        "tell": "S10 Ultra has separate rear camera rings; S8 Ultra has them in one black strip"
       }
     ]
   },
@@ -701,12 +781,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S9+",
-        "tell": "S9+ has two rear camera lenses; S9 has one"
+        "tell": "S9+ has two rear cameras; S9 has one"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S10+",
-        "tell": "S9+ has two rear camera lenses; S9 has one"
+        "tell": "S10+ has two rear cameras; S9 has one"
       }
     ]
   },
@@ -718,7 +798,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S9",
-        "tell": "S9+ has two rear camera lenses; S9 has one"
+        "tell": "S9+ has two rear cameras; S9 has one"
       },
       {
         "maker": "Samsung",
@@ -735,7 +815,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S8 Ultra",
-        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
+        "tell": "S9 Ultra has separate rear camera rings; S8 Ultra has them in one black strip"
       },
       {
         "maker": "Samsung",
@@ -781,7 +861,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S9",
-        "tell": "S9+ has two rear camera lenses; S9 has one"
+        "tell": "S10+ has two rear cameras; S9 has one"
       }
     ]
   },
@@ -798,7 +878,7 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S8 Ultra",
-        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
+        "tell": "S10 Ultra has separate rear camera rings; S8 Ultra has them in one black strip"
       }
     ]
   },
@@ -876,22 +956,22 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 9",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 9 has none"
       },
       {
         "maker": "Microsoft",
         "model": "Surface Pro X",
-        "tell": "Pro X is thinner with a rounder matte edge and no cooling vents"
+        "tell": "Pro 8 has a headphone jack on its side; Pro X has none"
       },
       {
         "maker": "Microsoft",
         "model": "Surface Pro 10",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 10 has none"
       },
       {
         "maker": "Microsoft",
         "model": "Surface Pro 11th Edition",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 11th Edition has none"
       }
     ]
   },
@@ -903,7 +983,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 8",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 9 has none"
       },
       {
         "maker": "Microsoft",
@@ -935,7 +1015,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 8",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 10 has none"
       }
     ]
   },
@@ -957,7 +1037,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 8",
-        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+        "tell": "Pro 8 has a headphone jack on its side; Pro 11th Edition has none"
       }
     ]
   },
@@ -1020,7 +1100,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 8",
-        "tell": "Pro X is thinner with a rounder matte edge and no cooling vents"
+        "tell": "Pro 8 has a headphone jack on its side; Pro X has none"
       }
     ]
   },
@@ -1083,7 +1163,7 @@
       {
         "maker": "Amazon",
         "model": "Fire HD 10 (2023)",
-        "tell": "2023 model has a cleaner rounded aluminum-look frame and slimmer bezels"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1095,7 +1175,7 @@
       {
         "maker": "Amazon",
         "model": "Fire HD 10 (2021)",
-        "tell": "2023 model has a cleaner rounded frame and slimmer bezels"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1250,7 +1330,7 @@
       {
         "maker": "Amazon",
         "model": "Kindle Colorsoft",
-        "tell": "12th gen has a slightly larger screen and slimmer bezels"
+        "tell": "Colorsoft has a slightly larger screen and slimmer borders"
       }
     ]
   },
@@ -1308,7 +1388,7 @@
       {
         "maker": "Amazon",
         "model": "Kindle Paperwhite (11th generation)",
-        "tell": "12th gen has a slightly larger screen and slimmer bezels"
+        "tell": "Colorsoft has a slightly larger screen and slimmer borders"
       }
     ]
   },

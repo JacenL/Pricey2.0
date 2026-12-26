@@ -661,7 +661,7 @@
       {
         "maker": "Dell",
         "model": "XPS 15 9530",
-        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Dell",
@@ -678,7 +678,7 @@
       {
         "maker": "Dell",
         "model": "XPS 15 9520",
-        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Dell",
@@ -790,12 +790,12 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 10",
-        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10 has a raised camera bump on the lid's top edge; Gen 9 has a straight edge"
       },
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 11",
-        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 11 has a raised camera bump on the lid's top edge; Gen 9 has a straight edge"
       }
     ]
   },
@@ -807,7 +807,7 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 9",
-        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10 has a raised camera bump on the lid's top edge; Gen 9 has a straight edge"
       },
       {
         "maker": "Lenovo",
@@ -817,7 +817,7 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 12",
-        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+        "tell": "Gen 12 has Ctrl in the bottom-left corner of the keyboard; Gen 10 has Fn there"
       }
     ]
   },
@@ -829,7 +829,7 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 9",
-        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 11 has a raised camera bump on the lid's top edge; Gen 9 has a straight edge"
       },
       {
         "maker": "Lenovo",
@@ -839,7 +839,7 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 12",
-        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+        "tell": "Gen 12 has Ctrl in the bottom-left corner of the keyboard; Gen 11 has Fn there"
       }
     ]
   },
@@ -851,12 +851,12 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 11",
-        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+        "tell": "Gen 12 has Ctrl in the bottom-left corner of the keyboard; Gen 11 has Fn there"
       },
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 10",
-        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+        "tell": "Gen 12 has Ctrl in the bottom-left corner of the keyboard; Gen 10 has Fn there"
       }
     ]
   },

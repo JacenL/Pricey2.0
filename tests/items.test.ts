@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { lookInput, type Category } from "@/catalogue/types";
+import { lookInput, webLink, type Category } from "@/catalogue/types";
 import { testDb } from "./test-db";
 
 const expectedCategories: Category[] = [
@@ -30,6 +30,7 @@ interface ItemEntry {
   model: string;
   year: number;
   twins: TwinEntry[] | null;
+  noTwinsSource?: string;
 }
 
 function hasExactKeys(value: unknown, expected: string[]): value is Record<string, unknown> {
@@ -94,8 +95,9 @@ describe("data/items catalogue lists", () => {
       for (const [i, item] of items.entries()) {
         const where = `${category}[${i}] (${String(item.maker)} ${String(item.model)})`;
 
-        if (!hasExactKeys(item, ["maker", "model", "year", "twins"])) {
-          errors.push(`${where}: must have exact keys maker, model, year, twins`);
+        const keys = ["maker", "model", "year", "twins", ...("noTwinsSource" in item ? ["noTwinsSource"] : [])];
+        if (!hasExactKeys(item, keys)) {
+          errors.push(`${where}: must have exact keys maker, model, year, twins (and noTwinsSource for an empty list)`);
           continue;
         }
 
@@ -196,78 +198,147 @@ describe("data/items catalogue lists", () => {
     expect(asymmetric).toEqual([]);
   });
 
-  it("has no empty twins list (use null until checked with pictures)", () => {
-    const empties: string[] = [];
-    for (const category of expectedCategories) {
-      const items = allItemsByCategory.get(category) ?? [];
-      for (const item of items) {
-        if (Array.isArray(item.twins) && item.twins.length === 0) {
-          empties.push(`${category}: ${item.maker} ${item.model}`);
-        }
-      }
-    }
-    expect(empties).toEqual([]);
-  });
-
-  it("does not mention size when both names have the same inch number", () => {
-    const inchOf = (model: string) => /(\d+(?:\.\d+)?)-inch\b/i.exec(model)?.[1];
+  it("allows an empty twins list only with a link that proves it", () => {
     const bad: string[] = [];
     for (const category of expectedCategories) {
-      const items = allItemsByCategory.get(category) ?? [];
-      for (const item of items) {
-        if (!Array.isArray(item.twins)) continue;
-        const aInch = inchOf(item.model);
-        if (!aInch) continue;
-        for (const twin of item.twins) {
-          const bInch = inchOf(twin.model);
-          if (bInch && aInch === bInch && /\bsize\b/i.test(twin.tell)) {
-            bad.push(`${category}: ${item.maker} ${item.model} -> ${twin.maker} ${twin.model} :: "${twin.tell}"`);
-          }
-        }
+      for (const item of allItemsByCategory.get(category) ?? []) {
+        const label = `${category}: ${item.maker} ${item.model}`;
+        const none = Array.isArray(item.twins) && item.twins.length === 0;
+        if (none && !webLink.safeParse(item.noTwinsSource).success) bad.push(`${label}: empty list without noTwinsSource`);
+        if (!none && item.noTwinsSource !== undefined) bad.push(`${label}: noTwinsSource without an empty list`);
       }
     }
     expect(bad).toEqual([]);
   });
 
-  it("gives 'nothing visible' pairs the same twin list and tells", () => {
-    const isNothingVisible = (tell: string) =>
-      tell.trim().toLowerCase() === "nothing visible" ||
-      /\bsize\b.*(?:hard to judge|cannot|can't).*\bone photo\b/i.test(tell);
+  // "You cannot tell the size from one photo" counts as nothing visible.
+  const isNothingVisible = (tell: string) =>
+    tell.trim().toLowerCase() === "nothing visible" ||
+    /\bsize\b.*(?:hard to judge|cannot|can't).*\bone photo\b|\bonly noticeable next to\b/i.test(tell);
 
-    const byKey = new Map<string, { label: string; twins: Map<string, string> }>();
+  /** Every entry by name, with what it says about each twin: is anything visible? */
+  function twinMap() {
+    const byKey = new Map<string, { label: string; twins: Map<string, { name: string; nothing: boolean }> }>();
     for (const category of expectedCategories) {
-      const items = allItemsByCategory.get(category) ?? [];
-      for (const item of items) {
-        const key = `${keyOf(item.maker)}\0${keyOf(item.model)}`;
-        const twins = new Map<string, string>();
-        if (Array.isArray(item.twins)) {
-          for (const twin of item.twins) {
-            twins.set(`${keyOf(twin.maker)}\0${keyOf(twin.model)}`, twin.tell);
-          }
+      for (const item of allItemsByCategory.get(category) ?? []) {
+        const twins = new Map<string, { name: string; nothing: boolean }>();
+        for (const twin of item.twins ?? []) {
+          twins.set(`${keyOf(twin.maker)}\0${keyOf(twin.model)}`, { name: `${twin.maker} ${twin.model}`, nothing: isNothingVisible(twin.tell) });
         }
-        byKey.set(key, { label: `${category}: ${item.maker} ${item.model}`, twins });
+        byKey.set(`${keyOf(item.maker)}\0${keyOf(item.model)}`, { label: `${category}: ${item.maker} ${item.model}`, twins });
       }
     }
+    return byKey;
+  }
 
-    const gaps = new Set<string>();
-    for (const a of byKey.values()) {
-      for (const [bKey, abTell] of a.twins.entries()) {
-        if (!isNothingVisible(abTell)) continue;
+  it("says 'nothing visible' in both directions or in neither", () => {
+    const byKey = twinMap();
+    const bad: string[] = [];
+    for (const [aKey, a] of byKey) {
+      for (const [bKey, ab] of a.twins) {
         const b = byKey.get(bKey);
-        if (!b) continue;
-        for (const [cKey, acTell] of a.twins.entries()) {
+        if (ab.nothing && b && !b.twins.get(aKey)?.nothing) bad.push(`${a.label} has nothing visible to ${b.label}, but not back`);
+      }
+    }
+    expect(bad.sort()).toEqual([]);
+  });
+
+  it("gives items with nothing visible between them the same other twins", () => {
+    const byKey = twinMap();
+    const gaps = new Set<string>();
+    for (const [aKey, a] of byKey) {
+      for (const [bKey, ab] of a.twins) {
+        const b = byKey.get(bKey);
+        if (!ab.nothing || !b) continue;
+        for (const [cKey, ac] of a.twins) {
           if (cKey === bKey) continue;
-          const cLabel = byKey.get(cKey)?.label ?? cKey.replace("\0", " ");
-          const bcTell = b.twins.get(cKey);
-          if (bcTell === undefined) {
-            gaps.add(`${b.label} missing twin ${cLabel} (same as ${a.label})`);
-          } else if (isNothingVisible(acTell) ? !isNothingVisible(bcTell) : bcTell !== acTell) {
-            gaps.add(`${b.label} -> ${cLabel} is "${bcTell}", but ${a.label} has "${acTell}"`);
-          }
+          const bc = b.twins.get(cKey);
+          if (!bc) gaps.add(`${b.label} does not name ${ac.name} (${a.label} does)`);
+          else if (bc.nothing !== ac.nothing) gaps.add(`${b.label} and ${a.label} disagree whether ${ac.name} looks different`);
+        }
+        for (const [cKey, bc] of b.twins) {
+          if (cKey !== aKey && !a.twins.has(cKey)) gaps.add(`${a.label} does not name ${bc.name} (${b.label} does)`);
         }
       }
     }
-
     expect([...gaps].sort()).toEqual([]);
+  });
+
+  // Words that start a model name but that a tell may leave out: "iPhone 12" is written "12".
+  const series = /^(?:iPhone|iPad|Instax|Osmo|Galaxy Tab|Galaxy Watch|Galaxy Z|Galaxy|Pixel|MacBook|Surface|ThinkPad|Apple Watch|Watch|Air Jordan|Air Max|Alpha|Gel-|WH-1000|QuietComfort(?= \d))\s*/;
+  // Model names, or their last words, that are also plain words in a tell.
+  const plainWords = new Set(["air", "pro", "mini", "se", "plus", "max", "ultra", "classic", "go", "era", "one", "color", "slim", "original", "solo", "studio", "flex", "high", "mid", "low", "x", "v2", "4"]);
+
+  /** How a tell may write one model: in full, without brackets, or without the series word. */
+  function namesOf(model: string): string[] {
+    const full = model.replace(/\s*\([^)]*\)/g, "").trim();
+    const short = full.replace(series, "");
+    const names = [model, full, short, ...(/^QuietComfort \d/.test(full) ? [`QC${short}`] : [])];
+    return names.filter((name) => name.length > 1 && !plainWords.has(name.toLowerCase()));
+  }
+
+  /** "Gen 2", "2nd gen" and "(2nd generation)" are all "gen 2"; "Mark III" and "Mk3" are "mark 3". */
+  function generationsIn(value: string): string[] {
+    const roman: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7 };
+    const found: string[] = [];
+    for (const m of value.matchAll(/\bgen(?:eration)?\.? ?(\d+)\b|\b(\d+)(?:st|nd|rd|th)[ -]gen(?:eration)?\b|\b(?:mark|mk) ?([ivx]+|\d+)\b/gi)) {
+      const mark = m[3];
+      found.push(mark ? `mark ${roman[mark.toLowerCase()] ?? Number(mark)}` : `gen ${m[1] ?? m[2]}`);
+    }
+    return found;
+  }
+
+  /** The screen or case size in a name, however written: "15-inch", "XPS 15", "14", "41mm". */
+  function sizesIn(category: Category, model: string): string[] {
+    const found = [...model.matchAll(/(\d+(?:\.\d+)?)(?:-inch\b|-in\b|"| ?mm\b)/gi)].map((m) => m[1]!);
+    if (category === "laptop" || category === "tablet") {
+      for (const m of model.matchAll(/(?<!\b(?:gen|mark) )(?<![\w.])(\d{1,2}(?:\.\d)?)(?![\w.])/gi)) {
+        if (Number(m[1]) >= 7 && Number(m[1]) <= 18) found.push(m[1]!);
+      }
+    }
+    return found;
+  }
+
+  it("names no third product in a tell, and no size where both have the same one", () => {
+    const names = new Set<string>();
+    for (const category of expectedCategories) {
+      for (const item of allItemsByCategory.get(category) ?? []) {
+        for (const product of [item, ...(item.twins ?? [])]) for (const name of namesOf(product.model)) names.add(name);
+      }
+    }
+    // Longest first, so "S24 Ultra" is not read as "S24".
+    const escape = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escaped = [...names].sort((a, b) => b.length - a.length).map(escape);
+    // Capitals matter: "switch" and "edge" are words, "Switch" and "Edge" are products.
+    const anyName = new RegExp(`(?<![\\w.+-])(?:${escaped.join("|")})(?![\\w+]|\\.\\d|-(?:inch|in|mm)\\b)`, "g");
+    const aboutSize = /\bsize[ds]?\b|\binch(?:es)?\b|\b(?:is|are) (?:\w+ )?(?:larger|smaller|bigger)\b|\b(?:larger|smaller|bigger) (?:body|screen|display|chassis|footprint)\b/i;
+
+    const bad: string[] = [];
+    for (const category of expectedCategories) {
+      for (const item of allItemsByCategory.get(category) ?? []) {
+        for (const twin of item.twins ?? []) {
+          const pair = `${category}: ${item.maker} ${item.model} -> ${twin.maker} ${twin.model} :: "${twin.tell}"`;
+          const own = new Set([...namesOf(item.model), ...namesOf(twin.model)]);
+          // The pair's own full names are taken out first, so their parts are not read as another product.
+          let rest = twin.tell;
+          for (const name of [...own].sort((a, b) => b.length - a.length)) {
+            rest = rest.replace(new RegExp(`(?<![\\w.])${escape(name)}(?![\\w+])`, "g"), "~");
+          }
+          // "Gen 12" is checked as a generation below, not as the name "12".
+          rest = rest.replace(/\b(?:gen(?:eration)?\.? ?\d+|\d+(?:st|nd|rd|th)[ -]gen(?:eration)?)\b/gi, "~");
+          // A bare number before a unit or a plain noun is a count, not a model.
+          for (const [found] of rest.replace(/\b\d+(?=[ -](?:degrees?|o'clock|lace|hour|eyelets|minutes))/g, "~").matchAll(anyName)) {
+            bad.push(`${pair} names "${found}"`);
+          }
+          const ownGenerations = new Set([...generationsIn(item.model), ...generationsIn(twin.model)]);
+          for (const generation of generationsIn(twin.tell)) {
+            if (!ownGenerations.has(generation)) bad.push(`${pair} names "${generation}"`);
+          }
+          const sizes = sizesIn(category, item.model);
+          if (sizesIn(category, twin.model).some((size) => sizes.includes(size)) && aboutSize.test(twin.tell)) bad.push(`${pair} speaks about size`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

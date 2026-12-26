@@ -324,12 +324,12 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 45",
-        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
       },
       {
         "maker": "Bose",
         "model": "QuietComfort Headphones (2023)",
-        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
       }
     ]
   },
@@ -341,7 +341,7 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 35 II",
-        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
       },
       {
         "maker": "Bose",
@@ -363,7 +363,7 @@
       {
         "maker": "Bose",
         "model": "QuietComfort 35 II",
-        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+        "tell": "The newer pair charges by USB-C; 35 II has a micro-USB port"
       }
     ]
   },
