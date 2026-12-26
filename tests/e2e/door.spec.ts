@@ -123,3 +123,23 @@ test("password page works with only the keyboard", async ({ page }) => {
   await expect(page.getByLabel("Password")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Pricey 2.0" })).toBeVisible();
 });
+
+test.describe("phone touch targets", () => {
+  test.use({ viewport: { width: 402, height: 874 } });
+
+  test("password page controls are at least 44 by 44", async ({ page }) => {
+    await page.goto("/password");
+    await expect(page.getByLabel("Password")).toBeVisible();
+
+    const controls = page.locator("button:visible, input:visible, a:visible");
+    const count = await controls.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+
+    for (let i = 0; i < count; i++) {
+      const box = await controls.nth(i).boundingBox();
+      expect(box, `control ${i}`).not.toBeNull();
+      expect(box!.width, `control ${i} width`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `control ${i} height`).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
