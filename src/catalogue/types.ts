@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { credit, label, problemWith, text } from "./names";
+import { credit, label, problemWith, text, watchCode } from "./names";
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {
@@ -52,8 +52,6 @@ const size = text(24).transform((value, context) => {
 });
 /** A list of allowed answers, and other spellings that mean the same. */
 const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...answers, ...Object.keys(same)]).transform((value) => same[value] ?? value);
-/** Watch references with more digits than a phone number: "310.30.42.50.01.001" (Omega), "T137.407.11.041.00" (Tissot and others). */
-const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d)$/;
 /** Every part has a digit, except a few letters before or after a hyphen ("DW-5600E-1V"). So a web address does not fit. */
 const watchReference = /^(?=.*\d)(?:[a-z]{1,4}-)?[a-z]*\d[a-z0-9]*(?:[-./][a-z]*\d[a-z0-9]*|-[a-z]{1,4})*$/i;
 const versionFields = {

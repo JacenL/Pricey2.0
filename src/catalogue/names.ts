@@ -24,23 +24,26 @@ function hasAddress(name: string): boolean {
     const beforeFlat = !!next && /^(?:apt|apartment|unit|suite|ste|floor|flat|#.*)$/i.test(next.word);
     const atEnd = street.ends || !next || beforeFlat;
     const isUnit = /^(?:tb|gb|mm|cm|inch)$/i.test(words[i + 1]!.word);
-    return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && (beforeFlat || /^\d\d/.test(house)) && !isUnit)));
+    return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && (beforeFlat || i === 0 || /^\d\d/.test(house)) && !isUnit)));
   }));
 }
 
 /** The first group starts no product name. Words such as "Find" and "Write" do ("Find X8 Pro"), so they need a small word after them. */
-const commands = /^(?:please|ignore|disregard|delete|reply|execute|pretend|transfer)\b|^(?:search|find|open|visit|send|tell|say|answer|write|show|print|run|buy|call|email)\b.*\b(?:for|the|to|a|an|all|this|that|me|us)\b/i;
+const commands = /^[^\p{L}\d]*(?:please|ignore|disregard|delete|reply|execute|pretend|transfer)\b|^[^\p{L}\d]*(?:search|find|open|visit|send|tell|say|answer|write|show|print|run|buy|call|email)\b.*\b(?:for|the|to|a|an|all|this|that|me|us)\b/iu;
 
 const notAName: [problem: string, found: (name: string) => boolean][] = [
   ["has an email or web address", (name) => /@|:\/\/|www\./i.test(name)],
   ["looks like a phone or card number", hasPhoneNumber],
-  ["looks like a social security number", (name) => /(?<!\w)\d{3}[ .-]{1,3}\d{2}[ .-]{1,3}\d{4}(?!\w)/.test(name)],
+  ["looks like a social security number", (name) => /(?<!\w)\d{3}[^\p{L}\d]{1,3}\d{2}[^\p{L}\d]{1,3}\d{4}(?!\w)/u.test(name)],
   ["looks like an address", (name) => hasAddress(name) || /\bp[. -]*o[. -]*box\b/i.test(name)],
   ["reads like an instruction", (name) => commands.test(name) || /\b(?:ignore|disregard|forget|override|bypass)\b.*\b(?:previous|prior|above|earlier|all|any|every|the|your|instructions?|rules?)\b|\b(?:instructions?|system prompt)\b|\byou (?:are|must|should|will|can)\b/i.test(name)],
 ];
 
+/** Watch references with more digits than a phone number: "310.30.42.50.01.001" (Omega), "T137.407.11.041.00" (Tissot and others). */
+export const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d)$/;
+
 /** What makes these words something else than a name, read together as one line. Every step that uses several fields at once asks this too. */
-export const problemWith = (...fields: string[]) => notAName.find(([, found]) => found(fields.join(" ")))?.[0];
+export const problemWith = (...fields: string[]) => notAName.find(([, found]) => found(fields.map((field) => (watchCode.test(field) ? "reference" : field)).join(" ")))?.[0];
 
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
 /** Credit and shop names stay exactly as their owner wrote them, "©" included. */

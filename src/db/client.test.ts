@@ -4,7 +4,8 @@ import { neonDb, withoutAddress } from "./client";
 
 const broken = [
   "postgres://user:hidden-word@db.example.com:99999/x", "postgres://user:hidden-word@", "postgres://user:hidden-word@db.example.com", "postgres://hidden-word@db.example.com/x",
-  "https://user:hidden-word@db.example.com/x", "hidden-word", "",
+  "https://user:hidden-word@db.example.com/x", "hidden-word", "", "postgres://a user:hidden-word@db.example.123/x", "postgres://user:hidden-word@db.example.123/x", "postgres://user:hidden-word @db.example.com/x",
+  "postgres://user:hidden-word@db.example.com/x\n",
 ];
 
 it.each(broken)("refuses the address %j without repeating it", async (url) => {
