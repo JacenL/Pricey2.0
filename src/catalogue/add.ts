@@ -159,11 +159,15 @@ function readPrice(raw: unknown, { category, today, rules, fields }: PriceRules)
   // The rules look only at the site of a link. One of each is enough, and every site is checked in batches that fit the limit.
   const links = [...new Map(readable.map((link) => [new URL(link).hostname, link])).values()];
   const groups = links.length > 18 ? Array.from({ length: Math.ceil(links.length / 18) }, (_, i) => links.slice(i * 18, (i + 1) * 18)) : [links];
+  // Links that stand in for unreadable ones must be of sites that the file does not name itself.
+  let free = 0;
+  while (readable.some((link) => new URL(link).hostname.includes(`-${free}.invalid`))) free += 1;
+  const standIn = (name: string) => `https://${name}-${free}.invalid/`;
   const lowest = categories[category ?? "other"].dollars[0] * 100;
   const bases = values.basis ? [values.basis] : values.condition === "new" ? ["retail"] : values.condition ? ["listings", "guides"] : ["retail", "listings", "guides"];
   const kindestFor = (chunk: string[], i: number) => ({
-    currency: "USD", sourceName: "Unknown", evidenceCount: 1_000_000, provider: "auto.dev", pricedOn: today, sourceUrl: "https://one.invalid/",
-    moreSourceUrls: i === 0 && given.length > 0 && readable.length === given.length ? chunk : [...chunk, "https://two.invalid/", "https://three.invalid/"],
+    currency: "USD", sourceName: "Unknown", evidenceCount: 1_000_000, provider: "auto.dev", pricedOn: today, sourceUrl: standIn("one"),
+    moreSourceUrls: i === 0 && given.length > 0 && readable.length === given.length ? chunk : [...chunk, standIn("two"), standIn("three")],
     lowCents: values.highCents ?? lowest, highCents: values.lowCents ?? lowest,
   });
   const firstAttempts = bases.map((basis) => rules.safeParse({ ...kindestFor(groups[0]!, 0), condition: basis === "retail" ? "new" : "used", ...values, basis }));
@@ -266,7 +270,10 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     const line = wordsInput.safeParse(words);
     if (words !== undefined && line.error) refuse(part, `words ${sentence(line.error.issues)}`);
     if (line.data && entry.name) {
-      if (beginsWith(line.data, label)) entry.words = line.data;
+      // The numbers belong to the words in the file, so those must be the ones that are saved. Only spaces make no difference to the model.
+      const bare = (text: unknown) => String(text).replace(/\s+/g, "");
+      if (bare(line.data) !== bare(words)) refuse(part, `words must be written as "${line.data}", and nameFingerprint made from that.`);
+      else if (beginsWith(line.data, label)) entry.words = line.data;
       else refuse(part, `words must be "${label}", or begin with it and a comma.`);
     }
     const { vector, problem } = readNumbers(nameFingerprint);
@@ -348,8 +355,14 @@ async function load(db: Db, { name, pictures, twins }: Entry): Promise<Saved> {
       'twins', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'maker', l.maker, 'model', l.model, 'key', l.maker_key || ' ' || l.model_key)), '[]')
         from jsonb_array_elements($4::text::jsonb) t join looks l on l.maker_key = name_key(t ->> 'maker') and l.model_key = name_key(t ->> 'model'))
     ) as saved`, [name!.maker, name!.model, (pictures ?? []).map(({ sha256 }) => sha256), JSON.stringify((twins ?? []).map(bareName))]);
+  // The database's own numbers are checked by `parsers`, but not those inside such an answer.
+  if (hasTooLarge(row!.saved)) throw new Error("A number in the database is too large to read exactly");
   return row!.saved;
 }
+
+/** Whether a whole number in here is too large for JavaScript, so two IDs could look like one. */
+const hasTooLarge = (value: unknown): boolean =>
+  typeof value === "number" ? Number.isInteger(value) && !Number.isSafeInteger(value) : typeof value === "object" && value !== null && Object.values(value).some(hasTooLarge);
 
 /** Saves one row. With "id" as the last word it gives back the ID. */
 async function insert(db: Db, table: string, row: Record<string, unknown>, back: "id" | "null" = "null"): Promise<number> {
@@ -490,7 +503,7 @@ async function checkItem(db: Db, entry: Entry, report: Report) {
   for (const sha of entry.wrongPictures) {
     const part = `${label}, ${pictureName(sha)}`;
     if (pictures.some(({ sha256 }) => sha256 === sha)) report.removed.push(part);
-    else refused.push(`${part}: Is not saved for this item.`);
+    else refused.push(`${part}: Is not saved for this item. If an earlier run removed it, take it out of wrongPictures.`);
   }
   if (entry.wrongPictures.length > 0) await db.query("delete from reference_pictures where look_id = $1 and sha256 = any($2::text[])", [look.id, entry.wrongPictures]);
 

@@ -2829,3 +2829,39 @@ describe("what is saved counts too", () => {
     expect(stdout.trim().split("\n")).toEqual(Array(5).fill("needs words, or a maker, a model and a known category"));
   });
 });
+
+describe("the file and the database are read exactly", () => {
+  it("confirms nothing when an ID is too large to tell from the next one", async () => {
+    await db.query("insert into looks (id, category, maker, model) overriding system value values (9007199254740992, 'other', 'Acme', 'Beta'), (9007199254740993, 'other', 'Acme', 'Gamma')");
+    const { refused } = await checkItems(db, [{ category: "other", maker: "Acme", model: "Gamma", twins: null, versions: [] }], TODAY);
+    expect(refused[1]).toContain("A number in the database is too large to read exactly");
+  });
+
+  it("refuses words that would be saved differently from what their numbers were made from", async () => {
+    const item = (words: string) => ({ category: "phone", maker: "Acme", model: "Beta™", twins: null, versions: [], words, nameFingerprint: unitVector(3) });
+    for (const words of ["Acme Beta™, phone", "Acme Beta, ｐhone", "Acme Beta, phone®"]) {
+      const { refused } = await addItems(db, [item(words)], TODAY);
+      expect(refused, words).toHaveLength(2);
+      expect(refused[1]).toContain('words must be written as "Acme Beta, phone"');
+    }
+    expect((await addItems(db, [item("Acme Beta, phone")], TODAY)).refused).toEqual([]);
+  });
+
+  it("says what to do when an earlier run already removed the wrong picture, and changes nothing", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    const file = [goodItem({ pictures: [], wrongPictures: [goodPicture(0).sha256] })];
+    expect((await checkItems(db, file, TODAY)).removed).toHaveLength(1);
+    const { refused } = await checkItems(db, file, TODAY);
+    expect(refused).toHaveLength(2);
+    expect(refused[1]).toContain("Is not saved for this item. If an earlier run removed it, take it out of wrongPictures.");
+  });
+
+  it("finds only the real fault of a price, whatever sites the file names", async () => {
+    for (const site of ["one", "two", "one-0", "two-0", "three-0", "one-1", "www.one-0"]) {
+      const price = goodPrice({ basis: "guides", evidenceCount: 2, lowCents: 50_000, sourceUrl: "http://example.com/", moreSourceUrls: [`https://${site}.invalid/`] });
+      const { refused } = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [price] }] })], TODAY);
+      expect(refused, site).toHaveLength(2);
+      expect(refused[1], site).toMatch(/sourceUrl must be an https link to a website\.$/);
+    }
+  });
+});
