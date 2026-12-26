@@ -63,9 +63,12 @@ const word = new RegExp(String.raw`^(?:${piece}(?:[-/']${piece})*[+.!%-]?|(?:\p{
 /** Brackets hold words, years or a small number ("Phone (2)"), never an area code. */
 const bracket = new RegExp(String.raw`\(((?=[^()]*\p{L})[^()]+|${year}(?:-${year})?|\d{1,2})\)`, "gu");
 
+/** Products sold in the US have a name in Latin letters. Letters of other alphabets can look the same, which would hide a look-alike. The database checks this too. */
+const isLatin = (name: string) => /^[ -~]*$/.test(name.normalize("NFKD").replace(/[\u0300-\u036fαΑβΒμØøŁłĐđßÆæŒœ]/g, ""));
+
 function isLabel(name: string, maxWords: number, maker: boolean): boolean {
   const words = name.replace(bracket, "$1").replace(/[,:](?= )/g, "").split(" ");
-  if (words.length > maxWords || !words.every((part) => word.test(part))) return false;
+  if (words.length > maxWords || !words.every((part) => word.test(part)) || !isLatin(name)) return false;
   // A number alone can be a model ("550", "911 (2019-2024)"), but not a maker, and several numbers are neither.
   const rest = name.replace(years, "").trim();
   return /\p{L}/u.test(rest) || (!maker && /^\S+$/.test(rest));

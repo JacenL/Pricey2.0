@@ -7,23 +7,30 @@ create extension if not exists vector;
 create function public.name_key(name text) returns text
 language plpgsql immutable strict parallel safe as $$
 declare
-  k text := lower(normalize(translate(name, '™®©', ''), NFKD));
+  k text := regexp_replace(normalize(translate(name, '™®©', ''), NFKD), '[\u0300-\u036f]', '', 'g'); -- accents
 begin
-  k := regexp_replace(k, '[\u0300-\u036f]', '', 'g'); -- accents
+  -- Letters with one plain spelling: "Sony α7" is "Sony a7". Any other letter stays, and is_plain refuses the name.
+  k := replace(replace(replace(translate(k, 'αΑβΒμØøŁłĐđ', 'aabbuoolldd'), 'ß', 'ss'), 'Æ', 'ae'), 'æ', 'ae');
+  k := lower(replace(replace(k, 'Œ', 'oe'), 'œ', 'oe'));
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
+  k := replace(regexp_replace(k, '(?<=[0-9])\s*''\s*(?=[0-9])', ' ', 'g'), '''', ''); -- "1'07" is "1 07", and "Levi's" is "Levis"
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
   -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
   -- up only before a code ("WH- 1000XM5", but not a small number or a year: "Model O- 2023") and after a digit ("M4- Pro", "5 - Digital").
   k := regexp_replace(k, '(?<=[0-9])(\s+-\s*|-\s+)(?=([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))', '~', 'g'); -- "Model 3- 2023" is not "Model 3 2023"
   k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?!([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
-  k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
+  k := regexp_replace(k, '(?<=[[:alnum:]])-(?=[[:alnum:]])', '', 'g');
   return translate(regexp_replace(k, '\s+', '', 'g'), '~', '-');
 end $$;
 
--- For warnings only: also the same without hyphens, and wherever the maker ends and the model begins. One warning too many is safe.
+-- A letter or digit, and nothing outside plain English letters, digits and marks. Letters of other alphabets that look the same would hide a look-alike.
+create function public.is_plain(key text) returns boolean
+language sql immutable strict parallel safe as $$ select key ~ '^[!-~]*[a-z0-9][!-~]*$' $$;
+
+-- For warnings only: letters and digits, whatever the marks are and wherever the maker ends. One warning too many is safe.
 create function public.loose_key(maker text, model text) returns text
-language sql immutable strict parallel safe as $$ select translate(public.name_key(maker) || public.name_key(model), '-_', '') $$;
+language sql immutable strict parallel safe as $$ select regexp_replace(public.name_key(maker) || public.name_key(model), '[^a-z0-9]', '', 'g') $$;
 
 -- Written as JSON, so a value can never be read as another field.
 create function public.version_key(details jsonb) returns text
@@ -72,8 +79,8 @@ create table looks (
     ('phone', 'laptop', 'tablet', 'keyboard', 'headphones', 'console', 'camera', 'watch', 'sneaker', 'car', 'other')),
   maker text not null check (length(maker) <= 60 and not public.has_contact(maker)),
   model text not null check (length(model) <= 120 and not public.has_contact(model)),
-  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
-  model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
+  maker_key text not null generated always as (public.name_key(maker)) stored check (public.is_plain(maker_key)),
+  model_key text not null generated always as (public.name_key(model)) stored check (public.is_plain(model_key)),
   loose_key text not null generated always as (public.loose_key(maker, model)) stored, -- to compare with outside_twins
   created_at timestamptz not null default now(),
   checked_at timestamptz,       -- someone confirmed the name; empty means discovered
@@ -99,7 +106,7 @@ create table versions (
   details jsonb not null default '{}'
     check (jsonb_typeof(details) = 'object' and not jsonb_path_exists(details, 'strict $.* ? (@.type() != "string")'))
     check (not public.has_contact(details::text)),
-  details_key text not null generated always as (public.version_key(details)) stored,
+  details_key text not null generated always as (public.version_key(details)) stored check (details_key ~ '^[ -~]*$'),
   created_at timestamptz not null default now(),
   checked_at timestamptz,
   unique (look_id, details_key)
@@ -145,8 +152,8 @@ create table outside_twins (
   look_id bigint not null references looks on delete cascade,
   maker text not null check (length(maker) <= 60 and not public.has_contact(maker)),
   model text not null check (length(model) <= 120 and not public.has_contact(model)),
-  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
-  model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
+  maker_key text not null generated always as (public.name_key(maker)) stored check (public.is_plain(maker_key)),
+  model_key text not null generated always as (public.name_key(model)) stored check (public.is_plain(model_key)),
   loose_key text not null generated always as (public.loose_key(maker, model)) stored,
   source_url text not null check (public.is_web_link(source_url)),
   primary key (look_id, maker_key, model_key)

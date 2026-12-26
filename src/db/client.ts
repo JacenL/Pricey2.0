@@ -8,7 +8,7 @@ export const withoutAddress = (message: string) => message.replace(/postgres(ql)
 
 /** Only plain characters, because the package and fetch repeat the whole address when they cannot read it. */
 const part = String.raw`(?:[\w.~-]|%[0-9a-f]{2})+`;
-const address = new RegExp(String.raw`^postgres(?:ql)?://${part}:${part}@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d{1,5})?/${part}(?:\?(?:[=&]|${part})*)?$`, "i");
+const address = new RegExp(String.raw`^postgres(?:ql)?://${part}:${part}@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d{1,5})?/${part}(?:\?(?:[\w.~=&-]|%[0-9a-f]{2})*)?$`, "i");
 const isAddress = (url: string) => address.test(url) && !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:"));
 
 export function neonDb(url: string): Db {

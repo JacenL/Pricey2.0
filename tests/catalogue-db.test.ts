@@ -40,12 +40,21 @@ const known = async () => Object.fromEntries((await db.query<{ model: string; tw
 describe("names", () => {
   const key = async (name: string) => (await db.query<{ key: string }>("select name_key($1) as key", [name]))[0]!.key;
 
-  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["WH-1000XM5", "WH- 1000XM5"], ["M4-Pro", "M4- Pro"], ["F-150", "F- 150"], ["Citroën C3", "Citroen C3"], ["MX Master™ 3S", "MX Master 3S"], ["iPhone SE (3rd generation)", "iPhone SE 3rd generation"], ["Dr. Martens", "Dr Martens"], ["No. 5", "No.5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"]])("treats %j and %j as the same", async (a, b) => {
+  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["WH-1000XM5", "WH- 1000XM5"], ["M4-Pro", "M4- Pro"], ["F-150", "F- 150"], ["Citroën C3", "Citroen C3"], ["MX Master™ 3S", "MX Master 3S"], ["iPhone SE (3rd generation)", "iPhone SE 3rd generation"], ["Dr. Martens", "Dr Martens"], ["No. 5", "No.5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"], ["Air Force 1 '07", "Air Force 1'07"], ["Air Force 1 ’07", "Air Force 1 07"], ["Sony α7 IV", "SONY a7 IV"], ["Søren Æ1", "Soren AE1"], ["Weiß 2", "WEISS 2"]])("treats %j and %j as the same", async (a, b) => {
     expect(await key(a)).toBe(await key(b));
   });
 
-  it.each([["Galaxy S24", "Galaxy S24+"], ["Model O", "Model O-"], ["Model O Wireless", "Model O- Wireless"], ["Series 1 2", "Series 12"], ["Quest 2.5", "Quest 25"], ["Model O-", "Model O Wireless"], ["Galaxy S24+", "Galaxy S24 5G"], ["13 (2023)", "132023"], ["911 GT3", "911 GT3 RS"]])("keeps %j and %j apart", async (a, b) => {
+  it.each([["Galaxy S24", "Galaxy S24+"], ["Model O", "Model O-"], ["Model O Wireless", "Model O- Wireless"], ["Series 1 2", "Series 12"], ["Quest 2.5", "Quest 25"], ["Model O-", "Model O Wireless"], ["Galaxy S24+", "Galaxy S24 5G"], ["13 (2023)", "132023"], ["911 GT3", "911 GT3 RS"], ["Air Force 1 '07", "Air Force 107"]])("keeps %j and %j apart", async (a, b) => {
     expect(await key(a)).not.toBe(await key(b));
+  });
+
+  it.each(["ΑΤΛΑΣ", "ατλας", "Аcme", "ΜacBook", "無印良品", "7 段", "Сокол", "Acme\u200b", "\u0131Pod"])("refuses %j, because letters of other alphabets can hide a look-alike", async (name) => {
+    const look = await addLook("Acme", "One");
+    await expect(addLook(name, "Two")).rejects.toThrow("check");
+    await expect(addLook("Acme", name)).rejects.toThrow("check");
+    await expect(addVersion(look, { chip: name })).rejects.toThrow("check");
+    await expect(addOutsideTwin(look, name, "Two")).rejects.toThrow("check");
+    await expect(addOutsideTwin(look, "Acme", name)).rejects.toThrow("check");
   });
 
   it("does not save the same look twice under another spelling", async () => {
@@ -273,7 +282,7 @@ it("returns similar names for checking without merging distinct looks", async ()
 it("stores every kind of name the app accepts, and finds it again under other spellings", async () => {
   for (const [maker, model, other] of [
     ["be quiet!", "Dark Mount", "Be Quiet dark mount"], ["G.Skill", "Trident Z5", "g.skill trident-z5"], ["Acme", "Zelda: Tears", "ACME zelda tears"], ["Acme", "Prius (2023–2025)", "acme prius 2023-2025"],
-    ["Sony", "α7 IV", "SONY Α7 iv"], ["無印良品", "7 段", "無印良品 7段"], ["Сокол", "Zenit 3", "сокол zenit3"], ["Acme", "550", "acme 550"], ["Acme", "V4 75%", "acme v4 75%"], ["Citroën", "C3", "citroen C3"],
+    ["Sony", "α7 IV", "SONY Α7 iv"], ["MUJI", "7 Dan", "muji 7dan"], ["Sokół", "Zenit 3", "SOKOL zenit3"], ["Acme", "550", "acme 550"], ["Acme", "V4 75%", "acme v4 75%"], ["Citroën", "C3", "citroen C3"],
   ] as const) {
     expect(lookInput.safeParse({ category: "other", maker, model }).success, model).toBe(true);
     const id = await addLook(maker, model);
@@ -357,7 +366,7 @@ describe("a check covers exactly what was checked", () => {
     expect(await known()).toEqual({ One: "unknown", Two: "unknown" });
   });
 
-  it.each([["Acme-", "X5", "Acme-", "X-5"], ["Acme", "Pro X", "Acme Pro", "X"], ["Acme", "910-005620", "Acme", "910005620"], ["ACME", "Café 2", "acme", "Cafe (2)"]])("warns too when the twin %j %j is saved as %j %j", async (maker, model, savedMaker, savedModel) => {
+  it.each([["Acme-", "X5", "Acme-", "X-5"], ["Acme", "Pro X", "Acme Pro", "X"], ["Acme", "910-005620", "Acme", "910005620"], ["ACME", "Café 2", "acme", "Cafe (2)"], ["Acme", "Force 1 '07", "Acme", "Force 1'07"], ["Acme", "S24+", "Acme", "S24 +"], ["Acme", "2.5/3", "Acme", "2 5 3"], ["Acme", "α7", "Acme", "A7"]])("warns too when the twin %j %j is saved as %j %j", async (maker, model, savedMaker, savedModel) => {
     await addOutsideTwin(look, maker, model);
     const saved = await addLook(savedMaker, savedModel);
     await addPrice(await addVersion(saved));
