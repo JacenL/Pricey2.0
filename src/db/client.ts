@@ -2,6 +2,8 @@ import { neon, types } from "@neondatabase/serverless";
 
 /** The one way the app talks to Postgres, so tests can use a small database in memory. */
 export type Db = { query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Row[]> };
+export type Step = [text: string, params?: unknown[]];
+export type WritingDb = Db & { together<Row = Record<string, unknown>>(steps: Step[]): Promise<Row[][]> };   // all or nothing
 
 const wholeNumber = (text: string) => {
   const number = Number(text);
@@ -25,7 +27,14 @@ const part = String.raw`(?:[\w.~-]|%[0-9a-f]{2})+`;
 const address = new RegExp(String.raw`^postgres(?:ql)?://${part}:${part}@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d{1,5})?/${part}(?:\?(?:[\w.~=&-]|%[0-9a-f]{2})*)?$`, "i");
 const isAddress = (url: string) => address.test(url) && !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:"));
 
-export function neonDb(url: string): Db {
+/** A new error with the cleaned message and Postgres's own code. Every other field of the old one may repeat the address. */
+function cleanError(error: unknown): Error {
+  const { message, code } = error as { message?: unknown; code?: unknown };
+  const clean = new Error(withoutAddress(typeof message === "string" ? message : "The database did not answer"));
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? Object.assign(clean, { code }) : clean;
+}
+
+export function neonDb(url: string): WritingDb {
   if (!isAddress(url)) throw new Error("The database address is not valid");
   const sql = neon(url);
   return {
@@ -33,10 +42,15 @@ export function neonDb(url: string): Db {
       try {
         return (await sql.query(text, params, reading)) as Row[]; // the package ignores "types" given to neon() itself
       } catch (error) {
-        // A new error with the cleaned message and Postgres's own code. Every other field of the old one may repeat the address.
-        const { message, code } = error as { message?: unknown; code?: unknown };
-        const clean = new Error(withoutAddress(typeof message === "string" ? message : "The database did not answer"));
-        throw typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? Object.assign(clean, { code }) : clean;
+        throw cleanError(error);
+      }
+    },
+    together: async <Row>(steps: Step[]) => {
+      if (steps.length === 0) return [];
+      try {
+        return (await sql.transaction(steps.map(([text, params = []]) => sql.query(text, params, reading)), reading)) as Row[][];
+      } catch (error) {
+        throw cleanError(error);
       }
     },
   };

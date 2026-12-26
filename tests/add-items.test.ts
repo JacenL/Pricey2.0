@@ -1,0 +1,1064 @@
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { addItems, checkItems, formatReport } from "@/catalogue/add";
+import type { WritingDb } from "@/db/client";
+import { testDb } from "./test-db";
+
+const run = promisify(execFile);
+const TODAY = "2026-12-25";
+
+const unitVector = (direction: number) => Array.from({ length: 512 }, (_, i) => (i === direction ? 1 : 0));
+
+const goodPrice = (overrides: Record<string, unknown> = {}) => ({
+  condition: "used",
+  currency: "USD",
+  lowCents: 45_000,
+  highCents: 55_000,
+  basis: "listings",
+  evidenceCount: 5,
+  sourceUrl: "https://example.com/iphone-15-pro",
+  sourceName: "Example Market",
+  moreSourceUrls: [],
+  provider: "web",
+  pricedOn: "2026-12-20",
+  ...overrides,
+});
+
+const goodPicture = (direction = 0, overrides: Record<string, unknown> = {}) => ({
+  url: `https://example.com/pic-${direction}.jpg`,
+  credit: "Demo Photo",
+  sha256: (direction + 1).toString(16).padStart(64, "0"),
+  width: 800,
+  height: 600,
+  fingerprint: unitVector(direction),
+  ...overrides,
+});
+
+const goodItem = (overrides: Record<string, unknown> = {}) => ({
+  category: "phone",
+  maker: "Apple",
+  model: "iPhone 15 Pro",
+  twins: [],
+  versions: [
+    {
+      details: { storage: "256 GB" },
+      prices: [goodPrice()],
+    },
+  ],
+  pictures: [goodPicture(0)],
+  ...overrides,
+});
+
+let db: WritingDb;
+beforeAll(async () => {
+  db = await testDb();
+});
+beforeEach(async () => {
+  await db.query("truncate looks, look_twins cascade");
+});
+
+describe("addItems", () => {
+  it("adds a good item with version, price, picture and fingerprint", async () => {
+    const report = await addItems(db, [goodItem()], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.added).toEqual(
+      expect.arrayContaining([
+        "Apple iPhone 15 Pro",
+        "Apple iPhone 15 Pro, 256 GB",
+        "Apple iPhone 15 Pro, 256 GB, used price",
+        "Apple iPhone 15 Pro, picture",
+      ]),
+    );
+    expect(await db.query("select count(*)::int as n from looks where checked_at is null")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+  });
+
+  it("refuses a bad name and skips the whole item, while saving other good items", async () => {
+    const report = await addItems(
+      db,
+      [
+        goodItem({ maker: "demo@example.invalid", model: "Bad Phone" }),
+        goodItem({ maker: "Apple", model: "iPhone 15 Pro" }),
+      ],
+      TODAY,
+    );
+    expect(report.refused.length).toBeGreaterThanOrEqual(1);
+    expect(report.refused.some((r) => r.includes("Bad Phone") || r.includes("demo@example.invalid"))).toBe(true);
+    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Apple", model: "iPhone 15 Pro" }]);
+  });
+
+  it("refuses only each bad part (version, price, twin, picture) and saves the rest", async () => {
+    const item = goodItem({
+      twins: [
+        { maker: "Samsung", model: "Galaxy S24 Ultra" }, // missing sourceUrl for outside twin
+      ],
+      versions: [
+        { details: { memory: "8 GB" }, prices: [goodPrice()] }, // wrong field for phone
+        {
+          details: { storage: "128 GB" },
+          prices: [
+            goodPrice({ pricedOn: "2027-01-01" }), // future date
+            goodPrice({ condition: "new", basis: "retail", evidenceCount: 1, lowCents: 99_900, highCents: 99_900 }),
+          ],
+        },
+      ],
+      pictures: [
+        goodPicture(0, { url: "http://example.com/insecure.jpg" }), // http not https
+        goodPicture(1, { fingerprint: [0, 0, 0] }), // bad fingerprint
+        goodPicture(2),
+      ],
+    });
+    const report = await addItems(db, [item], TODAY);
+    expect(report.refused).toHaveLength(5);
+    expect(report.refused.some((r) => r.includes("version") && r.includes("memory"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("price") && r.includes("pricedOn") && r.includes("future"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("picture") && r.includes("url") && r.includes("https"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("picture") && r.includes("fingerprint"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Galaxy S24 Ultra") && r.includes("source link"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+  });
+
+  it("refuses unknown fields", async () => {
+    const report = await addItems(db, [goodItem({ extraField: "nope" })], TODAY);
+    expect(report.refused).toHaveLength(1);
+    expect(report.refused[0]).toContain("extraField");
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+  });
+
+  it("leaves nothing behind when a failure happens in the middle of saving an item", async () => {
+    const failingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => db.together([...steps, ["select 1 / 0"]]),
+    };
+    const report = await addItems(failingDb, [goodItem()], TODAY);
+    expect(report.refused.length).toBe(1);
+    expect(report.added).toEqual([]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 0 }]);
+  });
+
+  it("reports unchanged when running the same file twice", async () => {
+    const first = await addItems(db, [goodItem()], TODAY);
+    expect(first.refused).toEqual([]);
+    expect(first.added.length).toBeGreaterThan(0);
+
+    const second = await addItems(db, [goodItem()], TODAY);
+    expect(second.refused).toEqual([]);
+    expect(second.added).toEqual([]);
+    expect(second.refreshed).toEqual([]);
+    expect(second.unchanged).toEqual(
+      expect.arrayContaining([
+        "Apple iPhone 15 Pro",
+        "Apple iPhone 15 Pro, 256 GB",
+        "Apple iPhone 15 Pro, 256 GB, used price",
+        "Apple iPhone 15 Pro, picture",
+      ]),
+    );
+  });
+
+  it("replaces a price when a newer date arrives (unchecked) and refuses an older or same-date different price", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    await checkItems(db, [goodItem()], TODAY);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+
+    // Older date with different amount -> refused
+    const older = await addItems(
+      db,
+      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 40_000, pricedOn: "2026-12-19" })] }] })],
+      TODAY,
+    );
+    expect(older.refused).toHaveLength(1);
+    expect(older.refused[0]).toContain("used price");
+    expect(older.refused[0]).toContain("same or a newer date");
+    expect(older.refreshed).toEqual([]);
+
+    // Same date with different amount -> refused
+    const same = await addItems(
+      db,
+      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 40_000, pricedOn: "2026-12-20" })] }] })],
+      TODAY,
+    );
+    expect(same.refused).toHaveLength(1);
+    expect(same.refused[0]).toContain("used price");
+    expect(same.refreshed).toEqual([]);
+
+    // Newer date -> refreshed, unchecked, no longer in known_looks
+    const newer = await addItems(
+      db,
+      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }] })],
+      TODAY,
+    );
+    expect(newer.refused).toEqual([]);
+    expect(newer.refreshed).toEqual(["Apple iPhone 15 Pro, 256 GB, used price"]);
+    expect(await db.query("select low_cents, priced_on, checked_at from prices")).toEqual([
+      { low_cents: 42_000, priced_on: "2026-12-22", checked_at: null },
+    ]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+  });
+
+  it("refuses an existing item if the category differs", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    const report = await addItems(db, [goodItem({ category: "tablet" })], TODAY);
+    expect(report.refused.length).toBe(1);
+  });
+
+  it("handles similar names with and without different", async () => {
+    await addItems(
+      db,
+      [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] })],
+      TODAY,
+    );
+
+    const withoutDiff = await addItems(
+      db,
+      [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", versions: [], pictures: [] })],
+      TODAY,
+    );
+    expect(withoutDiff.refused.length).toBe(1);
+    expect(withoutDiff.refused[0]).toContain("Model O Wireless");
+
+    const withDiff = await addItems(
+      db,
+      [
+        goodItem({
+          maker: "Glorious",
+          model: "Model O- Wireless",
+          category: "other",
+          different: ["Glorious Model O Wireless"],
+          versions: [],
+          pictures: [],
+        }),
+      ],
+      TODAY,
+    );
+    expect(withDiff.refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 2 }]);
+  });
+
+  it("saves twins in the same file with smaller ID first, and outside twins only with a link", async () => {
+    const a = goodItem({
+      maker: "Apple",
+      model: "iPhone 15 Pro",
+      twins: [
+        { maker: "Apple", model: "iPhone 14 Pro" },
+        { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" },
+        { maker: "Google", model: "Pixel 8 Pro" }, // missing sourceUrl -> refused
+      ],
+      pictures: [goodPicture(0)],
+    });
+    const b = goodItem({
+      maker: "Apple",
+      model: "iPhone 14 Pro",
+      twins: [{ maker: "Apple", model: "iPhone 15 Pro" }],
+      pictures: [goodPicture(1)],
+    });
+    const report = await addItems(db, [a, b], TODAY);
+    expect(report.refused).toHaveLength(1);
+    expect(report.refused[0]).toContain("Pixel 8 Pro");
+    expect(report.refused[0]).toContain("source link");
+    expect(await db.query("select count(*)::int as n from look_twins where look_id < twin_id")).toEqual([{ n: 1 }]);
+    expect(await db.query("select maker, model from outside_twins")).toEqual([{ maker: "Samsung", model: "Galaxy S24" }]);
+  });
+
+  it("refuses duplicate version, price or picture within the same item and saves the rest", async () => {
+    const item = goodItem({
+      versions: [
+        {
+          details: { storage: "256 GB" },
+          prices: [goodPrice(), goodPrice({ lowCents: 40_000 })],
+        },
+        {
+          details: { storage: "256GB" },
+          prices: [goodPrice()],
+        },
+      ],
+      pictures: [goodPicture(0), goodPicture(0, { url: "https://example.com/dup.jpg" })],
+    });
+    const report = await addItems(db, [item], TODAY);
+    expect(report.refused).toHaveLength(3);
+    expect(report.refused.some((r) => r.includes("used price") && r.includes("twice"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("256 GB") && r.includes("twice"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("picture") && r.includes("twice"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+  });
+
+  it("clears the look check when a new picture is added to a checked item", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    await checkItems(db, [goodItem()], TODAY);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+
+    const addPic = await addItems(db, [goodItem({ pictures: [goodPicture(0), goodPicture(1)] })], TODAY);
+    expect(addPic.refused).toEqual([]);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+  });
+
+  it("refuses only the failing item when a database query outside together throws", async () => {
+    let calls = 0;
+    const flakyDb: WritingDb = {
+      query: async <Row>(text: string, params?: unknown[]) => {
+        if (text.includes("similar_looks") && calls++ === 0) throw new Error("postgres://u:secret@h/db failed");
+        return db.query<Row>(text, params);
+      },
+      together: db.together,
+    };
+    const report = await addItems(
+      flakyDb,
+      [goodItem({ maker: "Apple", model: "iPhone 15 Pro" }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] })],
+      TODAY,
+    );
+    expect(report.refused).toHaveLength(1);
+    expect(report.refused[0]).toContain("iPhone 15 Pro");
+    expect(report.refused[0]).not.toContain("secret");
+    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Google", model: "Pixel 9" }]);
+  });
+});
+
+describe("checkItems", () => {
+  it("checks an item with matching facts so it appears in known_looks", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    const report = await checkItems(db, [goodItem()], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.checked).toEqual(
+      expect.arrayContaining([
+        "Apple iPhone 15 Pro",
+        "Apple iPhone 15 Pro, 256 GB",
+        "Apple iPhone 15 Pro, 256 GB, used price",
+        "Apple iPhone 15 Pro, twins check",
+      ]),
+    );
+    expect(await db.query("select maker, model, twins from known_looks")).toEqual([
+      { maker: "Apple", model: "iPhone 15 Pro", twins: "none" },
+    ]);
+  });
+
+  it("refuses a price with changed facts and does not set twins_checked_at when twins is null or mismatched", async () => {
+    await addItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }] })], TODAY);
+
+    const report = await checkItems(
+      db,
+      [
+        goodItem({
+          twins: null,
+          versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 44_000 })] }],
+        }),
+      ],
+      TODAY,
+    );
+    expect(report.refused).toHaveLength(1);
+    expect(report.refused[0]).toContain("used price");
+    expect(report.refused[0]).toContain("different facts");
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
+
+    // Mismatched twins array
+    const mismatch = await checkItems(db, [goodItem({ twins: [] })], TODAY);
+    expect(mismatch.refused).toHaveLength(1);
+    expect(mismatch.refused[0]).toContain("twins check");
+    expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("refuses checking an unchecked look when pictures are missing, extra, or have a different link", async () => {
+    await addItems(db, [goodItem({ pictures: [goodPicture(0)] })], TODAY);
+
+    const missing = await checkItems(db, [goodItem({ pictures: [] })], TODAY);
+    expect(missing.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+
+    const extra = await checkItems(db, [goodItem({ pictures: [goodPicture(0), goodPicture(1)] })], TODAY);
+    expect(extra.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+
+    const wrongLink = await checkItems(db, [goodItem({ pictures: [goodPicture(0, { url: "https://example.com/other.jpg" })] })], TODAY);
+    expect(wrongLink.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+  });
+
+  it("deletes wrongPictures before checking the look and lists them in removed", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+    await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+
+    const report = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [pic1.sha256] })], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.removed).toEqual([`Apple iPhone 15 Pro, picture ${pic1.sha256.slice(0, 8)}`]);
+    expect(formatReport(report)).toContain("Removed (1):");
+    expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: pic0.sha256 }]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+    expect(await db.query("select maker, model from known_looks")).toEqual([{ maker: "Apple", model: "iPhone 15 Pro" }]);
+  });
+
+  it("refuses wrongPictures that are not saved for this item or also listed in pictures", async () => {
+    const pic0 = goodPicture(0);
+    const unknownSha = "f".repeat(64);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    const missing = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [unknownSha] })], TODAY);
+    expect(missing.removed).toEqual([]);
+    expect(missing.refused).toHaveLength(2);
+    expect(missing.refused[1]).toContain("invalid or contradictory");
+    expect(missing.refused[0]).toContain(unknownSha.slice(0, 8));
+    expect(missing.refused[0]).toContain("not saved");
+
+    const overlap = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [pic0.sha256] })], TODAY);
+    expect(overlap.removed).toEqual([]);
+    expect(overlap.refused.some((r) => r.includes(pic0.sha256.slice(0, 8)) && r.includes("both pictures and wrongPictures"))).toBe(true);
+    expect(overlap.refused.some((r) => r.includes("pictures") && r.includes("invalid or contradictory"))).toBe(true);
+    expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: pic0.sha256 }]);
+  });
+
+  it("refreshes and checks a price on an already-checked look without pictures in the file", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    await checkItems(db, [goodItem()], TODAY);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+
+    const updated = {
+      category: "phone",
+      maker: "Apple",
+      model: "iPhone 15 Pro",
+      twins: [],
+      versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 41_000, pricedOn: "2026-12-23" })] }],
+    };
+    const refreshed = await addItems(db, [updated], TODAY);
+    expect(refreshed.refused).toEqual([]);
+    expect(refreshed.refreshed).toEqual(["Apple iPhone 15 Pro, 256 GB, used price"]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+
+    const checked = await checkItems(db, [updated], TODAY);
+    expect(checked.refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+  });
+});
+
+describe("scripts/add-items.mjs", () => {
+  it("exits with code 1 and a plain message when called without a copy name or file", async () => {
+    const noArgs = await run(process.execPath, ["scripts/add-items.mjs"]).catch((e: { code: number; stderr: string }) => e);
+    expect((noArgs as { code: number }).code).toBe(1);
+    expect((noArgs as { stderr: string }).stderr.trim().length).toBeGreaterThan(5);
+
+    const noFile = await run(process.execPath, ["scripts/add-items.mjs", "add", "dev"]).catch((e: { code: number; stderr: string }) => e);
+    expect((noFile as { code: number }).code).toBe(1);
+    expect((noFile as { stderr: string }).stderr.trim().length).toBeGreaterThan(5);
+  });
+
+  it("writes the whole report (>200,000 bytes) through a pipe before exiting with code 1", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
+    const itemsFile = join(dir, "big.json");
+    const bigItems = Array.from({ length: 1_500 }, (_, i) => ({
+      category: "phone",
+      maker: `bad@example-${i}.invalid`,
+      model: `Model ${i} ${"x".repeat(120)}`,
+      twins: [],
+      versions: [],
+    }));
+    writeFileSync(itemsFile, JSON.stringify(bigItems));
+    try {
+      const code = await run(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { readFileSync } from "node:fs";
+           import { addItems, formatReport } from "./src/catalogue/add.ts";
+           const items = JSON.parse(readFileSync(${JSON.stringify(itemsFile)}, "utf8"));
+           const report = await addItems({ query: async () => [], together: async () => [] }, items, "${TODAY}");
+           console.log(formatReport(report));
+           if (report.refused.length > 0) process.exitCode = 1;`,
+        ],
+        { maxBuffer: 10 * 1024 * 1024 },
+      ).catch((e: { code: number; stdout: string; stderr: string }) => e);
+      const res = code as { code: number; stdout: string };
+      expect(res.code).toBe(1);
+      expect(res.stdout.length).toBeGreaterThan(200_000);
+      expect(res.stdout).toContain("Model 1499");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Round 2 fixes", () => {
+  it("1. handles concurrent add and check in both orders", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    // Order A: add adds pic1 just before check's transaction runs -> check must NOT confirm the look.
+    let firedA = false;
+    const racingCheckDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedA) {
+          firedA = true;
+          await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const checkReport = await checkItems(racingCheckDb, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(checkReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+
+    // Order B: check confirms the look just before add's transaction runs -> add must clear checked_at and twins_checked_at.
+    let firedB = false;
+    const pic2 = goodPicture(2);
+    const racingAddDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedB) {
+          firedB = true;
+          await checkItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const addReport = await addItems(racingAddDb, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
+    expect(addReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    // Running add again succeeds and clears checked_at and twins_checked_at.
+    const retryAdd = await addItems(db, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
+    expect(retryAdd.refused).toEqual([]);
+    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
+      { checked_at: null, twins_checked_at: null },
+    ]);
+  });
+
+  it("2. refuses to check the look when any picture is refused or contradictory, while checking valid versions/prices", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    const badPicReport = await checkItems(
+      db,
+      [goodItem({ pictures: [pic0, goodPicture(1, { url: "http://example.com/bad.jpg" })] })],
+      TODAY,
+    );
+    expect(badPicReport.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+    expect(await db.query("select checked_at is not null as ok from versions")).toEqual([{ ok: true }]);
+    expect(await db.query("select checked_at is not null as ok from prices")).toEqual([{ ok: true }]);
+
+    const contraReport = await checkItems(
+      db,
+      [goodItem({ pictures: [pic0], wrongPictures: [pic0.sha256] })],
+      TODAY,
+    );
+    expect(contraReport.refused.some((r) => r.includes("both pictures and wrongPictures"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+  });
+
+  it("4. removes the outside_twins row when the twin gets its own entry", async () => {
+    const first = goodItem({
+      maker: "Apple",
+      model: "iPhone 15 Pro",
+      twins: [{ maker: "Apple", model: "iPhone 14 Pro", sourceUrl: "https://example.com/14pro" }],
+      pictures: [goodPicture(0)],
+    });
+    const second = goodItem({
+      maker: "Apple",
+      model: "iPhone 14 Pro",
+      twins: [],
+      pictures: [goodPicture(1)],
+    });
+    await addItems(db, [first], TODAY);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 1 }]);
+
+    await addItems(db, [second], TODAY);
+    const reAdd = await addItems(db, [first], TODAY);
+    expect(reAdd.refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+
+    const checked = await checkItems(db, [first], TODAY);
+    expect(checked.refused).toEqual([]);
+    expect(checked.checked).toContain("Apple iPhone 15 Pro, twins check");
+  });
+
+  it("5. never lets a database address or password appear in the report", async () => {
+    const secretUrl = "postgres://user:super-secret@db.example.com/prod";
+    const report = await addItems(
+      db,
+      [goodItem({ maker: secretUrl, model: "Leaky" }), goodItem({ pictures: [goodPicture(0, { url: secretUrl })] })],
+      TODAY,
+    );
+    expect(report.refused.length).toBeGreaterThanOrEqual(2);
+    expect(formatReport(report)).not.toContain("super-secret");
+    expect(report.refused.join("\n")).not.toContain("super-secret");
+  });
+
+  it("6. refuses a picture with width or height above 100,000 and names the field", async () => {
+    const report = await addItems(
+      db,
+      [
+        goodItem({
+          pictures: [
+            goodPicture(0, { width: 100_001 }),
+            goodPicture(1, { height: 200_000 }),
+            goodPicture(2),
+          ],
+        }),
+      ],
+      TODAY,
+    );
+    expect(report.refused).toHaveLength(2);
+    expect(report.refused.some((r) => r.includes("width"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("height"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+  });
+
+  it("7. refreshes a picture with a new link and credit and clears the look check", async () => {
+    const pic0 = goodPicture(0, { url: "https://example.com/old.jpg", credit: "Old Credit" });
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+
+    const updatedPic = goodPicture(0, { url: "https://example.com/new.jpg", credit: "New Credit" });
+    const report = await addItems(db, [goodItem({ pictures: [updatedPic] })], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select url, credit from reference_pictures")).toEqual([
+      { url: "https://example.com/new.jpg", credit: "New Credit" },
+    ]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
+      { checked_at: null, twins_checked_at: null },
+    ]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
+  });
+});
+
+describe("Round 3 fixes", () => {
+  it("1. check refuses twins_checked_at when a look_twin or outside_twin is added just before together", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [goodPicture(1)] });
+    await addItems(db, [a, b], TODAY);
+
+    // look_twins race
+    let firedLook = false;
+    const racingLookDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedLook) {
+          firedLook = true;
+          await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [goodPicture(0)] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const r1 = await checkItems(racingLookDb, [a], TODAY);
+    expect(r1.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ twins_checked_at: null }]);
+
+    // outside_twins race on item b
+    let firedOut = false;
+    const racingOutDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedOut) {
+          firedOut = true;
+          await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }], pictures: [goodPicture(1)] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const r2 = await checkItems(racingOutDb, [b], TODAY);
+    expect(r2.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 14 Pro'")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("2. add clears twins_checked_at for both looks when adding a new twin, and keeps it when unchanged", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [goodPicture(1)] });
+    await addItems(db, [a, b], TODAY);
+    await checkItems(db, [a, b], TODAY);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 2 }]);
+
+    // Re-adding with no twins keeps checks intact.
+    await addItems(db, [a, b], TODAY);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 2 }]);
+
+    // Adding a new look_twin clears twins_checked_at on BOTH looks.
+    await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [goodPicture(0)] })], TODAY);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 0 }]);
+
+    // Re-check both, then re-add the same twin -> unchanged keeps checks.
+    const aWithTwin = goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [goodPicture(0)] });
+    const bWithTwin = goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [{ maker: "Apple", model: "iPhone 15 Pro" }], pictures: [goodPicture(1)] });
+    await checkItems(db, [aWithTwin, bWithTwin], TODAY);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 2 }]);
+    await addItems(db, [aWithTwin], TODAY);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 2 }]);
+
+    // Adding a new outside_twin clears twins_checked_at on item a only.
+    await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }, { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/pixel9" }], pictures: [goodPicture(0)] })], TODAY);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model")).toEqual([
+      { model: "iPhone 14 Pro", ok: true },
+      { model: "iPhone 15 Pro", ok: false },
+    ]);
+  });
+
+  it("3. check reports price as refused (changed meanwhile) if replaced just before together", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    let fired = false;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!fired) {
+          fired = true;
+          await addItems(
+            db,
+            [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 49_000, pricedOn: "2026-12-22" })] }] })],
+            TODAY,
+          );
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await checkItems(racingDb, [goodItem()], TODAY);
+    expect(report.checked).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select checked_at from prices")).toEqual([{ checked_at: null }]);
+  });
+
+  it("4. add keeps a newer price saved just before together and reports it as refused", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    let fired = false;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!fired) {
+          fired = true;
+          await addItems(
+            db,
+            [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 50_000, pricedOn: "2026-12-24" })] }] })],
+            TODAY,
+          );
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(
+      racingDb,
+      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }] })],
+      TODAY,
+    );
+    expect(report.refreshed).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select low_cents, priced_on from prices")).toEqual([
+      { low_cents: 50_000, priced_on: "2026-12-24" },
+    ]);
+  });
+
+  it("5. refuses only the malformed entry in different or wrongPictures, and blocks look check on bad wrongPictures", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [pic0] })], TODAY);
+
+    // Bad entry in `different` does not refuse the item itself or let similar items through.
+    const diffReport = await addItems(
+      db,
+      [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: [123], versions: [], pictures: [] })],
+      TODAY,
+    );
+    expect(diffReport.refused.some((r) => r.includes("different"))).toBe(true);
+    expect(diffReport.refused.some((r) => r.includes("Model O Wireless"))).toBe(true);
+
+    // Bad entry in `wrongPictures` refuses that entry and prevents checking the look, while checking valid version/price.
+    await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(1)] })], TODAY);
+    const wpReport = await checkItems(
+      db,
+      [goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(1)], wrongPictures: ["not-a-sha"] })],
+      TODAY,
+    );
+    expect(wpReport.refused.some((r) => r.includes("wrongPictures"))).toBe(true);
+    expect(await db.query("select checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ checked_at: null }]);
+    expect(await db.query("select checked_at is not null as ok from versions where look_id = (select id from looks where model = 'iPhone 15 Pro')")).toEqual([{ ok: true }]);
+  });
+
+  it("6. check does not report unchanged for a previously checked look if checked_at was cleared just before together", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    let fired = false;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!fired) {
+          fired = true;
+          await db.query("update looks set checked_at = null, twins_checked_at = null");
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await checkItems(racingDb, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro");
+    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twins check");
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+  });
+});
+
+describe("Round 4 fixes", () => {
+  it("compares pictures on an already-checked look when pictures are in the file, and leaves checked_at intact", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    // Picture missing from file
+    const missing = await checkItems(db, [goodItem({ pictures: [] })], TODAY);
+    expect(missing.unchanged).not.toContain("Apple iPhone 15 Pro");
+    expect(missing.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
+
+    // Extra picture in file
+    const extra = await checkItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+    expect(extra.unchanged).not.toContain("Apple iPhone 15 Pro");
+    expect(extra.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
+
+    // Changed link
+    const changedLink = await checkItems(db, [goodItem({ pictures: [goodPicture(0, { url: "https://example.com/other.jpg" })] })], TODAY);
+    expect(changedLink.unchanged).not.toContain("Apple iPhone 15 Pro");
+    expect(changedLink.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
+
+    // Refused picture entry
+    const refusedPic = await checkItems(db, [goodItem({ pictures: [pic0, goodPicture(1, { url: "http://example.com/bad.jpg" })] })], TODAY);
+    expect(refusedPic.unchanged).not.toContain("Apple iPhone 15 Pro");
+    expect(refusedPic.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
+
+    // Matching file -> unchanged
+    const matching = await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(matching.refused).toEqual([]);
+    expect(matching.unchanged).toContain("Apple iPhone 15 Pro");
+  });
+});
+
+describe("Round 5 fixes", () => {
+  const STALE = "Something else changed this item meanwhile. Run the file again.";
+
+  it("1. guard refuses add/check when another run changes a picture owner, category, similar name, version, price, or twin before together", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+
+    const raceCases: [string, () => Promise<void>, () => Promise<void>, Record<string, unknown>][] = [
+      [
+        "same picture for another item",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ maker: "Google", model: "Pixel 9", pictures: [pic0] })], TODAY); },
+        goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [pic0] }),
+      ],
+      [
+        "same name in another category",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ category: "tablet", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] })], TODAY); },
+        goodItem({ category: "phone", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] }),
+      ],
+      [
+        "similar name",
+        async () => {},
+        async () => { await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] })], TODAY); },
+        goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", versions: [], pictures: [] }),
+      ],
+      [
+        "version added meanwhile",
+        async () => { await addItems(db, [goodItem({ versions: [], pictures: [pic0] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }], pictures: [pic0] })], TODAY); },
+        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 44_000 })] }], pictures: [pic0] }),
+      ],
+      [
+        "price changed meanwhile",
+        async () => { await addItems(db, [goodItem({ pictures: [pic0] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 50_000, pricedOn: "2026-12-24" })] }], pictures: [pic0] })], TODAY); },
+        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }], pictures: [pic0] }),
+      ],
+      [
+        "twin added meanwhile",
+        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [pic0] }), goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [pic1] })], TODAY); },
+        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [pic0] })], TODAY); },
+        goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }], pictures: [pic0] }),
+      ],
+    ];
+
+    for (const [name, setup, interfere, item] of raceCases) {
+      await db.query("truncate looks, look_twins cascade");
+      await setup();
+      let fired = false;
+      const racingDb: WritingDb = {
+        query: db.query,
+        together: async (steps) => {
+          if (!fired) {
+            fired = true;
+            await interfere();
+          }
+          return db.together(steps);
+        },
+      };
+      const report = await addItems(racingDb, [item], TODAY);
+      expect(report.refused.some((r) => r.includes(STALE)), name).toBe(true);
+      // Running again gives the right result (no stale error).
+      const retry = await addItems(db, [item], TODAY);
+      expect(retry.refused.some((r) => r.includes(STALE)), `${name} retry`).toBe(false);
+    }
+  });
+
+  it("2. never loses a saved picture credit when the file omits credit", async () => {
+    const picWithCredit = goodPicture(0, { credit: "Original Author" });
+    await addItems(db, [goodItem({ pictures: [picWithCredit] })], TODAY);
+
+    const { credit: _omit, ...picWithoutCredit } = picWithCredit;
+    void _omit;
+    const report = await addItems(db, [goodItem({ pictures: [picWithoutCredit] })], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.refreshed).toEqual([]);
+    expect(report.unchanged).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select credit from reference_pictures")).toEqual([{ credit: "Original Author" }]);
+
+    // New link without credit still keeps the saved credit.
+    const moved = { ...picWithoutCredit, url: "https://example.com/moved.jpg" };
+    const movedReport = await addItems(db, [goodItem({ pictures: [moved] })], TODAY);
+    expect(movedReport.refused).toEqual([]);
+    expect(movedReport.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select url, credit from reference_pictures")).toEqual([
+      { url: "https://example.com/moved.jpg", credit: "Original Author" },
+    ]);
+  });
+
+  it("3. refuses same picture sha256 and link with different width, height, or fingerprint", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    for (const [label, changed] of [
+      ["width", goodPicture(0, { width: 900 })],
+      ["height", goodPicture(0, { height: 700 })],
+      ["fingerprint", goodPicture(0, { fingerprint: unitVector(1) })],
+    ] as const) {
+      const report = await addItems(db, [goodItem({ pictures: [changed] })], TODAY);
+      expect(report.unchanged, label).not.toContain("Apple iPhone 15 Pro, picture");
+      expect(report.refused.some((r) => r.includes("wrongPictures") && r.includes("check")), label).toBe(true);
+    }
+  });
+
+  it("4. script fails with code 1 and plain message when called with add/check items.json without a copy name", async () => {
+    for (const cmd of ["add", "check"]) {
+      const res = await run(process.execPath, ["scripts/add-items.mjs", cmd, "items.json"]).catch((e: { code: number; stderr: string }) => e);
+      expect((res as { code: number }).code, cmd).toBe(1);
+      expect((res as { stderr: string }).stderr.trim().length, cmd).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe("Round 6 fixes", () => {
+  const STALE = "Something else changed this item meanwhile. Run the file again.";
+  const s24 = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+
+  /** The other run happens once, just before the first transaction. */
+  const raced = (interfere: () => Promise<unknown>): WritingDb => {
+    let fired = false;
+    return {
+      query: db.query,
+      together: async (steps) => {
+        if (!fired) {
+          fired = true;
+          await interfere();
+        }
+        return db.together(steps);
+      },
+    };
+  };
+
+  it("1. check does not confirm the look when wrongPictures names a picture that is not saved for this item", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    const report = await checkItems(db, [goodItem({ wrongPictures: ["f".repeat(64)] })], TODAY);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+    expect(report.checked).not.toContain("Apple iPhone 15 Pro");
+    expect(report.checked).toContain("Apple iPhone 15 Pro, 256 GB, used price");
+  });
+
+  it("2a. check never takes a missing outside twin link as a match", async () => {
+    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
+    const report = await checkItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24" }] })], TODAY);
+    expect(report.refused).toEqual(["Apple iPhone 15 Pro, twins check: The link of Samsung Galaxy S24 is missing."]);
+    expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("2b. add refuses a twin that stands twice under another spelling and saves the rest", async () => {
+    const twice = { maker: "samsung", model: "GALAXY  S24", sourceUrl: "https://example.com/other" };
+    const pixel = { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/pixel9" };
+    const report = await addItems(db, [goodItem({ twins: [s24, twice, pixel] })], TODAY);
+    expect(report.refused).toEqual([expect.stringMatching(/twin samsung GALAXY S24: Appears twice in this item\./i)]);
+    expect(await db.query("select model, source_url from outside_twins order by model")).toEqual([
+      { model: "Galaxy S24", source_url: s24.sourceUrl },
+      { model: "Pixel 9", source_url: pixel.sourceUrl },
+    ]);
+  });
+
+  it("2c. check does not confirm twins when one stands twice", async () => {
+    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
+    const wrongFirst = { maker: "samsung", model: "GALAXY  S24", sourceUrl: "https://example.com/other" };
+    const report = await checkItems(db, [goodItem({ twins: [wrongFirst, s24] })], TODAY);
+    expect(report.refused.some((r) => r.includes("Appears twice"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("twins check"))).toBe(true);
+    expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("3. says unchanged for everything when a file with two similar names runs again", async () => {
+    const plain = goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] });
+    const minus = goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: ["Glorious Model O Wireless"], versions: [], pictures: [] });
+    expect((await addItems(db, [plain, minus], TODAY)).refused).toEqual([]);
+    const again = await addItems(db, [plain, minus], TODAY);
+    expect(again.refused).toEqual([]);
+    expect(again.added).toEqual([]);
+    expect(again.unchanged).toEqual(["Glorious Model O Wireless", "Glorious Model O- Wireless"]);
+  });
+
+  it("guard: add saves no outside twin when the twin gets its own entry just before", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    let calls = 0;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        // The first transaction saves the item, the second its twin.
+        if (++calls === 2) await addItems(db, [goodItem({ maker: "Samsung", model: "Galaxy S24", versions: [], pictures: [] })], TODAY);
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
+    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+  });
+
+  it("guard: check confirms nothing when a named twin gets its own entry just before", async () => {
+    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
+    const racingDb = raced(() => addItems(db, [goodItem({ maker: "Samsung", model: "Galaxy S24", versions: [], pictures: [] })], TODAY));
+    const report = await checkItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
+    expect(report.refused).toEqual([`Apple iPhone 15 Pro: ${STALE}`]);
+    expect(await db.query("select twins_checked_at from looks where maker = 'Apple'")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("guard: add does not call an outside twin unchanged when it went away just before", async () => {
+    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
+    let calls = 0;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (++calls === 2) await db.query("delete from outside_twins");
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
+    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twin Samsung Galaxy S24");
+    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
+  });
+});
