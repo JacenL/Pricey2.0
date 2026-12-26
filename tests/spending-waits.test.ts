@@ -33,14 +33,8 @@ describe("the spending limit (S6.3)", () => {
 
 describe("asking again (S3.8)", () => {
   it("gives the answer when the database hangs while the end is written down", async () => {
-    let start = 0;
-    const hanging: Db = { query: ((text: string, params?: unknown[]) => {
-      if (text.includes("finish_paid_call")) {
-        if (!start) start = Date.now();
-        return new Promise(() => {});
-      }
-      return ctx.db.query(text, params);
-    }) as Db["query"] };
+    const hanging: Db = { query: ((text: string, params?: unknown[]) => (text.includes("finish_paid_call") ? new Promise(() => {}) : ctx.db.query(text, params))) as Db["query"] };
+    const start = Date.now();
     expect(await paidCall(hanging, { session: phone, request: randomUUID(), service: "closer look", model: "made-up", most: 100, seconds: 0.05, run, later })).toEqual({ state: "finished", answer: "Acme One" });
     expect(Date.now() - start).toBeLessThan(6_000);
   }, 10_000);
