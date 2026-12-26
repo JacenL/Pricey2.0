@@ -21,7 +21,7 @@ The database does not know which price is sensible for a category, that the amou
 - `production` is for the real site. `dev` is for building and trying things out.
 - `scripts/migrate.mjs` changes a copy only when it is named, `.env.local` points at it, and the database itself says it is that copy. Try a migration on `dev` first.
 - Never edit a migration that was applied. The script refuses it. Add a new one.
-- Tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is a newer Postgres than Neon's, so try each migration on `dev` as well.
+- On a Mac the tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is newer than Neon's and does one thing at a time. On GitHub the same tests run against a real server with Neon's version, where many tries can arrive at the same moment.
 
 ## Later parts
-The password door, matching, the spending record and the automatic cleanup each get their own migration.
+Matching, the spending record and the automatic cleanup each get their own migration.

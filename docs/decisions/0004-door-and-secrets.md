@@ -9,7 +9,7 @@ One shared password, checked by our own server. Vercel's own password protection
 - Compare passwords in constant time. Store only a slow hash.
 - The session cookie is signed, HttpOnly, Secure and SameSite=Lax, and carries a key version.
 - Keep the password hash and the current key version in Postgres, and check the version on every request. Vercel keeps older copies of the site running with their old settings, so a password kept only in its settings would still work there. Test a password change against an older copy.
-- Until the door exists, the phone check page answers "not found" on the main address. It works on the protected ones.
+- The phone check page answers "not found" on the main address. It works on the protected ones.
 - Turn on Vercel's free protection for every address except the main one. Preview copies get no real keys and no real database.
 - Routes that change something or spend credit accept only POST from our own origin.
 - Count wrong tries in Postgres, because server memory is not shared between requests. Use the address header Vercel sets itself, never one the visitor can send.
@@ -18,6 +18,16 @@ One shared password, checked by our own server. Vercel's own password protection
 - Limit picture size and type. Never log request contents on the picture route.
 - No admin page. The lead reads corrections, typed names and spending straight from the database.
 - Keys live in `.env.local` on the Mac and in Vercel's secret store. Never in the repo, chat or browser code.
+
+## How it is built
+- `src/proxy.ts` runs before every address except the compiled page code. Only the password page and its form are open, so anything new is closed unless someone adds it there.
+- Pages are checked there, database included. A server route checks the database itself through `withDoor`, or in its own query when every millisecond counts. A test calls every route with no session and with an old one.
+- The key version is a random ID in the `door` table. `scripts/set-password.mjs` saves a new password hash with a new version, which signs everyone out.
+- The cookie lasts 180 days. `SESSION_KEY` signs it: 32 random bytes, different for each place the site runs.
+- A try is counted before the password is checked and taken back if it was right. The tenth wrong one in 15 minutes blocks that address for the next 15 minutes.
+- Slowing down starts at 50 tries in 15 minutes from everywhere together and grows to 5 seconds for each try.
+- One IPv6 customer has a whole block of addresses, so the first half of the address counts.
+- If the database or the key is missing, the door stays shut.
 
 ## Test photos
 They stay in `private/` in the lead's folder, which git ignores. Only made-up documents and cards are used. The repo gets counts and check codes, never pictures of the owner's things. An automatic check rejects photos added anywhere else.

@@ -1,13 +1,16 @@
-// Usage: node --env-file=.env.local scripts/set-password.mjs <database copy, such as dev>
+// Usage: node scripts/set-password.mjs <database copy, such as dev>
 // Asks for the new shared password and saves only a slow hash of it. Everyone is signed out.
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { neonDb } from "../src/db/client.ts";
+import { openCopy } from "../src/db/copy.ts";
 import { hashPassword } from "../src/server/auth/password.ts";
 
-const { NEON_BRANCH: current, DATABASE_URL: url } = process.env;
-if (!url || !process.argv[2] || process.argv[2] !== current) {
-  console.error(`Name the database copy to change. .env.local points at: ${current ?? "none"}`);
+const stop = (message) => {
+  console.error(message);
   process.exit(1);
-}
+};
+const db = await openCopy(process.argv[2], parseEnv(readFileSync(new URL("../.env.local", import.meta.url), "utf8")), neonDb).catch((error) => stop(error.message));
 
 /** Reads one line without showing it. */
 async function ask(question) {
@@ -31,10 +34,7 @@ async function ask(question) {
 }
 
 const password = await ask("New password (12 characters or more, it stays hidden): ");
-if (password.length < 12 || password.length > 200) {
-  console.error("Use 12 to 200 characters. Nothing was changed.");
-  process.exit(1);
-}
-await neonDb(url).query("select set_password($1)", [await hashPassword(password)]);
-console.log(`New password set on ${current}. Everyone is signed out.`);
+if (password.length < 12 || password.length > 200) stop("Use 12 to 200 characters. Nothing was changed.");
+await db.query("select set_password($1)", [await hashPassword(password)]);
+console.log(`New password set on ${process.argv[2]}. Everyone is signed out.`);
 process.exit(0);
