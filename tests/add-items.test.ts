@@ -285,12 +285,20 @@ describe("addItems", () => {
     const c = goodItem({ maker: "Google", model: "Pixel 8 Pro", pictures: [goodPicture(2, { width: 0 })] });
     const report = await addItems(db, [a, b, c], TODAY);
     const ofA = report.refused.filter((line) => line.startsWith("Apple iPhone 15 Pro"));
-    expect(ofA).toHaveLength(2);
-    expect(ofA[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
-    expect(ofA[1]).toContain("Pixel 8 Pro");
-    expect(ofA[1]).toContain("source link");
-    expect(await db.query("select count(*)::int as n from look_twins where look_id < twin_id")).toEqual([{ n: 1 }]);
+    expect(ofA).toHaveLength(3);
+    expect(ofA[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(ofA.some((line) => line.includes("Pixel 8 Pro") && line.includes("Its entry in this file is refused"))).toBe(true);
+    expect(ofA.some((line) => line.includes("iPhone 14 Pro") && line.includes("Its entry in this file is refused"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
     expect(await db.query("select maker, model from outside_twins")).toEqual([]);
+
+    // Without the wrong entry, the pair of this file is saved once, with the smaller ID first.
+    const right = { ...a, twins: (a.twins as unknown[]).slice(0, 2) };
+    for (const file of [[right, b], [b, right]]) {
+      expect((await addItems(db, file, TODAY)).refused).toEqual([]);
+      expect(await db.query("select look_id < twin_id as smaller_first from look_twins")).toEqual([{ smaller_first: true }]);
+    }
   });
 
   it("refuses the whole item on duplicate version, price or picture within the same item", async () => {
@@ -1567,15 +1575,38 @@ describe("one wrong part refuses the whole item", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    ["a twin of its own without a link", { twins: [{ maker: "Nokia", model: "3310" }] }],
+    ["the same twin twice", { twins: [outside, { ...outside, model: "GALAXY  S24" }] }],
+    ["itself as a twin", { twins: [{ maker: "Google", model: "Pixel  9" }] }],
+    ["the same version twice", { versions: [{ details: { storage: "256 GB" }, prices: [] }, { details: { storage: "256 gb" }, prices: [] }] }],
+    ["wrongPictures in add", { wrongPictures: ["a".repeat(64)] }],
+    ["an unknown field", { extra: 1 }],
+  ])("add changes nothing of an item when its twin in the same file has %s, also through a third one", async (_, wrong) => {
+    const checked = goodItem({ pictures: [picture(0)], twins: [outside] });
+    await addItems(db, [checked], TODAY);
+    await checkItems(db, [checked], TODAY);
+    const before = await everything();
+    const first = goodItem({ pictures: [picture(0)], twins: [outside, { maker: "Apple", model: "iPhone 14" }], versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ pricedOn: TODAY, lowCents: 61_000, highCents: 62_000 })] }] });
+    const second = goodItem({ model: "iPhone 14", different: ["Apple iPhone 15 Pro"], pictures: [picture(1)], twins: [{ maker: "Google", model: "Pixel 9" }] });
+    const third = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(2)], ...wrong });
+    for (const file of [[first, second, third], [third, second, first]]) {
+      const report = await addItems(db, file, TODAY);
+      expect(await everything()).toEqual(before);
+      expect(report.added).toEqual([]);
+      expect(report.refused.some((line) => line.includes("twin Apple iPhone 14: Its entry in this file is refused"))).toBe(true);
+    }
+  });
+
   it("saves all twins of an item or none", async () => {
-    // The twin stands in the same file, but is refused there. That is only known once the items are saved.
+    // The twin stands in the same file and is refused before anything is saved, so the item is refused too.
     const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
     const report = await addItems(db, [goodItem({ twins: [outside, { maker: "Google", model: "Pixel 9" }] }), refusedTwin], TODAY);
-    expect(await db.query("select model from looks")).toEqual([{ model: "iPhone 15 Pro" }]);
+    expect(await db.query("select model from looks")).toEqual([]);
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
     expect(report.refused.slice(0, 2)).toEqual([
-      "Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.",
-      "Apple iPhone 15 Pro, twin Google Pixel 9: An outside twin needs a source link.",
+      "Apple iPhone 15 Pro: Nothing about this item was changed. Correct what is listed here and run the file again.",
+      "Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.",
     ]);
   });
 
@@ -1702,5 +1733,97 @@ describe("one wrong part refuses the whole item", () => {
       expect(refused.filter((line) => part.test(line)), String(part)).toHaveLength(1);
     }
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+  });
+});
+
+describe("Round 10 fixes", () => {
+  const picture = (n: number, overrides: Record<string, unknown> = {}) => goodPicture(n, overrides);
+  const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+
+  it("1. refuses items transitively when a twin chain ends in a refused entry", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [picture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Sony", model: "Xperia 1" }], pictures: [picture(1)] });
+    const c = goodItem({ maker: "Sony", model: "Xperia 1", pictures: [picture(2, { width: 0 })] });
+    const report = await addItems(db, [a, b, c], TODAY);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(report.refused).toContain("Apple iPhone 15, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
+    expect(report.refused).toContain("Google Pixel 9, twin Sony Xperia 1: Its entry in this file is refused, so it cannot be saved.");
+  });
+
+  it("1. clears twins_checked_at when a twin only fails while saving (picture used by another item)", async () => {
+    const other = goodItem({ maker: "OnePlus", model: "12", pictures: [picture(5)] });
+    await addItems(db, [other], TODAY);
+    const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [picture(0)] });
+    await addItems(db, [a], TODAY);
+    await checkItems(db, [a], TODAY);
+    expect(await db.query("select twins_checked_at is not null as ok from looks where model = 'iPhone 15 Pro'")).toEqual([{ ok: true }]);
+
+    const badTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(5)] }); // sha already used by OnePlus 12
+    const report = await addItems(db, [goodItem({ twins: [{ maker: "Google", model: "Pixel 9" }] }), badTwin], TODAY);
+    expect(report.refused.some((line) => line.includes("Apple iPhone 15 Pro: None of its twins were saved"))).toBe(true);
+    expect(await db.query("select model, twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ model: "iPhone 15 Pro", twins_checked_at: null }]);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
+  });
+
+  it("1. changes nothing when a checked item gets a newer price alongside a refused twin in the same file", async () => {
+    const item = goodItem({ twins: [outside], pictures: [picture(0)] });
+    await addItems(db, [item], TODAY);
+    await checkItems(db, [item], TODAY);
+    const before = await everything();
+
+    const updated = goodItem({
+      twins: [outside, { maker: "Google", model: "Pixel 9" }],
+      versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 49_000, pricedOn: "2026-12-23" })] }],
+      pictures: [picture(0)],
+    });
+    const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
+    const report = await addItems(db, [updated, refusedTwin], TODAY);
+    expect(await everything()).toEqual(before);
+    expect(report.refused).toContain("Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
+  });
+
+  it("2. refuses words in add when the item is already saved with a different spelling", async () => {
+    const sony = { category: "headphones", maker: "Sony", model: "WH-1000XM5", twins: [], versions: [], pictures: [picture(0)] };
+    await addItems(db, [sony], TODAY);
+    const before = await everything();
+
+    const wrongSpelling = { ...sony, model: "WH1000XM5", words: "Sony WH1000XM5, headphones", nameFingerprint: unitVector(511) };
+    const refused = await addItems(db, [wrongSpelling], TODAY);
+    expect(refused.refused).toContain('Sony WH1000XM5, name fingerprint: This item is saved as "Sony WH-1000XM5". Write its name and words like that.');
+    expect(await everything()).toEqual(before);
+
+    const rightSpelling = { ...sony, words: "Sony WH-1000XM5, headphones", nameFingerprint: unitVector(511) };
+    expect((await addItems(db, [rightSpelling], TODAY)).refused).toEqual([]);
+    expect((await checkItems(db, [rightSpelling], TODAY)).refused).toEqual([]);
+  });
+
+  it("3. lists everything wrong even next to an unknown field", async () => {
+    const report = await addItems(
+      db,
+      [
+        goodItem({
+          extraTop: true,
+          versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ currency: "EUR" })] }],
+          pictures: [picture(0, { width: 0 })],
+        }),
+        goodItem({
+          maker: "Google",
+          model: "Pixel 9",
+          versions: [{ details: { nonsense: "x" }, extraVersion: true, prices: [] }],
+          twins: [{ maker: "bad@example.invalid", model: "Bad", extraTwin: true }],
+        }),
+        null,
+      ],
+      TODAY,
+    );
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(report.refused.some((r) => r.includes("extraTop"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("width"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("currency"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("extraVersion"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("nonsense"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("extraTwin"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("maker"))).toBe(true);
+    expect(report.refused.filter((r) => r.startsWith("Item 3:"))).toHaveLength(1);
   });
 });
