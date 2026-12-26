@@ -1,6 +1,9 @@
 import type * as Ort from "onnxruntime-web";
+import type { Models } from "./eyes";
 import models from "./models.json";
+import { fingerprintWorks } from "@/catalogue/fingerprint";
 import { BOX_ROWS, boxesWork, type ModelBox } from "./numbers";
+import { readRows, type Box, type Row } from "./things";
 
 /**
  * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
@@ -121,19 +124,18 @@ export async function startEngine(onProgress: OnProgress) {
     return Array.from(only((await fingerprint.run({ pixel_values: picture })).embeds).data as Float32Array);
   }
   /** Every possible box, surest first. A score above 0 means more than 50% sure. */
-  async function allBoxes(picture: Ort.Tensor): Promise<ModelBox[]> {
+  async function allRows(picture: Ort.Tensor): Promise<Row[]> {
     const answer = await boxes.run({ pixel_values: picture });
     const logits = only(answer.logits);
     const places = only(answer.pred_boxes).data as Float32Array;
     const [, rows = 0, kinds = 0] = logits.dims;
-    const scores = logits.data as Float32Array;
-    const found: ModelBox[] = [];
-    for (let row = 0; row < rows; row++) {
-      let best = -Infinity;
-      for (let kind = 0; kind < kinds; kind++) best = Math.max(best, scores[row * kinds + kind]!);
-      found.push([best, places[row * 4]!, places[row * 4 + 1]!, places[row * 4 + 2]!, places[row * 4 + 3]!]);
-    }
-    return found.sort((a, b) => b[0] - a[0]);
+    return readRows(logits.data as Float32Array, places, rows, kinds);
+  }
+  const allBoxes = async (picture: Ort.Tensor): Promise<ModelBox[]> => (await allRows(picture)).map(({ box }) => box);
+  /** A part given as shares of the picture, in its pixels: whole ones, and at least one. */
+  function pixelsOf(frame: ImageBitmap, part: Box) {
+    const [x, y] = [Math.min(frame.width - 1, Math.floor(part.x * frame.width)), Math.min(frame.height - 1, Math.floor(part.y * frame.height))];
+    return { x, y, w: Math.max(1, Math.min(frame.width, Math.ceil((part.x + part.w) * frame.width)) - x), h: Math.max(1, Math.min(frame.height, Math.ceil((part.y + part.h) * frame.height)) - y) };
   }
   async function findBoxes(frame: ImageBitmap): Promise<Found> {
     const all = { x: 0, y: 0, w: frame.width, h: frame.height };
@@ -159,5 +161,23 @@ export async function startEngine(onProgress: OnProgress) {
       const crop = { x: (frame.width - side) / 2, y: (frame.height - side) / 2, w: side, h: side };
       return print(pixels(frame, PRINT_SIZE, crop, 1 / 127.5, -1));
     },
+    /** What the camera screen needs. A useless answer is an error here, never an empty picture or a wrong match. */
+    models: {
+      async find(frame: ImageBitmap, part: Box) {
+        const rows = await allRows(pixels(frame, BOX_SIZE, pixelsOf(frame, part), 1 / 255, 0));
+        if (!boxesWork(rows.map(({ box }) => box), BOX_ROWS)) throw new Error("the box model gave a useless answer");
+        return rows;
+      },
+      /** The part is stretched to a square, as the makers of the model do. Reference pictures need the same. */
+      async print(frame: ImageBitmap, part: Box) {
+        const numbers = await print(pixels(frame, PRINT_SIZE, pixelsOf(frame, part), 1 / 127.5, -1));
+        if (!fingerprintWorks(numbers, 512)) throw new Error("the fingerprint model gave a useless answer");
+        return numbers;
+      },
+      cut(frame: ImageBitmap, part: Box) {
+        const { x, y, w, h } = pixelsOf(frame, part);
+        return createImageBitmap(frame, x, y, w, h);
+      },
+    } satisfies Models<ImageBitmap>,
   };
 }

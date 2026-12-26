@@ -1,5 +1,5 @@
 import type { Camera } from "../vision/camera";
-import { agreement, BOX_ROWS, boxesWork, boxGap, type ModelBox } from "../vision/numbers";
+import { compareWithMac } from "../vision/check";
 import reference from "../vision/reference.json";
 import type { Client } from "./client";
 import { fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
@@ -92,18 +92,15 @@ const ENOUGH = 0.8;
 const rate = (seconds: number[]) => seconds.length ? `${percentile(seconds, 0.5)} (middle), ${Math.min(...seconds)} (worst)` : "not measured";
 
 export function report(client: Client, m: Measured, ended: string | undefined, device: string): string {
-  const same = fingerprintWorks(client.sample.fingerprint, reference.fingerprint.length)
-    ? agreement(client.sample.fingerprint, reference.fingerprint) : NaN;
-  const gap = boxesWork(client.sample.boxes, BOX_ROWS)
-    ? boxGap(client.sample.boxes, reference.boxes as ModelBox[]) : { score: NaN, place: NaN };
+  const { print, place, score, samePrint, sameBoxes } = compareWithMac(client.sample);
   const proven = m.seconds.length > 0 && m.mostBoxes > 0 && m.withBoxes >= ENOUGH;
   return [
     `Box updates per second: ${rate(m.seconds)}. ${proven ? "Goal: 10" : "NOT PROVEN, too few pictures had a box. Try again with more things in view."}`,
     `Box model runs per second: ${rate(m.modelSeconds)}`,
     `Time per box model run, waiting for the camera included: ${ms(percentile(m.boxTimes, 0.5))} (middle), ${ms(percentile(m.boxTimes, 0.95))} (95%)`,
     `From tap to fingerprint, waiting included: ${ms(percentile(m.tapTimes, 0.5))} (middle), ${ms(percentile(m.tapTimes, 0.95))} (95%), ${m.tapTimes.length} taps. The database lookup is not included`,
-    `Same fingerprint as the Mac: ${same > 0.999 ? "yes" : "NO"} (${Number.isFinite(same) ? same.toFixed(5) : "invalid answer"})`,
-    `Same boxes as the Mac: ${gap.score < 0.2 && gap.place < 0.02 ? "yes" : "NO"} (${Number.isFinite(gap.score) && Number.isFinite(gap.place) ? `largest difference: sureness ${gap.score.toFixed(3)}, place ${gap.place.toFixed(4)}` : "invalid answer"})`,
+    `Same fingerprint as the Mac: ${samePrint ? "yes" : "NO"} (${Number.isFinite(print) ? print.toFixed(5) : "invalid answer"})`,
+    `Same boxes as the Mac: ${sameBoxes ? "yes" : "NO"} (${Number.isFinite(score) && Number.isFinite(place) ? `largest difference: sureness ${score.toFixed(3)}, place ${place.toFixed(4)}` : "invalid answer"})`,
     `Useless answers: ${m.brokenBoxes} box answers, ${m.brokenPrints} fingerprints. Broken box answers count against the share below`,
     `Pictures with at least one box: ${Math.round(m.withBoxes * 100)}%. Most at once: ${m.mostBoxes}`,
     `Loading: ${client.sizeKnown ? `${client.megabytes.toFixed(1)} MB reported by this browser,` : "size not told by this browser,"} in ${client.seconds.toFixed(1)} s`,
