@@ -90,7 +90,7 @@ describe("names and versions", () => {
   });
 
   it.each([
-    ["phone", "storage", ["1 TB", "1TB", "1024 GB", "1000GB", "1.0 tb"], "1 TB"], ["phone", "storage", ["512GB", "512 gb"], "512 GB"], ["laptop", "storage", ["1.5 TB", "1500 GB", "1536 GB", "1.50TB"], "1.5 TB"], ["laptop", "storage", ["1.92 TB", "1920 GB"], "1.92 TB"], ["laptop", "memory", ["1 GB", "1024 MB"], "1 GB"], ["laptop", "memory", ["36 GB"], "36 GB"], ["laptop", "memory", ["512 MB"], "512 MB"],
+    ["phone", "storage", ["1 TB", "1TB", "1024 GB", "1000GB", "1.0 tb"], "1 TB"], ["phone", "storage", ["512GB", "512 gb"], "512 GB"], ["laptop", "storage", ["1.5 TB", "1500 GB", "1536 GB", "1.50TB"], "1.5 TB"], ["laptop", "storage", ["1.92 TB", "1920 GB"], "1.92 TB"], ["laptop", "memory", ["1 GB", "1024 MB"], "1 GB"], ["laptop", "memory", ["5 GB", "5120 MB", "5000 MB"], "5 GB"], ["laptop", "memory", ["2.5 GB", "2560 MB"], "2.5 GB"], ["laptop", "memory", ["1.25 GB", "1280 MB"], "1.25 GB"], ["laptop", "storage", ["7.68 TB", "7680 GB"], "7.68 TB"], ["phone", "storage", ["5 TB", "5120 GB"], "5 TB"], ["laptop", "memory", ["36 GB"], "36 GB"], ["laptop", "memory", ["512 MB"], "512 MB"],
     ["other", "size", ["55 in", "55-inch", "55 inches", "55.0 inch"], "55 in"], ["other", "size", ["120 x 60 cm"], "120 x 60 cm"], ["other", "size", ["XL"], "XL"], ["other", "size", ["5L", "5000 ml"], "5 L"], ["other", "size", ["1 L", "1000 ml"], "1 L"], ["other", "size", ["750 ml"], "750 ml"],
     ["other", "size", ["1 m", "100 cm", "1000 mm"], "100 cm"], ["other", "size", ["40 mm", "4 cm"], "40 mm"], ["other", "size", ["1200 x 600 mm"], "120 x 60 cm"], ["other", "size", ["6 ft", "72 in"], "72 in"],
     ["other", "size", ["2 kg", "2000 g"], "2 kg"], ["other", "size", ["1 lb", "16 oz"], "16 oz"], ["other", "size", ["1 gal", "4 qt", "128 fl oz"], "128 fl oz"], ["other", "size", ["1.7 fl oz"], "1.7 fl oz"],
@@ -227,7 +227,8 @@ it("gives every measurement one spelling, which it reads the same way again, and
 });
 
 it("refuses links with characters nobody can see, also ones that count as accents", () => {
-  for (const hidden of ["\u034f", "\ufe0f", "\u200b", "\u202e", "\u00ad", "\u115f", "\u3164", "\u{e0100}"]) {
+  for (const hidden of ["\u034f", "\ufe0f", "\u200b", "\u202e", "\u00ad", "\u115f", "\u3164", "\u{e0100}", "\u2028", "\u2029", "\u2800", "\u00a0", "\u3000", "\u0301"]) {
     for (const link of [`https://exa${hidden}mple.org/`, `https://example.org/a${hidden}b`]) expect(webLink.safeParse(link).success, JSON.stringify(link)).toBe(false);
   }
+  expect(webLink.parse("https://example.org/café/東京 1?q=ü&x=(1)#a~b")).toBe("https://example.org/caf%C3%A9/%E6%9D%B1%E4%BA%AC%201?q=%C3%BC&x=(1)#a~b");
 });

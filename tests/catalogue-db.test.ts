@@ -40,7 +40,7 @@ const known = async () => Object.fromEntries((await db.query<{ model: string; tw
 describe("names", () => {
   const key = async (name: string) => (await db.query<{ key: string }>("select name_key($1) as key", [name]))[0]!.key;
 
-  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["WH-1000XM5", "WH- 1000XM5"], ["M4-Pro", "M4- Pro"], ["F-150", "F- 150"], ["Citroën C3", "Citroen C3"], ["MX Master™ 3S", "MX Master 3S"], ["iPhone SE (3rd generation)", "iPhone SE 3rd generation"], ["Dr. Martens", "Dr Martens"], ["No. 5", "No.5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"], ["Air Force 1 '07", "Air Force 1'07"], ["Air Force 1 ’07", "Air Force 1 07"], ["Sony α7 IV", "SONY a7 IV"], ["Søren Æ1", "Soren AE1"], ["Weiß 2", "WEISS 2"]])("treats %j and %j as the same", async (a, b) => {
+  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH 1000-XM5"], ["M4-Pro", "M4 Pro"], ["F-150", "F 150"], ["Model O -", "Model O-"], ["Model O - Wireless", "Model O- Wireless"], ["Citroën C3", "Citroen C3"], ["MX Master™ 3S", "MX Master 3S"], ["iPhone SE (3rd generation)", "iPhone SE 3rd generation"], ["Dr. Martens", "Dr Martens"], ["No. 5", "No.5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"], ["Air Force 1 '07", "Air Force 1'07"], ["Air Force 1 ’07", "Air Force 1 07"], ["Sony α7 IV", "SONY a7 IV"], ["Søren Æ1", "Soren AE1"], ["Weiß 2", "WEISS 2"]])("treats %j and %j as the same", async (a, b) => {
     expect(await key(a)).toBe(await key(b));
   });
 
@@ -55,6 +55,18 @@ describe("names", () => {
     await expect(addVersion(look, { chip: name })).rejects.toThrow("check");
     await expect(addOutsideTwin(look, name, "Two")).rejects.toThrow("check");
     await expect(addOutsideTwin(look, "Acme", name)).rejects.toThrow("check");
+  });
+
+  it.each(["2nd generation", "(2nd generation)", "4K", "Wireless", "1000XM5", "2.4 GHz", "2023", "3", "V2", "X-T5"])("keeps a hyphen with a space beside it before %j, and shows the other name as similar", async (end) => {
+    for (const start of ["Model O", "Model 3", "WH"]) {
+      const plain = await addLook("Acme", `${start} ${end}`);
+      for (const [i, hyphen] of ["- ", " - ", " -"].entries()) {
+        const name = `${start}${hyphen}${end}`;
+        expect(await key(name), name).not.toBe(await key(`${start} ${end}`));
+        expect(await db.query("select look_id from similar_looks('Acme', $1)", [name]), name).toContainEqual({ look_id: plain });
+        if (i === 0) await addLook("Acme", name);
+      }
+    }
   });
 
   it("does not save the same look twice under another spelling", async () => {
@@ -216,11 +228,11 @@ describe("fingerprints", () => {
 });
 
 describe("round three database boundaries", () => {
-  it("preserves an ambiguous hyphen but recognises a split model code", async () => {
+  it("preserves an ambiguous hyphen, also in a split model code", async () => {
     const keys = await db.query<{ plain: string; spaced: string; suffix: string; code: string; split: string }>("select name_key('Model O Wireless') as plain, name_key('Model O - Wireless') as spaced, name_key('Model O- Wireless') as suffix, name_key('X-T5') as code, name_key('X- T5') as split");
     expect(keys[0]!.spaced).not.toBe(keys[0]!.plain);
     expect(keys[0]!.suffix).not.toBe(keys[0]!.plain);
-    expect(keys[0]!.split).toBe(keys[0]!.code);
+    expect(keys[0]!.split).not.toBe(keys[0]!.code);
   });
 
   it("requires the Auto.dev provider for every link on inserts and updates", async () => {
