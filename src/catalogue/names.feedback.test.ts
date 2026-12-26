@@ -965,11 +965,11 @@ describe("round 9: rarer street endings", () => {
     }
   });
 
-  it.each(["450 Broadway", "1201 Broadway, Testville", "77 Route 9", "4520 Highway 50, Testville", "8800 County Road 12", "221B Sample Street", "500 W 5th St"])("refuses %s", (address) => {
+  it.each(["450 Broadway", "1201 Broadway, Testville", "77 Route 9", "4520 Highway 50, Testville", "8800 County Road 12", "221B Sample Street", "500 W 5th St", "24 State Route 18, Sampleton", "310 US Highway 1", "310 U.S. Route 1, Sampleton", "1200 FM 1960", "77 SR 9, Testville", "18 I-95, Testville", "42 Old Route 9", "60 N County Road 5", "1200 Avenue of the Americas", "55 Calle Sol", "12 Rue Example, Testville", "Ship to 9 County Hwy 4", "18 State Rd 12", "501 S Main", "12 Main, Testville"])("refuses %s", (address) => {
     expect(label(200, 40).safeParse(address).success).toBe(false);
   });
 
-  it.each([["Ford", "2024 Bronco Big Bend"], ["GMC", "2024 Canyon"], ["Jeep", "2023 Grand Cherokee Summit"], ["Verizon", "5G Home Gateway"], ["Anker", "100W Charging Station"], ["Samsung", "4K Mountain View"], ["LEGO", "21325 Medieval Village"], ["Yankee Candle", "22 oz Autumn Woods"], ["Bath & Body Works", "3 Wick Mountain Lake"],
+  it.each([["Ford", "2024 Bronco Big Bend"], ["GMC", "2024 Canyon"], ["Shimano", "105 RD 7100"], ["Bose", "700"], ["Jeep", "2023 Grand Cherokee Summit"], ["Verizon", "5G Home Gateway"], ["Anker", "100W Charging Station"], ["Samsung", "4K Mountain View"], ["LEGO", "21325 Medieval Village"], ["Yankee Candle", "22 oz Autumn Woods"], ["Bath & Body Works", "3 Wick Mountain Lake"],
     ["Columbia", "Newton Ridge Plus II"], ["Konami", "Silent Hill 2"], ["Stardew Valley", "Collector's Edition"], ["Doritos", "Cool Ranch 9 oz"], ["Highland Park", "18 Year"]])("accepts %s %s", (maker, model) => {
     expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
     expect(problemWith(maker, model)).toBeFalsy();

@@ -105,8 +105,12 @@ const rareStreet = new RegExp(`^(?:${[
   "aly|anx|byu|bch|bnd|blfs?|btm|brg|brks?|byp|cyn|cpe|cswy|clfs?|cmns?|cor|cors|crse|cts|cvs?|crk|crst|xing|xrds?|curv|dl|ests?|expy|ext|fls|fry|flds?|flts?|frst|frg|frks?|fwy|gdns?|gtwy|glns?|grns?|grvs?|hbrs?|hvn|hts|hl|hls|holw|inlt|is|jct|knls?|lks?|lndg|ldg|mnrs?|mdws?|mls|msn|mtwy|mtn",
   "nck|orch|opas|psge|pnes?|plns?|plz|pts?|prts?|rnch|rpds?|rdgs?|riv|rte|shls?|shrs?|skwy|spgs?|sta|strm|smt|terr|trwy|trce|trak|trfy|tunl|tpke|upas|vlys?|vws?|vlgs?|vis|wls",
 ].join("|")})$`);
-/** Right after the house number: "450 Broadway", "77 Route 9". */
-const directStreet = /^(?:broadway|(?:highway|hwy|route|rte|interstate) \d+)/;
+/** Right after the house number: "450 Broadway", "77 Route 9", "24 State Route 18", "1200 Avenue of the Americas", "55 Calle Sol". */
+const directStreet = new RegExp("^(?:broadway\\b"
+  + "|(?:(?:n|s|e|w|north|south|east|west)\\.? )?main *(?:$|,)"
+  + "|(?:(?:old|new|north|south|east|west|n|s|e|w) )?(?:(?:state|county|us|u\\.? ?s\\.?|federal|provincial|farm[ -]to[ -]market|ranch[ -]to[ -]market|rural|forest|township|private) (?:road|rd|highway|hwy|route|rte|rt)"
+  + "|highway|hwy|route|rte|rt|interstate|sr|cr|fm|i|us|u\\.s\\.)[ .-]*\\d+"
+  + "|(?:avenue|ave|avenida|calle|camino|paseo|calzada|rue|boulevard|blvd) (?:of|de|del|la|los|las|du|des|\\p{L}))", "u");
 /** After a rarer ending: a mark such as a comma, or a state and a ZIP code. Nothing more is enough for a plain house number only. */
 const addressEnd = /^ *[,.;!?)\]]|\b[a-z]{2} \d{5}\b/;
 /** Sizes: "22 oz Autumn Woods" is a candle. */
