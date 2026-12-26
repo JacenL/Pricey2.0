@@ -281,3 +281,13 @@ it("stores every kind of name the app accepts, and finds it again under other sp
     expect(await db.query("select id from looks where maker_key || model_key = name_key($1)", [other]), other).toEqual([{ id }]);
   }
 });
+
+it("does not let another picture take over a fingerprint (S5.6)", async () => {
+  const look = await addLook("Acme", "One");
+  await addFingerprint(await addPicture(look));
+  const other = await addLook("Acme", "Two");
+  await expect(db.query("update reference_pictures set sha256 = $1", ["f".repeat(64)])).rejects.toThrow("cannot be replaced");
+  await expect(db.query("update reference_pictures set look_id = $1", [other])).rejects.toThrow("cannot be replaced");
+  await db.query("update reference_pictures set url = 'https://example.com/moved'"); // the same picture under a new address
+  expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+});

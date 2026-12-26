@@ -8,7 +8,8 @@ export const withoutAddress = (message: string) => message.replace(/postgres(ql)
 
 /** Checked here, because the package's own error repeats the whole address. */
 function isAddress(url: string): boolean {
-  const parts = URL.canParse(url) ? new URL(url) : null;
+  // Also read it as a web address, as the package does. That refuses more, such as a host that ends in a number.
+  const parts = !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:")) ? new URL(url) : null;
   return !!parts && /^postgres(ql)?:$/.test(parts.protocol) && !!parts.username && !!parts.password && !!parts.hostname && parts.pathname.length > 1;
 }
 

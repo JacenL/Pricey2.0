@@ -156,6 +156,14 @@ create table reference_pictures (
 );
 create index on reference_pictures (look_id);
 
+-- A fingerprint belongs to one exact picture. So another picture is a new row, and the old row goes with its fingerprint.
+create function public.keep_picture() returns trigger language plpgsql as $$
+begin
+  raise exception 'A reference picture cannot be replaced. Delete it and add the new one.';
+end $$;
+create trigger keep_picture before update of sha256, look_id on reference_pictures for each row
+  when (old.sha256 <> new.sha256 or old.look_id <> new.look_id) execute function public.keep_picture();
+
 -- One table for each model release, so fingerprints of different models are never compared (S5.6).
 create table fingerprints_models_1 (
   picture_id bigint primary key references reference_pictures on delete cascade,
