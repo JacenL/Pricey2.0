@@ -176,6 +176,12 @@ describe("when a call goes wrong", () => {
     expect(await spent()).toEqual({ total: 100, today: 100 });
   });
 
+  it.each([["nothing", undefined], ["a number too large to write down", 1n]])("still gives an answer that cannot be saved (%s), and counts its real cost", async (_, answer) => {
+    run.mockResolvedValue({ answer: answer as unknown as string, cost: 40 });
+    expect(await ask()).toEqual({ state: "finished", answer });
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+
   it("makes no call when the database is gone before", async () => {
     await expect(paidCall({ query: () => Promise.reject(new Error("gone")) }, { session: phone, request: randomUUID(), service: "closer look", model: "made-up", most: 100, seconds: 5, run })).rejects.toThrow("gone");
     expect(run).not.toHaveBeenCalled();

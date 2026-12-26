@@ -60,6 +60,12 @@ export async function paidCall<T>(db: Db, call: Call<T>): Promise<Paid<T>> {
   }
   const known = Number.isFinite(result.cost) && result.cost >= 0;
   if (!known || result.cost > call.most) console.error(`Paid call ${begun.call_id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
-  await finish(known ? Math.ceil(result.cost) : null, lock(key, result.answer));
+  let saved: string | null = null;
+  try {
+    saved = lock(key, result.answer);
+  } catch {
+    console.error(`The answer of paid call ${begun.call_id} could not be saved`); // it is paid for, so the person still gets it
+  }
+  await finish(known ? Math.ceil(result.cost) : null, saved);
   return { state: "finished", answer: result.answer };
 }
