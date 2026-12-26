@@ -731,5 +731,5 @@ describe("when a call goes wrong", () => {
     }
 
     expect(Math.min(stats.begins, stats.lateBegins, stats.undos, stats.finishes, stats.notCharged, stats.fails, stats.neverEnds, stats.midnights)).toBeGreaterThan(20);
-  }, 20_000);
+  }, 180_000); // GitHub asks a real Postgres, which takes several times as long
 });
