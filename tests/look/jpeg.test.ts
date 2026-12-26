@@ -94,7 +94,7 @@ function expectValidMinimalJpeg(
     sofPayload[6 + c * 3 + 2] = 0;
   }
   const sof = makeSegment(0xc0, sofPayload);
-  const sos = makeSegment(0xda, new Uint8Array([components, 1, 0, 0, 63, 0]));
+  const sos = makeSegment(0xda, new Uint8Array([components, ...[1, 0, 2, 0, 3, 0].slice(0, components * 2), 0, 63, 0]));
   const data = new Uint8Array([0x12, 0x34, 0xff, 0x00, 0x56]);
   const eoi = new Uint8Array([0xff, 0xd9]);
   return concatBytes([soi, dqt, sof, sos, data, eoi]);
@@ -410,13 +410,20 @@ describe("cleanJpeg", () => {
       return makeSegment(marker, payload);
     };
     const sos = (components = 3) =>
-      makeSegment(0xda, new Uint8Array([components, 1, 0, 0, 63, 0]));
+      makeSegment(0xda, new Uint8Array([components, ...[1, 0, 2, 0, 3, 0].slice(0, components * 2), 0, 63, 0]));
     const data = new Uint8Array([0xaa, 0xbb]);
 
     // Segment length < 2 or past end
     expect(cleanJpeg(concatBytes([soi, new Uint8Array([0xff, 0xdb, 0x00, 0x01]), eoi]))).toBeNull();
     expect(cleanJpeg(concatBytes([soi, new Uint8Array([0xff, 0xdb, 0x00, 0x00]), eoi]))).toBeNull();
     expect(cleanJpeg(concatBytes([soi, new Uint8Array([0xff, 0xdb, 0x00, 0x10, 0x01]), eoi]))).toBeNull();
+
+    // A second file must not be smuggled through as a coding table.
+    for (const marker of [0xdb, 0xc4]) {
+      for (const invalid of [new Uint8Array(), expectValidMinimalJpeg(1, 1)]) {
+        expect(cleanJpeg(concatBytes([soi, makeSegment(marker, invalid), sof3(2, 2), sos(), data, eoi]))).toBeNull();
+      }
+    }
 
     // No SOF, two SOFs, other SOF kind (SOF1)
     expect(cleanJpeg(concatBytes([soi, sos(), data, eoi]))).toBeNull();
@@ -432,6 +439,9 @@ describe("cleanJpeg", () => {
     // SOS before SOF
     expect(cleanJpeg(concatBytes([soi, sos(), data, sof3(2, 2), eoi]))).toBeNull();
 
+    expect(cleanJpeg(concatBytes([soi, sof3(2, 2), sos(), new Uint8Array([0xff, 0xd0]), eoi]))).toBeNull();
+    expect(cleanJpeg(concatBytes([soi, sof3(2, 2), makeSegment(0xda, new Uint8Array()), data, eoi]))).toBeNull();
+    expect(cleanJpeg(concatBytes([soi, sof3(2, 2), makeSegment(0xdd, data.slice(1)), sos(), data, eoi]))).toBeNull();
     // No picture data / no EOI
     expect(cleanJpeg(concatBytes([soi, sof3(2, 2), sos(), eoi]))).toBeNull();
     expect(cleanJpeg(concatBytes([soi, sof3(2, 2), sos(), data]))).toBeNull();

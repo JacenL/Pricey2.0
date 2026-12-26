@@ -34,6 +34,27 @@ function isAdobeApp14(file: Uint8Array, payloadStart: number, payloadLen: number
   );
 }
 
+// Each coding segment contains one or more complete tables, with no padding.
+function validTables(file: Uint8Array, marker: number, start: number, end: number) {
+  if (start === end) return false;
+  let pos = start;
+  while (pos < end) {
+    const header = file[pos++]!;
+    if ((header & 15) > 3 || header >> 4 > 1) return false;
+    if (marker === DQT) {
+      pos += header >> 4 ? 128 : 64;
+    } else {
+      // A Huffman table lists the symbol count at each code length, then the symbols.
+      if (pos + 16 > end) return false;
+      let symbols = 0;
+      for (let i = 0; i < 16; i++) symbols += file[pos++]!;
+      if (!symbols || symbols > 256) return false;
+      pos += symbols;
+    }
+  }
+  return pos === end;
+}
+
 /** The same picture without anything hidden in the file, and its real size. Null when it is not exactly one ordinary JPEG. */
 export function cleanJpeg(
   file: Uint8Array,
@@ -52,7 +73,7 @@ export function cleanJpeg(
   out[outPos++] = SOI;
 
   let pos = 2;
-  let hasSof = false;
+  let frameComponents = 0;
   let hasPictureData = false;
   let width = 0;
   let height = 0;
@@ -81,7 +102,7 @@ export function cleanJpeg(
       if (markerPos + 1 !== len) {
         return null;
       }
-      if (!hasSof || !hasPictureData) {
+      if (!frameComponents || !hasPictureData) {
         return null;
       }
       out[outPos++] = 0xff;
@@ -131,6 +152,8 @@ export function cleanJpeg(
       continue;
     }
 
+    if ((marker === DQT || marker === DHT) && !validTables(file, marker, payloadStart, segEnd)) return null;
+    if (marker === DRI && payloadLen !== 2) return null;
     if (marker === DQT || marker === DHT || marker === DRI) {
       out[outPos++] = 0xff;
       out[outPos++] = marker;
@@ -142,7 +165,7 @@ export function cleanJpeg(
     }
 
     if (marker === SOF0 || marker === SOF2) {
-      if (hasSof) {
+      if (frameComponents) {
         return null;
       }
       if (payloadLen < 6) {
@@ -172,7 +195,7 @@ export function cleanJpeg(
       if (payloadLen !== 6 + 3 * components) {
         return null;
       }
-      hasSof = true;
+      frameComponents = components;
       width = w;
       height = h;
 
@@ -186,7 +209,8 @@ export function cleanJpeg(
     }
 
     if (marker === SOS) {
-      if (!hasSof) {
+      const count = payloadLen ? file[payloadStart] : undefined;
+      if (!count || count > frameComponents || payloadLen !== 4 + 2 * count) {
         return null;
       }
       out[outPos++] = 0xff;
@@ -230,7 +254,6 @@ export function cleanJpeg(
           }
           out[outPos++] = 0xff;
           out[outPos++] = 0x00;
-          scanBytes += 2;
           i = j + 1;
           continue;
         }
@@ -238,15 +261,13 @@ export function cleanJpeg(
           // Restart marker belongs to the scan data; any extra 0xFF fill bytes before it are dropped.
           out[outPos++] = 0xff;
           out[outPos++] = next;
-          scanBytes += 2;
           i = j + 1;
           continue;
         }
 
         // Any other byte after 0xFF is the next marker.
-        if (scanBytes > 0) {
-          hasPictureData = true;
-        }
+        if (!scanBytes) return null;
+        hasPictureData = true;
         pos = j - 1;
         foundNextMarker = true;
         break;
