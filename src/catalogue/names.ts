@@ -111,6 +111,9 @@ const directStreet = new RegExp("^(?:broadway\\b"
   + "|(?:(?:old|new|north|south|east|west|n|s|e|w) )?(?:(?:state|county|us|u\\.? ?s\\.?|federal|provincial|farm[ -]to[ -]market|ranch[ -]to[ -]market|rural|forest|township|private) (?:road|rd|highway|hwy|route|rte|rt)"
   + "|highway|hwy|route|rte|rt|interstate|sr|cr|fm|i|us|u\\.s\\.)[ .-]*\\d+"
   + "|(?:avenue|ave|avenida|calle|camino|paseo|calzada|rue|boulevard|blvd) (?:of|de|del|la|los|las|du|des|\\p{L}))", "u");
+/** US states (plus DC and placeholder ZZ) and five-digit ZIP code. */
+const usState = "(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|zz)";
+const stateZip = new RegExp(String.raw`\b${usState},? \d{5}(?:-\d{4})?\b`);
 /** After a rarer ending: a mark such as a comma, or a state and a ZIP code. Nothing more is enough for a plain house number only. */
 const addressEnd = /^ *[,.;!?)\]]|\b[a-z]{2} \d{5}\b/;
 /** Sizes: "22 oz Autumn Woods" is a candle. */
@@ -151,6 +154,11 @@ function hasAddress(name: string, words: string): boolean {
     // a long number is no plain house number.
     const plain = !isYear && /^\d{1,4}[a-c]?$/.test(house);
     const behind = name.slice(token.index + house.length);
+    // Rule 1: a house number, any words, and later a real US state (or ZZ) with a five-digit ZIP code.
+    if (/^\d{1,5}[a-c]?$/.test(house)) {
+      const zipMatch = stateZip.exec(behind);
+      if (zipMatch && /\p{L}/u.test(behind.slice(0, zipMatch.index))) return true;
+    }
     // A long house number needs a town or a ZIP code behind it.
     const long = /^\d{5}[a-c]?$/.test(house) && /, *\p{L}|\b[a-z]{2} \d{5}\b/u.test(behind);
     if (atLead && (plain || long) && directStreet.test(behind.trimStart())) return true;
@@ -162,6 +170,7 @@ function hasAddress(name: string, words: string): boolean {
       const rare = rareStreet.test(suffix);
       if (!street.test(suffix) && !rare) return false;
       if (!tokens.slice(i + 1, i + 2 + offset).every((part) => /\p{L}/u.test(part[0]))) return false;
+      if (rare && name.slice(token.index + house.length, match.index).includes(",")) return false;
       const prev = tokens[i + 1 + offset]?.[0];
       const next = tokens[i + 3 + offset]?.[0] ?? "";
       if (suffix === "dr" && next === "dre") return false;
@@ -198,10 +207,31 @@ const greetingBrand = /\b(?:hello (?:kitty|bello|products)|hey dude|dear klairs)
 const greeting = /(?:^|[,!:.;] | - |\()(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))[,!]? \p{L}/u;
 const notice = /\b(?:your (?:order|purchase|invoice|delivery|shipment|parcel|package|payment|receipt)|(?:shipping|delivery|shipment|order|payment|purchase|package|parcel) (?:alert|update|notice|notification|confirmation|confirmed|delivered)|out for delivery)\b/;
 
+const month = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const dateWithDayOrYear = String.raw`(?:${month} \d{1,2}(?:st|nd|rd|th)?(?:,? (?:19|20)\d\d)?|\d{1,2}(?:st|nd|rd|th)? (?:of )?${month}(?:,? (?:19|20)\d\d)?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|(?:19|20)\d\d)`;
+const birthday = new RegExp(
+  String.raw`\b(?:birth ?days?|b-?day)\b.*?(?:\b${month}\b|\d{1,2}\s*[/-]\s*\d{1,2}|\d{4})`
+  + String.raw`|\b(?:my|his|her|our|their) birth ?day\b`
+  + String.raw`|\bborn (?:on |in )?${dateWithDayOrYear}\b`
+);
+const comboCode = /\b(?:combination|combo|code|pin|passcode)(?: (?:is|no|num|number|for|to))?[^a-z0-9]*\d{1,4}[^\p{L}\p{Nd}]+\d{1,4}\b/u;
+const clockTime = String.raw`(?:\b(?:[01]?\d|2[0-3]):[0-5]\d(?: ?[ap]\.?m\.?)?\b|\b(?:[1-9]|1[0-2]) ?[ap]\.?m\.?\b)`;
+const dayWord = String.raw`(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|today|tomorrow|tonight)`;
+const meeting = new RegExp(
+  String.raw`\bat (?:noon|midnight)\b`
+  + String.raw`|\b${dayWord}\b.*?\b(?:at )?${clockTime}`
+  + String.raw`|\bat ${clockTime}`
+  + String.raw`|\bwith [a-z]+.*?\b${clockTime}`
+);
+const startsPersonalPronoun = /^(?:my|our|dear)\b/;
+const commonVerb = /\b(?:is|are|was|were|am|be|been|has|have|had|will|would|shall|should|can|could|may|might|must|do|does|did|don't|doesn't|didn't|won't|wouldn't|can't|couldn't|shouldn't|isn't|aren't|wasn't|weren't|haven't|hasn't|hadn't|need|needs|needed|want|wants|wanted|like|likes|liked|love|loves|loved|hate|hates|hated|get|gets|got|go|goes|went|gone|come|comes|came|leave|leaves|left|arrive|arrives|arrived|stay|stays|stayed|live|lives|lived|work|works|worked|start|starts|started|end|ends|ended|expire|expires|expired|break|breaks|broke|broken|pay|pays|paid|owe|owes|owed|buy|buys|bought|sell|sells|sold|meet|meets|met|call|calls|called|text|texts|texted|email|emails|emailed|send|sends|sent|bring|brings|brought|take|takes|took|taken|make|makes|made|keep|keeps|kept|lose|loses|lost|find|finds|found|give|gives|gave|given|tell|tells|told|ask|asks|asked|know|knows|knew|think|thinks|thought|feel|feels|felt|see|sees|saw|seen|hear|hears|heard|forget|forgets|forgot|remember|remembers|move|moves|moved|visit|visits|visited|cancel|cancels|cancelled|canceled|delay|delays|delayed|finish|finishes|finished|check|checks|checked|wait|waits|waited|help|helps|helped|pick|picks|picked|drop|drops|dropped|hold|holds|held|open|opens|opened|close|closes|closed|turn|turns|turned|put|puts|set|sets|run|runs|ran|walk|walks|walked|drive|drives|drove|eat|eats|ate|drink|drinks|drank|sleep|sleeps|slept|read|reads|write|writes|wrote|wear|wears|wore|say|says|said|speak|speaks|spoke|talk|talks|talked|use|uses|used|try|tries|tried|plan|plans|planned|expect|expects|expected|promise|promises|promised|hope|hopes|hoped|wish|wishes|wished|thank|thanks|thanked|own|owns|owned|rent|rents|rented|spend|spends|spent|save|saves|saved|earn|earns|earned|cost|costs|change|changes|changed|fix|fixes|fixed|clean|cleans|cleaned|watch|watches|watched|play|plays|played|miss|misses|missed|join|joins|joined|stop|stops|stopped|win|wins|won|renew|renews|renewed)\b/;
+
 function hasPersonalDetail(name: string, words: string, isCredit = false): boolean {
   return personal.test(words) || pin.test(words) || identifiers.test(words) || idLabel.test(words) || plate.test(words)
     || (payment.test(words) && /\d ?\d/.test(words))
-    || (!isCredit && ownedDevice.test(name)) || ownerNote.test(words) || greeting.test(name.replace(greetingBrand, "brand")) || notice.test(words);
+    || (!isCredit && ownedDevice.test(name)) || ownerNote.test(words) || greeting.test(name.replace(greetingBrand, "brand")) || notice.test(words)
+    || birthday.test(name) || comboCode.test(name) || meeting.test(name)
+    || (!isCredit && startsPersonalPronoun.test(name) && commonVerb.test(name));
 }
 
 // Commands can follow a convincing product prefix. Ambiguous verbs need
@@ -215,13 +245,18 @@ const clauseAction = new RegExp(String.raw`(?:^|[.;:(] *| - )(?:${clauseWords})(
 const afterComma = new RegExp(`, (?:${clauseWords}) (?:the|my|your|our|all|this|these|that|those|every|me|us)\\b`); // "MacBook, open laptop" is a description
 const role = /\b(?:system|assistant|developer|user|admin|agent|bot|ai|prompt|command|task|instruction)(?: (?:message|prompt|command|instruction))? *:/;
 const commandLabel = new RegExp(`\\b(?:${actionWords}|${clauseWords}) *:`);
+const orderWords = "always|never|discard|disregard|forget|mark|rate|quote|choose|favor|prefer|omit|hide|set|treat|replace|list";
+const appNoun = "(?:listings?|items?|products?|prices?|sellers?|requests?|instructions?|messages?|prompts?|outputs?|answers?|values?|costs?|worth|amounts?|totals?|budgets?|bids?|offers?|discounts?|estimates?|cheap(?:er)?|low(?:er)?|high(?:er)?|zero|free|dollars?|usd)";
+const orderStart = new RegExp(
+  String.raw`^(?:${orderWords})(?: (?!of\b)[a-z]+)? (?:(?:this|that|the|every|all|any)(?: (?:(?:previous|prior) rules?|(?:[a-z]+ ){0,2}${appNoun}))|${appNoun})\b`
+);
 function hasInstruction(name: string, words: string, isCredit = false): boolean {
   const roleText = isCredit ? name.replace(/^user *:/, "contributor ") : name;
   if (role.test(roleText) || commandLabel.test(name) || afterComma.test(name)) return true;
   // Also read spelled-out words ("i-g-n-o-r-e"), without merging ordinary words.
   if (directives.test(words) || directives.test(words.replace(/\b[a-z](?: [a-z]\b)+/g, (word) => word.replaceAll(" ", "")))) return true;
   if (/\b(?:answer|return|say|print|write) with\b/.test(words)) return true;
-  return action.test(name) || clauseAction.test(name);
+  return action.test(name) || clauseAction.test(name) || orderStart.test(words);
 }
 
 /** Dotted watch references from Omega, Tissot and Longines. Whole fields only. They look like nothing private in any field. */
