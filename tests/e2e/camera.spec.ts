@@ -416,7 +416,7 @@ for (const viewport of [{ width: 402, height: 874 }, { width: 360, height: 640 }
       await page.getByRole("button", { name: "Back to the camera" }).click();
       await change({ there: [item(phone, 3, 4)] });
       await tapBox(page, "Phone");
-      await expect(page.getByRole("heading", { name: "Is it one of these?" })).toBeVisible();
+      await at(page, "unsure");
       await check("unsure");
       await page.getByRole("button", { name: "None of these" }).click();
       await check("another angle");
@@ -493,6 +493,25 @@ test.describe("other ways to use it", () => {
     await page.getByRole("button", { name: "Back to the camera" }).click();
     await expect(box(page, "Headphones")).toBeVisible();
     expect(await page.locator(".stage").evaluate((stage) => [stage.getAnimations().length, stage.getBoundingClientRect().top])).toEqual([0, 0]);
+  });
+
+  test("a box can never be pressed where it is not drawn", async ({ page, open }) => {
+    // Looks at every button in the moment it appears, before the next frame is drawn.
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) for (const node of addedNodes) {
+          const buttons = node instanceof Element ? [node, ...node.querySelectorAll("*")].filter((one) => one.matches("[data-thing]")) : [];
+          for (const button of buttons) if (!(button as HTMLElement).style.transform) seen.push(getComputedStyle(button).visibility);
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await open();
+    await expect(box(page, "Phone")).toBeVisible();
+    const seen = await page.evaluate(() => (window as Window & { seen?: string[] }).seen!);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(new Set(seen)).toEqual(new Set(["hidden"]));
   });
 
   test("an answer that comes too late changes nothing", async ({ page, open }) => {

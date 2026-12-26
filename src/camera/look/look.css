@@ -57,6 +57,8 @@
 .stage .line { stroke: var(--chalk); stroke-width: 3.5; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 .stage button { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+/* A new box gets its place with the next frame. Until then it would be in the corner. */
+.stage button:not([style]) { visibility: hidden; }
 .stage button:focus-visible { outline: 3px solid var(--chalk); box-shadow: 0 0 0 7px var(--pen); }
 
 /* Paper: a page for the whole screen, a sheet from below, and a strip for one line */
