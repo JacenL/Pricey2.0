@@ -31,6 +31,7 @@ const addKnown = async (model: string) => {
   const look = await addLook("Acme", model);
   await addPrice(await addVersion(look));
   await addFingerprint(await addPicture(look));
+  await db.query("insert into name_fingerprints_models_1 values ($1, $2, $3)", [look, model, fingerprint(1)]);
   return look;
 };
 const known = async () => Object.fromEntries((await db.query<{ model: string; twins: string }>("select model, twins from known_looks")).map((row) => [row.model, row.twins]));
@@ -145,6 +146,10 @@ describe("known items and near twins", () => {
     await db.query("delete from fingerprints_models_1");
     expect(await known()).toEqual({});
     await addFingerprint(await addPicture(look));
+    expect(await known()).toEqual({ One: "unknown" });
+    await db.query("delete from name_fingerprints_models_1");
+    expect(await known()).toEqual({});
+    await db.query("insert into name_fingerprints_models_1 values ($1, 'One', $2)", [look, fingerprint(1)]);
     await db.query("delete from prices");
     expect(await known()).toEqual({});
   });

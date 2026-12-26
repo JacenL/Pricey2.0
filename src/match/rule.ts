@@ -1,0 +1,19 @@
+import type { TwinState } from "@/catalogue/types";
+import type { Item, MatchAnswer } from "./types";
+
+/** `photo` is how alike the pictures are, from -1 to 1. `score` adds how well the name fits. Best score first. */
+export type Candidate = { item: Item; twins: TwinState; photo: number; score: number };
+
+/**
+ * First values from public photos (docs/decisions/0006-matching.md). To be tuned on the practice set.
+ * photo: the best look must be this close on its photo alone, so a fitting name never makes up for a poor photo.
+ * lead: it must be this far ahead of the next look. choice: anything less alike is not worth showing.
+ */
+export const limits = { photo: 0.77, lead: 0.1, choice: 0.65 };
+
+/** The phone answers alone only when the best look is close, clearly ahead and certainly has no near twin. */
+export function decide(candidates: Candidate[]): MatchAnswer {
+  const [best, next] = candidates;
+  if (best && best.twins === "none" && best.photo >= limits.photo && best.score - (next?.score ?? -Infinity) >= limits.lead) return { answer: "known", item: best.item };
+  return { answer: "unsure", choices: candidates.filter(({ photo }) => photo >= limits.choice).slice(0, 3).map(({ item }) => item) };
+}
