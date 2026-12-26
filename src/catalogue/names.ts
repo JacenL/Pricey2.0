@@ -19,10 +19,11 @@ const otherStreetWord = /^(?:drive|lane|court|place|circle|terrace|way|highway|p
 function hasAddress(name: string): boolean {
   const words = name.replace(/[();]/g, " ").replace(/[,:]| -(?= )/g, ", ").replace(/ +,/g, ",").trim().split(/ +/).map((part) => ({ word: part.replace(/[.,]+$/, ""), ends: part.endsWith(",") }));
   return words.some(({ word: house }, i) => /^\d{1,5}(?:-\d{1,5})?[a-z]?$/i.test(house) && [2, 3, 4].some((step) => {
-    const [street, next] = [words[i + step], words[i + step + 1]];
+    const [street, next, afterNext] = [words[i + step], words[i + step + 1], words[i + step + 2]];
     if (!street) return false;
     const beforeFlat = !!next && /^(?:apt|apartment|unit|suite|ste|floor|flat|#.*)$/i.test(next.word);
-    const atEnd = street.ends || !next || beforeFlat;
+    const isFlat = !!next && /^(?:\d{1,3}[a-z]?|[a-z]\d{1,3})$/i.test(next.word) && (next.ends || !afterNext); // "12 Example St 4B"
+    const atEnd = street.ends || !next || beforeFlat || isFlat;
     const isUnit = /^(?:tb|gb|mm|cm|inch)$/i.test(words[i + 1]!.word);
     return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && (beforeFlat || i === 0 || /^\d\d/.test(house)) && !isUnit)));
   }));
