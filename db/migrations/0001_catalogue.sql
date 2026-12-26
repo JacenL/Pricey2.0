@@ -11,10 +11,10 @@ declare
 begin
   k := regexp_replace(k, '[\u0300-\u036f]', '', 'g'); -- accents
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
-  k := regexp_replace(k, '-(?=\s*([(),:!]|$))', '~', 'g'); -- a hyphen at the end of a part belongs to the name: "Model O- (2023)"
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
   -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
   -- up only before a code ("WH- 1000XM5", but not a small number or a year: "Model O- 2023") and after a digit ("M4- Pro", "5 - Digital").
+  k := regexp_replace(k, '(?<=[0-9])-(?=\s+([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))', '~', 'g'); -- "Model 3- 2023" is not "Model 3 2023"
   k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?!([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
@@ -163,42 +163,36 @@ create table fingerprints_models_1 (
   numbers vector(512) not null check (abs(vector_norm(numbers) - 1) < 0.001)
 );
 
--- What someone checked is what is stored: changing it takes the check away, unless the same change brings a new one.
-create function public.uncheck() returns trigger language plpgsql as $$
+-- Facts never change, so a check always covers exactly what was checked, and nothing that hangs on a row can come to belong
+-- to something else. To correct or refresh something, delete the row and add a new one in the same transaction.
+create function public.keep_facts() returns trigger language plpgsql as $$
 declare
-  checks constant text[] := '{checked_at,twins_checked_at,maker_key,model_key,details_key}'; -- the keys follow from the rest
+  -- What may change is listed at each trigger. The keys are worked out from the rest.
+  free constant text[] := tg_argv::text[] || '{maker_key,model_key,details_key,name_key}'::text[];
 begin
-  if to_jsonb(new) - checks is distinct from to_jsonb(old) - checks then
-    if new.checked_at is not distinct from old.checked_at then
-      new.checked_at := null;
-    end if;
-    if tg_table_name = 'looks' then
-      if new.twins_checked_at is not distinct from old.twins_checked_at then
-        new.twins_checked_at := null;
-      end if;
-    end if;
+  if to_jsonb(new) - free is distinct from to_jsonb(old) - free then
+    raise exception 'What was checked cannot be replaced. Delete it and add a new one.';
   end if;
   return new;
 end $$;
-create trigger uncheck before update on looks for each row execute function public.uncheck();
-create trigger uncheck before update on versions for each row execute function public.uncheck();
-create trigger uncheck before update on prices for each row execute function public.uncheck();
+create trigger keep_facts before update on looks for each row execute function public.keep_facts('checked_at', 'twins_checked_at');
+create trigger keep_facts before update on versions for each row execute function public.keep_facts('checked_at');
+create trigger keep_facts before update on prices for each row execute function public.keep_facts('checked_at');
+create trigger keep_facts before update on look_twins for each row execute function public.keep_facts();
+create trigger keep_facts before update on outside_twins for each row execute function public.keep_facts();
+-- The same picture may move to another address. Its check code shows that it is the same.
+create trigger keep_facts before update on reference_pictures for each row execute function public.keep_facts('url', 'credit');
+create trigger keep_facts before update on fingerprints_models_1 for each row execute function public.keep_facts();
 
--- Some things cannot be changed at all, because what hangs on them would then belong to something else.
-create function public.refuse_change() returns trigger language plpgsql as $$
+-- Without a recorded twin a look would seem to have none. So someone has to look again.
+create function public.forget_twins_check() returns trigger language plpgsql as $$
 begin
-  raise exception '%', tg_argv[0];
+  update public.looks set twins_checked_at = null
+  where id in ((to_jsonb(old) ->> 'look_id')::bigint, (to_jsonb(old) ->> 'twin_id')::bigint);
+  return null;
 end $$;
-create trigger fixed before update on looks for each row when (old.category <> new.category)
-  execute function public.refuse_change('A look cannot move to another category. Delete it and add a new one.');
-create trigger fixed before update on versions for each row when (old.look_id <> new.look_id)
-  execute function public.refuse_change('A version cannot move to another look. Delete it and add a new one.');
-create trigger fixed before update on prices for each row when (old.version_id <> new.version_id)
-  execute function public.refuse_change('A price cannot move to another version. Delete it and add a new one.');
-create trigger fixed before update on reference_pictures for each row when (old.sha256 <> new.sha256 or old.look_id <> new.look_id)
-  execute function public.refuse_change('A reference picture cannot be replaced. Delete it and add the new one.');
-create trigger fixed before update on fingerprints_models_1 for each row when (old.picture_id <> new.picture_id)
-  execute function public.refuse_change('A fingerprint cannot move to another picture. Delete it and add a new one.');
+create trigger forget_twins_check after delete on look_twins for each row execute function public.forget_twins_check();
+create trigger forget_twins_check after delete on outside_twins for each row execute function public.forget_twins_check();
 
 -- "Known" and the twin state are always worked out, never set by hand.
 create view known_looks as

@@ -6,15 +6,23 @@ export type Db = { query<Row = Record<string, unknown>>(text: string, params?: u
 /** The address holds the password, so it never goes into a message or a log. */
 export const withoutAddress = (message: string) => message.replace(/postgres(ql)?:\/\/\S+/gi, "(database address)");
 
-/** Checked here, because the package's own error repeats the whole address. */
-function isAddress(url: string): boolean {
-  // Also read it as a web address, as the package does. That refuses more, such as a host that ends in a number.
-  const parts = !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:")) ? new URL(url) : null;
-  return !!parts && /^postgres(ql)?:$/.test(parts.protocol) && !!parts.username && !!parts.password && !!parts.hostname && parts.pathname.length > 1;
-}
+/** Only plain characters, because the package and fetch repeat the whole address when they cannot read it. */
+const part = String.raw`(?:[\w.~-]|%[0-9a-f]{2})+`;
+const address = new RegExp(String.raw`^postgres(?:ql)?://${part}:${part}@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d{1,5})?/${part}(?:\?(?:[=&]|${part})*)?$`, "i");
+const isAddress = (url: string) => address.test(url) && !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:"));
 
 export function neonDb(url: string): Db {
   if (!isAddress(url)) throw new Error("The database address is not valid");
   const sql = neon(url);
-  return { query: async <Row>(text: string, params: unknown[] = []) => (await sql.query(text, params)) as Row[] };
+  return {
+    query: async <Row>(text: string, params: unknown[] = []) => {
+      try {
+        return (await sql.query(text, params)) as Row[];
+      } catch (error) {
+        const message = String(error);
+        // A second net. Other errors go on as they are, because their code says what went wrong.
+        throw message === withoutAddress(message) ? error : new Error(withoutAddress(message));
+      }
+    },
+  };
 }

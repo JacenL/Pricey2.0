@@ -46,21 +46,23 @@ const unitSizes: Record<string, [base: string, factor: number]> = {
   mm: ["mm", 1], cm: ["mm", 10], m: ["mm", 1000], in: ["in", 1], inch: ["in", 1], inches: ["in", 1], ft: ["in", 12], ml: ["ml", 1], L: ["ml", 1000],
   "fl oz": ["fl oz", 1], qt: ["fl oz", 32], gal: ["fl oz", 128], g: ["g", 1], kg: ["g", 1000], oz: ["oz", 1], lb: ["oz", 16],
 };
-/** From this many on, the larger unit is written. */
+/** From this many on, the larger unit is written, if that is exact with two decimals. */
 const largerUnits: Record<string, [from: number, unit: string, factor: number]> = { mm: [100, "cm", 10], ml: [1000, "L", 1000], g: [1000, "kg", 1000] };
-/** "55-inch" is "55 in", and "1000 ml" is "1 L". */
+/** "55-inch" is "55 in", and "1000 ml" is "1 L". Counted in hundredths, so nothing is rounded: "1000.1 ml" stays. */
 const size = text(24).transform((value, context) => {
   if (/^(?:XXS|XS|S|M|L|XL|XXL|XXXL)$/.test(value)) return value;
-  const [, numbers, unit] = new RegExp(`^(${amount}(?: x ${amount}){0,2})[ -]?(${Object.keys(unitSizes).join("|")})$`).exec(value) ?? [];
-  if (!numbers || !unit) {
-    context.addIssue({ code: "custom", message: "must be a clothing size or a measurement with units" });
+  const refuse = (message: string) => {
+    context.addIssue({ code: "custom", message });
     return z.NEVER;
-  }
+  };
+  const [, numbers, unit] = new RegExp(`^(${amount}(?: x ${amount}){0,2})[ -]?(${Object.keys(unitSizes).join("|")})$`).exec(value) ?? [];
+  if (!numbers || !unit) return refuse("must be a clothing size or a measurement with units");
   const [base, factor] = unitSizes[unit]!;
-  const sides = numbers.split(" x ").map((side) => Number(side) * factor);
+  const sides = numbers.split(" x ").map((side) => Math.round(Number(side) * 100) * factor);
+  const written = (name: string, step: number) =>
+    sides.every((side) => side % step === 0 && side / step >= 100 && side / step < 1_000_000) ? `${sides.map((side) => side / step / 100).join(" x ")} ${name}` : undefined;
   const [from, larger, step] = largerUnits[base] ?? [Infinity, base, 1];
-  const useLarger = Math.max(...sides) >= from;
-  return `${sides.map((side) => Number((side / (useLarger ? step : 1)).toFixed(3))).join(" x ")} ${useLarger ? larger : base}`;
+  return (Math.max(...sides) >= from * 100 ? written(larger, step) : undefined) ?? written(base, 1) ?? refuse("is too large for a product");
 });
 /** A list of allowed answers, and other spellings that mean the same. */
 const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...answers, ...Object.keys(same)]).transform((value) => same[value] ?? value);
