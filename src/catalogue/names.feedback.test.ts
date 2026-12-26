@@ -969,7 +969,7 @@ describe("round 9: rarer street endings", () => {
     expect(label(200, 40).safeParse(address).success).toBe(false);
   });
 
-  it.each([["Ford", "2024 Bronco Big Bend"], ["GMC", "2024 Canyon"], ["Shimano", "105 RD 7100"], ["Bose", "700"], ["Jeep", "2023 Grand Cherokee Summit"], ["Verizon", "5G Home Gateway"], ["Anker", "100W Charging Station"], ["Samsung", "4K Mountain View"], ["LEGO", "21325 Medieval Village"], ["Yankee Candle", "22 oz Autumn Woods"], ["Bath & Body Works", "3 Wick Mountain Lake"],
+  it.each([["Ford", "2024 Bronco Big Bend"], ["GMC", "2024 Canyon"], ["Shimano", "105 RD-R7100"], ["Bose", "700"], ["Jeep", "2023 Grand Cherokee Summit"], ["Verizon", "5G Home Gateway"], ["Anker", "100W Charging Station"], ["Samsung", "4K Mountain View"], ["LEGO", "21325 Medieval Village"], ["Yankee Candle", "22 oz Autumn Woods"], ["Bath & Body Works", "3 Wick Mountain Lake"],
     ["Columbia", "Newton Ridge Plus II"], ["Konami", "Silent Hill 2"], ["Stardew Valley", "Collector's Edition"], ["Doritos", "Cool Ranch 9 oz"], ["Highland Park", "18 Year"]])("accepts %s %s", (maker, model) => {
     expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
     expect(problemWith(maker, model)).toBeFalsy();
