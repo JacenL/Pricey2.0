@@ -113,6 +113,54 @@ describe("under the finger", () => {
   it("does not let a weak guess win over a person", () => {
     expect(name([seen("Person", boxAt(0.5, 0.5, 0.36)), seen("Necklace", boxAt(0.6, 0.5, 0.35), 0.32)], at)).toBe(kindOf("Person"));
   });
+  it("gives the person instead of a ladder or a held thing more than twice their area, in the first and closer look", () => {
+    const person = seen("Person", boxAt(0.5, 0.5, 0.3), 0.99);
+    const ladder = seen("Ladder", boxAt(0.5, 0.5, 0.9), 0.9);
+    const look = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    expect(name([person, ladder], at)).toBe(person.kind);
+    expect(decide([person, ladder], at)).toBe("nothing");
+    expect(decide([person, ladder], at, look, [seen("Ladder", boxAt(0.5, 0.5, 0.5), 0.9)])).toBe("nothing");
+    // Person area is 0.09, twice is 0.18.
+    const justUnder = seen("Cup", boxAt(0.5, 0.5, Math.sqrt(0.175)), 0.9);
+    const justOver = seen("Cup", boxAt(0.5, 0.5, Math.sqrt(0.185)), 0.9);
+    expect(name([person, justUnder], at)).toBe(justUnder.kind);
+    expect(name([person, justOver], at)).toBe(person.kind);
+    // Phone somewhat bigger than the hand that holds it (within twice the area) still wins.
+    const hand = seen("Person", boxAt(0.5, 0.5, 0.25), 0.99);
+    const phone = seen("Cell Phone", boxAt(0.5, 0.5, 0.32), 0.9);
+    expect(name([hand, phone], at)).toBe(phone.kind);
+    // Closer look: big held thing > 2x person area in whole picture cannot win even if person is absent in closer look.
+    expect(decide([person], at, look, [seen("Cup", boxAt(0.5, 0.5, 0.9), 0.9)])).toBe("nothing");
+    // Closer look: held thing <= 2x person area still wins.
+    expect(decide([person], at, look, [seen("Cup", boxAt(0.5, 0.5, 0.7), 0.9)])).toMatchObject({ kind: kindOf("Cup") });
+    // Tap beside the person still gives the ladder.
+    expect(name([person, ladder], { x: 0.15, y: 0.5 })).toBe(ladder.kind);
+    expect(decide([person, ladder], { x: 0.15, y: 0.5 })).toBe(ladder);
+    expect(decide([person, ladder], { x: 0.15, y: 0.5 }, { x: 0, y: 0.25, w: 0.5, h: 0.5 }, [seen("Ladder", boxAt(0.3, 0.5, 0.5), 0.9)])).toMatchObject({ kind: ladder.kind });
+  });
+  it("lets a screen beat a person mostly inside it, but not other large things or a laptop barely touching", () => {
+    const look = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    // Person 0.05 mostly inside a phone 0.3: phone wins (also in closer look).
+    const small = seen("Person", boxAt(0.5, 0.5, 0.05), 0.99);
+    const phone = seen("Cell Phone", boxAt(0.5, 0.5, 0.3), 0.9);
+    expect(name([small, phone], at)).toBe(phone.kind);
+    expect(decide([small, phone], at)).toBe(phone);
+    expect(decide([small], at, look, [seen("Cell Phone", boxAt(0.5, 0.5, 0.6), 0.9)])).toMatchObject({ kind: phone.kind });
+    // Umbrella, surfboard and suitcase (Luggage) of 0.9 around a person of 0.3 give nothing.
+    const person = seen("Person", boxAt(0.5, 0.5, 0.3), 0.99);
+    for (const big of ["Umbrella", "Surfboard", "Luggage"] as const) {
+      const around = seen(big, boxAt(0.5, 0.5, 0.9), 0.9);
+      expect(name([person, around], at)).toBe(person.kind);
+      expect(decide([person, around], at)).toBe("nothing");
+      expect(decide([person], at, look, [seen(big, boxAt(0.5, 0.5, 0.9), 0.9)])).toBe("nothing");
+    }
+    // A laptop of 0.3 beside and barely touching a smaller person (0.15) gives nothing on the person.
+    const smaller = seen("Person", boxAt(0.5, 0.5, 0.15), 0.99);
+    const beside = seen("Laptop", { x: 0.49, y: 0.35, w: 0.3, h: 0.3 }, 0.9);
+    expect(name([smaller, beside], at)).toBe(smaller.kind);
+    expect(decide([smaller, beside], at)).toBe("nothing");
+    expect(decide([smaller], at, look, [seen("Laptop", { x: 0.48, y: 0.2, w: 0.6, h: 0.6 }, 0.9)])).toBe("nothing");
+  });
 });
 
 describe("deciding a tap", () => {

@@ -83,12 +83,12 @@ const groups: Record<Group, KindName[]> = {
     "Machinery Vehicle", "Airplane", "Train", "Trolley", "Scooter", "Stroller", "Crane", "Refrigerator", "Oven", "Piano", "Gas stove", "Toilet",
     "Radiator", "Tricycle", "Fire Truck", "Billiards", "Bathtub", "Wheelchair", "Heavy Truck", "Extractor", "Ship", "Swing", "Slide", "Carriage",
     "Washing Machine/Drying Machine", "Hot-air balloon", "Ambulance", "Helicopter", "Induction Cooker", "Rickshaw", "Formula 1", "Dishwasher",
-    "Urinal", "Treadmill",
+    "Urinal", "Treadmill", "Hoverboard",
   ],
   // Smaller things without a category of their own that stay where they are, so nobody holds or wears them.
   fixed: [
     "Street Lights", "Traffic Light", "Fire Hydrant", "Parking meter", "Surveillance Camera", "Power outlet", "Faucet", "Showerhead", "Hurdle",
-    "Trash bin Can",
+    "Trash bin Can", "Ladder",
   ],
 };
 

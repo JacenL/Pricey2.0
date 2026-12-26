@@ -36,7 +36,7 @@ describe("kinds", () => {
   });
 
   it("knows what is too big, or too fixed, to hold or wear", () => {
-    for (const name of ["Person", "Notepaper", "Car", "Truck", "Chair", "Desk", "Street Lights", "Fire Hydrant", "Stop Sign", "Blackboard/Whiteboard"] as const) expect(isPortable(kindOf(name))).toBe(false);
+    for (const name of ["Person", "Notepaper", "Car", "Truck", "Chair", "Desk", "Street Lights", "Fire Hydrant", "Stop Sign", "Blackboard/Whiteboard", "Ladder", "Hoverboard"] as const) expect(isPortable(kindOf(name))).toBe(false);
     for (const name of ["Watch", "Sneakers", "Cup", "Book", "Wallet/Purse", "Guitar"] as const) expect(isPortable(kindOf(name))).toBe(true);
     // Not known well enough to look for on a person.
     expect(canBeHeld(kindOf("Book"))).toBe(false);

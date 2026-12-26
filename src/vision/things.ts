@@ -44,6 +44,26 @@ export function overlap(a: Box, b: Box): number {
   return (w * h) / (area(a) + area(b) - w * h);
 }
 
+/** Share of `inner` covered by `outer`, 0 to 1. */
+export function cover(outer: Box, inner: Box): number {
+  const w = Math.min(outer.x + outer.w, inner.x + inner.w) - Math.max(outer.x, inner.x);
+  const h = Math.min(outer.y + outer.h, inner.y + inner.h) - Math.max(outer.y, inner.y);
+  const size = inner.w * inner.h;
+  return w <= 0 || h <= 0 || size <= 0 ? 0 : (w * h) / size;
+}
+
+const hasScreen = (kind: number) => {
+  const category = categoryOf(kind);
+  return category === "phone" || category === "tablet" || category === "laptop" || category === "camera";
+};
+
+/** Whether a held thing beats the smallest person box under the finger. Both boxes must be in the same coordinates. */
+function fitsPerson(kind: number, box: Box, person?: Box): boolean {
+  if (!canBeHeld(kind)) return false;
+  if (!person) return true;
+  return area(box) <= area(person) * 2 || (hasScreen(kind) && cover(box, person) >= 0.65);
+}
+
 /** One thing seen twice. A phone can fill the hand that holds it, so a person and what they hold are two things in one place. */
 export function samePlace(a: Pick<Seen, "kind" | "box">, b: Pick<Seen, "kind" | "box">): boolean {
   const held = (a.kind === PERSON && canBeHeld(b.kind)) || (b.kind === PERSON && canBeHeld(a.kind));
@@ -124,9 +144,11 @@ function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const never = neverAt(seen, at);
   const here = seen.filter((one) => holds(one.box, at) && (!never || isNever(one.kind) || mayWin(one)));
   const clear = here.filter(isShown);
-  const held = clear.some(({ kind }) => canBeHeld(kind));
+  const smallestPerson = here.filter(({ kind }) => kind === PERSON).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
+  const fits = (one: Seen) => fitsPerson(one.kind, one.box, smallestPerson);
+  const held = clear.some(fits);
   const onTop = clear.some(({ kind }) => !isNever(kind) && !isBig(kind));
-  const left = here.filter(({ kind }) => !(held && kind === PERSON) && !(onTop && isBig(kind)));
+  const left = here.filter((one) => !(held && one.kind === PERSON) && !(onTop && isBig(one.kind)) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
   const small = left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
@@ -187,7 +209,8 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   }
   if (hit?.kind === PERSON) {
     // Only something they clearly hold or wear.
-    const theirs = (one: Seen) => canBeHeld(one.kind) && one.sure >= KNOWN && !one.doubt && !cut(one, look);
+    const smallestPerson = seen.filter((one) => isClear(one) && one.kind === PERSON && holds(one.box, at)).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
+    const theirs = (one: Seen) => fitsPerson(one.kind, inWhole(one).box, smallestPerson) && one.sure >= KNOWN && !one.doubt && !cut(one, look);
     if (unclear.length) return unclear.some(theirs) ? "closer" : "nothing";
     return found && theirs(found) ? inWhole(found) : "nothing";
   }

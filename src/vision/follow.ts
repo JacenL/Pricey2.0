@@ -1,9 +1,18 @@
-import { alike, categoryOf, isBig, isNever } from "./kinds";
-import { believed, clip, grow, holds, inOrder, isShown, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
+import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
+import { believed, clip, cover, holds, inOrder, isClear, isShown, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
 export const GAP = 3;
+const NONE: Point = { x: 0, y: 0 };
+
+function overlapGrown(a: Box, b: Box): number {
+  const w = Math.min(a.x + a.w * 1.5, b.x + b.w * 1.5) - Math.max(a.x - a.w * 0.5, b.x - b.w * 0.5);
+  if (w <= 0) return 0;
+  const h = Math.min(a.y + a.h * 1.5, b.y + b.h * 1.5) - Math.max(a.y - a.h * 0.5, b.y - b.h * 0.5);
+  if (h <= 0) return 0;
+  return (w * h) / (a.w * a.h * 4 + b.w * b.h * 4 - w * h);
+}
 
 type Track = {
   id: number;
@@ -45,20 +54,26 @@ export function startFollowing() {
   let next = 1;
   /** The things in the last picture, and which track each of them is. */
   let latest: { thing: Seen; track?: Track }[] = [];
+  /** Tracks made by `idOf` before `follow` has seen the same picture, kept out of `tracks` so they cannot change its match. */
+  let fresh: { thing: Seen; track: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
-  function fit(track: Track, seen: Seen): number {
+  function fitPair(track: Track, seen: Seen, shift: Point = NONE): { score: number; share: number } {
     const same = alike(track.kind, seen.kind);
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
-    const compare = (box: Box) => (same ? overlap(grow(box, 0.5), grow(seen.box, 0.5)) : overlap(box, seen.box));
+    const compare = (box: Box) => {
+      const shifted = shift.x === 0 && shift.y === 0 ? box : moved(box, shift);
+      return same ? overlapGrown(shifted, seen.box) : overlap(shifted, seen.box);
+    };
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
     const least = same ? 0.25 : 0.5;
     const ahead = compare(moved(track.last, track.pace, track.missed + 1));
     // It may just have started to move, or have stopped, also while it was missing. But in a row of the same things
     // that moves, each soon stands where the next one was, so this only counts for what is left.
     const back = Math.max(compare(track.last), compare(moved(track.last, track.step ?? track.pace, track.missed + 1)));
-    const share = ahead >= least ? 1 + ahead : back >= least ? back : 0;
-    return share && same ? 2 + share : share;
+    const share = ahead >= least ? ahead : back >= least ? back : 0;
+    const ranked = ahead >= least ? 1 + ahead : share;
+    return { score: ranked && same ? 2 + ranked : ranked, share };
   }
 
   /**
@@ -69,20 +84,57 @@ export function startFollowing() {
     if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
       return new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
     }
-    return matchBest(things, tracks);
+    const base = matchWithShift(things, tracks, NONE);
+    let best = { matched: base.matched, value: base.value, dist: 0 };
+    if (tracks.length <= 1 || things.length <= 1) return best.matched;
+    const seenMoves = new Set<string>();
+    for (const track of tracks) {
+      const to = middle(moved(track.last, track.pace, track.missed + 1));
+      for (const thing of things) {
+        if (!alike(track.kind, thing.kind) || fitPair(track, thing).score <= 0) continue;
+        const from = middle(thing.box);
+        const shift = { x: from.x - to.x, y: from.y - to.y };
+        if (shift.x === 0 && shift.y === 0) continue;
+        const key = `${shift.x},${shift.y}`;
+        if (seenMoves.has(key)) continue;
+        seenMoves.add(key);
+        const { matched, value } = matchWithShift(things, tracks, shift);
+        const net = value - 1;
+        const dist = shift.x * shift.x + shift.y * shift.y;
+        if (net > best.value + 1e-9 || (Math.abs(net - best.value) <= 1e-9 && dist < best.dist - 1e-9)) {
+          best = { matched, value: net, dist };
+        }
+      }
+    }
+    return best.matched;
   }
 
   function matchBest(things: Seen[], among: Track[]): Map<Seen, Track> {
-    const pairs = among.flatMap((track) => things.map((thing) => ({ track, thing, fit: fit(track, thing) })))
-      .filter((pair) => pair.fit > 0).sort((a, b) => b.fit - a.fit);
-    const matched = new Map<Seen, Track>();
-    const used = new Set<Track>();
-    for (const { track, thing } of pairs) {
-      if (used.has(track) || matched.has(thing)) continue;
-      used.add(track);
-      matched.set(thing, track);
+    return matchWithShift(things, among, NONE).matched;
+  }
+
+  function matchWithShift(things: Seen[], among: Track[], shift: Point): { matched: Map<Seen, Track>; value: number } {
+    const pairs: { track: number; thing: number; score: number; share: number }[] = [];
+    for (let i = 0; i < among.length; i++) {
+      const track = among[i]!;
+      for (let j = 0; j < things.length; j++) {
+        const { score, share } = fitPair(track, things[j]!, shift);
+        if (score > 0) pairs.push({ track: i, thing: j, score, share });
+      }
     }
-    return matched;
+    pairs.sort((a, b) => b.score - a.score);
+    const matched = new Map<Seen, Track>();
+    const usedTrack = new Uint8Array(among.length);
+    const usedThing = new Uint8Array(things.length);
+    let value = 0;
+    for (const { track, thing, share } of pairs) {
+      if (usedTrack[track] || usedThing[thing]) continue;
+      usedTrack[track] = 1;
+      usedThing[thing] = 1;
+      matched.set(things[thing]!, among[track]!);
+      value += share;
+    }
+    return { matched, value };
   }
 
   function add({ kind, sure, box }: Seen, boxed: boolean): Track {
@@ -121,9 +173,26 @@ export function startFollowing() {
         if (found.has(track)) return true;
         track.missed += 1;
         track.shown = moved(track.shown, track.pace);
-        // It turned out to be a person, an animal or a paper: the box goes at once.
-        return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => samePlace(other, { kind: track.kind, box })));
+        // It turned out to be a person, an animal or a paper: the box goes at once, except what a person holds.
+        const held = (other: Seen) => other.kind === PERSON && canBeHeld(track.kind);
+        const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
+          (isNever(other.kind) && isClear(other) && !held(other) && cover(other.box, box) >= 0.65);
+        return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
       });
+      const pending = fresh;
+      fresh = [];
+      const adopted = new Set<Track>();
+      for (const thing of things) {
+        if (matched.has(thing)) continue;
+        const made = pending.find(({ thing: other, track }) => !adopted.has(track) && inOrder(other, thing) === 0)?.track;
+        if (made) {
+          adopted.add(made);
+          tracks.push(made);
+          matched.set(thing, made);
+          take(made, thing);
+        }
+      }
+      for (const { track } of pending) if (!adopted.has(track)) tracks.push(track);
       latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true) : undefined) }));
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
       const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
@@ -142,16 +211,22 @@ export function startFollowing() {
       if (known) return known.id;
       // Something new, or something that only the closer look found: it may be a track that nothing else here is.
       const one = same ?? tapped;
+      const seenBefore = fresh.find(({ thing }) => inOrder(thing, one) === 0)?.track;
+      if (seenBefore) return seenBefore.id;
       const taken = new Set(matched.values());
-      const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one) ?? add(one, false);
+      const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one);
+      if (track) return track.id;
+      const made: Track = { id: next++, kind: one.kind, sure: one.sure, last: one.box, shown: one.box, pace: { x: 0, y: 0 }, missed: 0, boxed: false, picked: false };
+      fresh.push({ thing: one, track: made });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
-      if (place) place.track ??= track;
-      return track.id;
+      if (place) place.track ??= made;
+      return made.id;
     },
     /** Another picture altogether, such as a chosen photo. Numbers are never used twice. */
     forget() {
       tracks = [];
       latest = [];
+      fresh = [];
     },
   };
 }
