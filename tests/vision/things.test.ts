@@ -75,8 +75,10 @@ describe("settle", () => {
   it("doubts what may be an animal, in one answer or in two", () => {
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6, ["Dog", 0.4])])[0]!.doubt).toBe(true);
     const two = settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.4)]);
-    expect(two).toHaveLength(1);
-    expect(two[0]!.doubt).toBe(true);
+    expect(two).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: true }, { kind: kindOf("Dog"), doubt: false }]);
+    // A faint one is no reason to doubt, and an animal itself is never doubted.
+    expect(settle([row("Dog", boxAt(0.5, 0.5), 0.6), row("Cat", boxAt(0.5, 0.5), 0.2)], FAINT).map(({ doubt }) => doubt)).toEqual([false, false]);
+    expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.2)], FAINT)).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: false }]);
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.4, ["Dog", 0.6])])[0]).toMatchObject({ kind: kindOf("Dog"), doubt: false });
   });
 });
@@ -110,6 +112,54 @@ describe("under the finger", () => {
   });
   it("does not let a weak guess win over a person", () => {
     expect(name([seen("Person", boxAt(0.5, 0.5, 0.36)), seen("Necklace", boxAt(0.6, 0.5, 0.35), 0.32)], at)).toBe(kindOf("Person"));
+  });
+  it("gives the person instead of a ladder or a held thing more than twice their area, in the first and closer look", () => {
+    const person = seen("Person", boxAt(0.5, 0.5, 0.3), 0.99);
+    const ladder = seen("Ladder", boxAt(0.5, 0.5, 0.9), 0.9);
+    const look = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    expect(name([person, ladder], at)).toBe(person.kind);
+    expect(decide([person, ladder], at)).toBe("nothing");
+    expect(decide([person, ladder], at, look, [seen("Ladder", boxAt(0.5, 0.5, 0.5), 0.9)])).toBe("nothing");
+    // Person area is 0.09, twice is 0.18.
+    const justUnder = seen("Cup", boxAt(0.5, 0.5, Math.sqrt(0.175)), 0.9);
+    const justOver = seen("Cup", boxAt(0.5, 0.5, Math.sqrt(0.185)), 0.9);
+    expect(name([person, justUnder], at)).toBe(justUnder.kind);
+    expect(name([person, justOver], at)).toBe(person.kind);
+    // Phone somewhat bigger than the hand that holds it (within twice the area) still wins.
+    const hand = seen("Person", boxAt(0.5, 0.5, 0.25), 0.99);
+    const phone = seen("Cell Phone", boxAt(0.5, 0.5, 0.32), 0.9);
+    expect(name([hand, phone], at)).toBe(phone.kind);
+    // Closer look: big held thing > 2x person area in whole picture cannot win even if person is absent in closer look.
+    expect(decide([person], at, look, [seen("Cup", boxAt(0.5, 0.5, 0.9), 0.9)])).toBe("nothing");
+    // Closer look: held thing <= 2x person area still wins.
+    expect(decide([person], at, look, [seen("Cup", boxAt(0.5, 0.5, 0.7), 0.9)])).toMatchObject({ kind: kindOf("Cup") });
+    // Tap beside the person still gives the ladder.
+    expect(name([person, ladder], { x: 0.15, y: 0.5 })).toBe(ladder.kind);
+    expect(decide([person, ladder], { x: 0.15, y: 0.5 })).toBe(ladder);
+    expect(decide([person, ladder], { x: 0.15, y: 0.5 }, { x: 0, y: 0.25, w: 0.5, h: 0.5 }, [seen("Ladder", boxAt(0.3, 0.5, 0.5), 0.9)])).toMatchObject({ kind: ladder.kind });
+  });
+  it("lets a screen beat a person mostly inside it, but not other large things or a laptop barely touching", () => {
+    const look = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    // Person 0.05 mostly inside a phone 0.3: phone wins (also in closer look).
+    const small = seen("Person", boxAt(0.5, 0.5, 0.05), 0.99);
+    const phone = seen("Cell Phone", boxAt(0.5, 0.5, 0.3), 0.9);
+    expect(name([small, phone], at)).toBe(phone.kind);
+    expect(decide([small, phone], at)).toBe(phone);
+    expect(decide([small], at, look, [seen("Cell Phone", boxAt(0.5, 0.5, 0.6), 0.9)])).toMatchObject({ kind: phone.kind });
+    // Umbrella, surfboard and suitcase (Luggage) of 0.9 around a person of 0.3 give nothing.
+    const person = seen("Person", boxAt(0.5, 0.5, 0.3), 0.99);
+    for (const big of ["Umbrella", "Surfboard", "Luggage"] as const) {
+      const around = seen(big, boxAt(0.5, 0.5, 0.9), 0.9);
+      expect(name([person, around], at)).toBe(person.kind);
+      expect(decide([person, around], at)).toBe("nothing");
+      expect(decide([person], at, look, [seen(big, boxAt(0.5, 0.5, 0.9), 0.9)])).toBe("nothing");
+    }
+    // A laptop of 0.3 beside and barely touching a smaller person (0.15) gives nothing on the person.
+    const smaller = seen("Person", boxAt(0.5, 0.5, 0.15), 0.99);
+    const beside = seen("Laptop", { x: 0.49, y: 0.35, w: 0.3, h: 0.3 }, 0.9);
+    expect(name([smaller, beside], at)).toBe(smaller.kind);
+    expect(decide([smaller, beside], at)).toBe("nothing");
+    expect(decide([smaller], at, look, [seen("Laptop", { x: 0.48, y: 0.2, w: 0.6, h: 0.6 }, 0.9)])).toBe("nothing");
   });
 });
 
@@ -199,9 +249,9 @@ describe("deciding a tap", () => {
 
   it("gives nothing for a person who fills the chair, even when the model is surer of the chair", () => {
     const place = boxAt(0.5, 0.5, 0.6);
-    for (const rows of [[row("Chair", place), row("Person", place, 0.6), row("Person", place, 0.5)], [row("Chair", place, 0.9, ["Person", 0.6])]]) {
+    for (const rows of [[row("Chair", place), row("Person", place, 0.6), row("Cat", place, 0.55), row("Person", place, 0.5)], [row("Chair", place, 0.9, ["Person", 0.6])]]) {
       const all = settle(rows, FAINT);
-      expect(all).toHaveLength(2);
+      expect(all.filter(({ kind }) => kind === kindOf("Person"))).toHaveLength(1);
       expect(all.find(({ kind }) => kind === kindOf("Chair"))!.doubt).toBe(true);
       expect(decide(all, at, look, [])).toBe("nothing");
     }
@@ -249,6 +299,35 @@ describe("deciding a tap", () => {
     expect(decide([seen("Person", boxAt(0.5, 0.5, 0.9))], at, look, two("Watch", "Ring", 0.35))).toBe("nothing");
   });
 
+  it("holds from the model's own answers on, where things lie on each other in almost one place", () => {
+    let seed = 5;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const names = ["Person", "Dog", "Notepaper", "Watch", "Book", "Laptop", "Chair", "Car"] as const;
+    const any = () => names[Math.floor(random() * names.length)]!;
+    const scene = () => Array.from({ length: 2 + Math.floor(random() * 4) }, () => {
+      const also = (["Person", "Dog", "Notepaper"] as const)[Math.floor(random() * 3)]!;
+      return row(any(), clip(boxAt(0.4 + random() * 0.2, 0.4 + random() * 0.2, random() < 0.7 ? 0.35 + random() * 0.1 : 0.9)), 0.15 + random() * 0.8, [also, 0.02 + random() * 0.5]);
+    });
+    const sureOf = (score: number) => 1 / (1 + Math.exp(-score));
+    const protects = (rows: Row[]) => rows.some(({ never, box: [, x, y, w, h] }) => sureOf(never.score) >= SEEN && holds(boxAt(x, y, w, h), at));
+    let [there, won] = [0, 0];
+    for (let i = 0; i < 20_000; i++) {
+      const [whole, closer] = [scene(), scene()];
+      const [first, second] = [settle(whole, FAINT), settle(closer, FAINT)];
+      const again = needsCloserLook(first, at);
+      if (!protects(whole) && !(again && protects(closer))) continue;
+      there += 1;
+      const tapped = again ? decide(first, at, look, second) : decide(first, at);
+      if (typeof tapped === "string") continue;
+      won += 1;
+      expect(isPortable(tapped.kind)).toBe(true);
+      expect(tapped.doubt).toBe(false);
+      expect(tapped.sure).toBeGreaterThanOrEqual(SHOW);
+    }
+    expect(there).toBeGreaterThan(5000);
+    expect(won).toBeGreaterThan(300);
+  });
+
   it("gives the same answer whatever the order of the model's answers", () => {
     let seed = 11;
     const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -271,6 +350,13 @@ describe("deciding a tap", () => {
       expect(answer(whole2, closer2)).toEqual(answer(whole, closer));
       // Also without `settle`, which sorts.
       expect(decide(raw(whole2), at, look, raw(closer2))).toEqual(decide(raw(whole), at, look, raw(closer)));
+    }
+  });
+
+  it("does not send the laptop for the edge of something that may be a dog, whichever is surer", () => {
+    for (const sure of [0.8, 0.95]) {
+      const all = settle([row("Laptop", boxAt(0.5, 0.5, 1)), row("Dog", boxAt(0.55, 0.5, 0.4), sure), row("Stuffed Toy", boxAt(0.5, 0.5, 0.4), 0.85)], FAINT);
+      expect(decide(all, { x: 0.32, y: 0.5 })).toMatchObject({ kind: kindOf("Stuffed Toy"), doubt: true });
     }
   });
 

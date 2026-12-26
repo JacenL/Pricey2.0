@@ -1,6 +1,6 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
-import { around, believed, decide, FAINT, needsCloserLook, SEEN, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
+import { around, believed, decide, FAINT, isClear, needsCloserLook, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 
 /** What the models do with one part of a picture, given as shares of it. */
 export type Models<Picture> = {
@@ -38,7 +38,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
   async function look(picture: Picture): Promise<Thing[]> {
     if (chosen) following.forget();
     chosen = false;
-    return following.follow((await everything(picture)).filter(({ sure }) => sure >= SEEN));
+    return following.follow((await everything(picture)).filter(isClear));
   }
 
   return {
@@ -66,7 +66,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const fingerprint = await models.print(picture, part);
       const crop = await models.cut(picture, part);
       const category = believed(tapped);
-      const thing = { id: following.idAt(tapped.box), box: tapped.box };
+      const thing = { id: following.idOf(tapped, seen.filter(isClear)), box: tapped.box };
       return category ? { result: "item", thing: { ...thing, category }, crop, fingerprint } : { result: "ask", thing: { ...thing, category }, crop, fingerprint };
     },
   };

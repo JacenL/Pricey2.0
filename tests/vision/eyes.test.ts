@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
+import { isNever, kinds, PERSON } from "@/vision/kinds";
 import type { Box, Row } from "@/vision/things";
-import { boxAt, row } from "./helpers";
+import { boxAt, row, type KindName } from "./helpers";
 
 type Picture = { width: number; height: number; part?: Box };
 /** Models that always see the same: `whole` in the whole picture, `closer` in any part of it. */
@@ -68,6 +69,35 @@ describe("looking and tapping", () => {
     expect(eyes.asked).not.toContain("print");
   });
 
+  describe.each(kinds.filter((_, kind) => isNever(kind)))("%s", (name) => {
+    // The finger is on the part of it that sticks out from under something surer, in almost the same place.
+    const place = boxAt(0.5, 0.5, 0.4);
+    const shifted = boxAt(0.55, 0.5, 0.4);
+    const edge = { x: 0.32, y: 0.5 };
+    const hidden: [string, Row[]][] = [
+      ...(["Book", "Stuffed Toy", "Cell Phone", "Chair", "Dog", "Person", "Notepaper"] as const).filter((other) => other !== name)
+        .map((other): [string, Row[]] => [`under a surer ${other}`, [row(name, place, 0.85), row(other, shifted, 0.9)]]),
+      ["as the second guess of a row that is dropped", [row("Book", place, 0.85, [name, 0.6]), row("Book", shifted, 0.9)]],
+      ["as the second guess of a row that stays", [row("Book", place, 0.85, [name, 0.6])]],
+      ["just above the threshold", [row(name, place, 0.31), row("Book", shifted, 0.9)]],
+    ];
+
+    it.each(hidden)("is never hidden %s", async (_, scene) => {
+      // A person may hold a laptop, so for them something nobody holds is behind.
+      const backgrounds: KindName[] = kinds.indexOf(name) === PERSON ? ["Car", "Refrigerator"] : ["Laptop", "Car", "Refrigerator"];
+      for (const background of backgrounds) {
+        const eyes = eyesOn([row(background, boxAt(0.5, 0.5, 1), 0.95), ...scene]);
+        expect(await eyes.tap(camera, edge)).toEqual({ result: "nothing" });
+        expect(eyes.asked).not.toContain("print");
+      }
+      // The same when only the closer look sees it. The finger is in the middle of that look.
+      const closer = scene.map((one): Row => ({ ...one, box: [one.box[0], one.box[1] + 0.18, one.box[2], one.box[3], one.box[4]] }));
+      const eyes = eyesOn([row("Refrigerator", boxAt(0.5, 0.5, 1), 0.95)], closer);
+      expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "nothing" });
+      expect(eyes.asked).toEqual(["whole", "part"]);
+    });
+  });
+
   it("still finds what a person wears or holds: by its box, or in the closer look when the first one was weak", async () => {
     const person = row("Person", boxAt(0.5, 0.5, 0.8));
     for (const sure of [0.45, 0.9]) {
@@ -97,6 +127,54 @@ describe("looking and tapping", () => {
     expect(things[0]!.box.x).toBeCloseTo(0.12);
     expect(await eyes.tap(photo, { x: 0.22, y: 0.2 })).toMatchObject({ result: "item", thing: { id: things[0]!.id } });
     expect(await eyes.tap(photo, { x: 0.8, y: 0.2 })).toEqual({ result: "nothing" });
+  });
+
+  it.each([["Watch", 0], ["Watch", 0.04], ["Watch", 0.08], ["Watch", 0.1], ["Traffic Sign", 0.08]] as const)("gives a %s that moved %s the same number in a tap as in the looks around it", async (name, by) => {
+    const eyes = eyesOn([row(name, boxAt(0.4, 0.5, 0.1))]);
+    const [first] = await eyes.look(camera);
+    eyes.scene.whole = [row(name, boxAt(0.4 + by, 0.5, 0.1))];
+    const at = { x: 0.4 + by, y: 0.5 };
+    expect(await eyes.tap(camera, at)).toMatchObject({ thing: { id: first!.id } });
+    expect((await eyes.look(camera))[0]!.id).toBe(first!.id);
+    expect(await eyes.tap(camera, at)).toMatchObject({ thing: { id: first!.id } });
+  });
+
+  it("does not give a tapped thing the number of its neighbour, or of something else that was there", async () => {
+    // All cups move by almost the distance between them, so each stands where another one was.
+    const cups = (by: number) => [0.2, 0.32, 0.44].map((x) => row("Cup", boxAt(x + by, 0.5, 0.1)));
+    const eyes = eyesOn(cups(0));
+    for (const by of [0, 0.05, 0.1, 0.17, 0.26]) {
+      eyes.scene.whole = cups(by);
+      const tapped = [];
+      for (const x of [0.2, 0.32, 0.44]) tapped.push(await eyes.tap(camera, { x: x + by, y: 0.5 }));
+      expect((await eyes.look(camera)).map(({ id }) => id)).toEqual(tapped.map((tap) => ("thing" in tap ? tap.thing.id : 0)));
+    }
+    // After a jump, the cup on the left stands nearest to where the one on the right was. The look gives it that number, so the
+    // tap on the right one may not.
+    const jump = eyesOn([row("Cup", boxAt(0.3, 0.5, 0.1)), row("Cup", boxAt(0.42, 0.5, 0.1))]);
+    await jump.look(camera);
+    jump.scene.whole = [row("Cup", boxAt(0.37, 0.5, 0.1)), row("Cup", boxAt(0.49, 0.5, 0.1))];
+    const right = await jump.tap(camera, { x: 0.49, y: 0.5 });
+    const shown = (await jump.look(camera)).find(({ box }) => Math.abs(box.x + box.w / 2 - 0.49) < 0.02);
+    expect(right).toMatchObject({ thing: { id: shown!.id } });
+
+    eyes.scene.whole = [row("Watch", boxAt(0.7, 0.5, 0.05))];
+    const tap = await eyes.tap(camera, { x: 0.7, y: 0.5 });
+    expect(tap).toMatchObject({ thing: { id: (await eyes.look(camera)).find(({ category }) => category === "watch")!.id } });
+  });
+
+  it("keeps the number of a thing that was tapped before it had a box, and gives it no box of its own", async () => {
+    // Only the closer look finds it.
+    const eyes = eyesOn([], [row("Watch", boxAt(0.5, 0.5))]);
+    const tap = async () => { const tapped = await eyes.tap(camera, { x: 0.5, y: 0.5 }); return "thing" in tapped ? tapped.thing.id : 0; };
+    const id = await tap();
+    expect(await tap()).toBe(id);
+    expect(await eyes.look(camera)).toEqual([]);
+    const place = boxAt(0.5, 0.5, 0.05625, 0.1);
+    eyes.scene.whole = [row("Watch", place, 0.35)];
+    expect(await eyes.look(camera)).toEqual([]);
+    eyes.scene.whole = [row("Watch", place)];
+    expect(await eyes.look(camera)).toMatchObject([{ id }]);
   });
 
   it("starts fresh for a chosen photo as large as the camera picture, and again for the first look after it", async () => {

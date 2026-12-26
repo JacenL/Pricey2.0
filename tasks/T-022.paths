@@ -1,0 +1,3 @@
+scripts/fingerprint-names.py
+src/catalogue/add.ts
+tests/add-items.test.ts

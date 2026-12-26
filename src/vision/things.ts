@@ -44,6 +44,26 @@ export function overlap(a: Box, b: Box): number {
   return (w * h) / (area(a) + area(b) - w * h);
 }
 
+/** Share of `inner` covered by `outer`, 0 to 1. */
+export function cover(outer: Box, inner: Box): number {
+  const w = Math.min(outer.x + outer.w, inner.x + inner.w) - Math.max(outer.x, inner.x);
+  const h = Math.min(outer.y + outer.h, inner.y + inner.h) - Math.max(outer.y, inner.y);
+  const size = inner.w * inner.h;
+  return w <= 0 || h <= 0 || size <= 0 ? 0 : (w * h) / size;
+}
+
+const hasScreen = (kind: number) => {
+  const category = categoryOf(kind);
+  return category === "phone" || category === "tablet" || category === "laptop" || category === "camera";
+};
+
+/** Whether a held thing beats the smallest person box under the finger. Both boxes must be in the same coordinates. */
+function fitsPerson(kind: number, box: Box, person?: Box): boolean {
+  if (!canBeHeld(kind)) return false;
+  if (!person) return true;
+  return area(box) <= area(person) * 2 || (hasScreen(kind) && cover(box, person) >= 0.65);
+}
+
 /** One thing seen twice. A phone can fill the hand that holds it, so a person and what they hold are two things in one place. */
 export function samePlace(a: Pick<Seen, "kind" | "box">, b: Pick<Seen, "kind" | "box">): boolean {
   const held = (a.kind === PERSON && canBeHeld(b.kind)) || (b.kind === PERSON && canBeHeld(a.kind));
@@ -72,34 +92,35 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
 const share = (score: number) => 1 / (1 + Math.exp(-score));
 
 /** Surest first. Things that are equally sure get a fixed order too, so the order of the model's answers never matters. */
-const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
+export const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
 
 /**
- * Everything in the picture that is at least `least` sure, once each, surest first. A person who fills a chair stays
- * next to it: they are two things, and a tap there is on the person.
+ * Everything in the picture that is at least `least` sure, surest first. People, animals and papers are collected
+ * from every row first, also where they are only the second guess, and nothing hides them: not something surer in
+ * almost the same place, and not each other. Only exact copies go. All other things are kept once each, and doubted there.
  */
 export function settle(rows: Row[], least = SEEN): Seen[] {
-  const seen: Seen[] = [];
-  for (const { box: [, x, y, w, h], thing, never } of rows) {
-    const best = never.score >= thing.score ? never : thing;
-    const next: Seen = { kind: best.kind, sure: share(best.score), box: clip({ x: x - w / 2, y: y - h / 2, w, h }), doubt: best === thing && share(never.score) >= SEEN };
-    if (next.sure < least || area(next.box) === 0) continue;
-    seen.push(next);
-    if (next.doubt && !isPortable(next.kind)) seen.push({ kind: never.kind, sure: share(never.score), box: next.box, doubt: false });
+  const never: Seen[] = [];
+  const rest: Seen[] = [];
+  for (const { box: [, x, y, w, h], ...row } of rows) {
+    const box = clip({ x: x - w / 2, y: y - h / 2, w, h });
+    if (area(box) === 0) continue;
+    const [thing, other] = [share(row.thing.score), share(row.never.score)];
+    if (other >= SEEN) never.push({ kind: row.never.kind, sure: other, box, doubt: false });
+    const next: Seen = row.never.score >= row.thing.score ? { kind: row.never.kind, sure: other, box, doubt: false } : { kind: row.thing.kind, sure: thing, box, doubt: other >= SEEN };
+    if (next.sure >= least && !(isNever(next.kind) && other >= SEEN)) rest.push(next);
   }
-  const kept: Seen[] = [];
-  for (const next of seen.sort(inOrder)) {
-    const twin = kept.find((other) => samePlace(other, next));
-    if (!twin) kept.push(next);
-    else if (isNever(next.kind) && !isNever(twin.kind) && next.sure >= SEEN) {
-      twin.doubt = true;
-      if (!isPortable(twin.kind) && !kept.some((other) => isNever(other.kind) && samePlace(other, next))) kept.push(next);
-    }
+  const kept = never.sort(inOrder).filter((one, i, all) => all.findIndex((other) => inOrder({ ...other, sure: one.sure }, one) === 0) === i);
+  for (const next of rest.sort(inOrder)) {
+    const twins = kept.filter((other) => samePlace(other, next));
+    if (twins.some((twin) => !isNever(twin.kind))) continue;
+    // It stays next to a person, an animal or a paper, but it may be the same thing.
+    kept.push(twins.length && !isNever(next.kind) ? { ...next, doubt: true } : next);
   }
-  return kept;
+  return kept.sort(inOrder);
 }
 
-const isClear = ({ sure }: Seen) => sure >= SEEN;
+export const isClear = ({ sure }: Seen) => sure >= SEEN;
 /** Sure enough to get a box of its own. */
 export const isShown = ({ sure, doubt }: Seen) => sure >= SHOW && !doubt;
 /** Whether the finger is on a person, an animal or a paper. A faint one counts only when nothing there is surer. */
@@ -123,9 +144,11 @@ function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const never = neverAt(seen, at);
   const here = seen.filter((one) => holds(one.box, at) && (!never || isNever(one.kind) || mayWin(one)));
   const clear = here.filter(isShown);
-  const held = clear.some(({ kind }) => canBeHeld(kind));
+  const smallestPerson = here.filter(({ kind }) => kind === PERSON).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
+  const fits = (one: Seen) => fitsPerson(one.kind, one.box, smallestPerson);
+  const held = clear.some(fits);
   const onTop = clear.some(({ kind }) => !isNever(kind) && !isBig(kind));
-  const left = here.filter(({ kind }) => !(held && kind === PERSON) && !(onTop && isBig(kind)));
+  const left = here.filter((one) => !(held && one.kind === PERSON) && !(onTop && isBig(one.kind)) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
   const small = left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
@@ -186,7 +209,8 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   }
   if (hit?.kind === PERSON) {
     // Only something they clearly hold or wear.
-    const theirs = (one: Seen) => canBeHeld(one.kind) && one.sure >= KNOWN && !one.doubt && !cut(one, look);
+    const smallestPerson = seen.filter((one) => isClear(one) && one.kind === PERSON && holds(one.box, at)).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
+    const theirs = (one: Seen) => fitsPerson(one.kind, inWhole(one).box, smallestPerson) && one.sure >= KNOWN && !one.doubt && !cut(one, look);
     if (unclear.length) return unclear.some(theirs) ? "closer" : "nothing";
     return found && theirs(found) ? inWhole(found) : "nothing";
   }
