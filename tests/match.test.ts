@@ -109,6 +109,14 @@ describe("match (S3.1)", () => {
     expect(names(await match(db, version, tap))).toEqual(["Two"]);
   });
 
+  it("forgets a renamed look until its name has a new fingerprint", async () => {
+    await addLook("One", [0.95]);
+    await db.query("update looks set checked_at = now(), model = 'One'");
+    expect(names(await match(db, version, tap))).toBe("One");
+    await db.query("update looks set model = 'Two'");
+    expect(await match(db, version, tap)).toEqual({ answer: "unsure", choices: [] });
+  });
+
   it("says unsure for an empty database, and nothing at all to an old session", async () => {
     expect(await match(db, version, tap)).toEqual({ answer: "unsure", choices: [] });
     await addLook("One", [0.9]);
