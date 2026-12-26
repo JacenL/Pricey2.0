@@ -61,5 +61,8 @@ Eames|Lounge Chair; Vitamix|5200; Vitamix|E310; Cuisinart|14 Cup Food Processor;
 Swiss Army|Victorinox Classic SD; Leatherman|Wave+; Gerber|Suspension-NXT; Maglite|Mini;
 Apple|Watch Series 9 Sport Loop; Apple|Watch Series 10 Sport Loop; Apple|Watch Ultra 2 Alpine Loop; Apple|Watch Ultra 2 Trail Loop;
 Chevrolet|Silverado 1500 LT Trail Boss; Harley-Davidson|Street 750; Triumph|Street Triple 765; Giant|TCR Advanced 2 Disc Road Bike;
-Xiaomi|Mi Box 4; Xiaomi|Mi Box 4K; Trek|Domane SL 5 Gen 4 Road Bike; Shokz|Open Run Pro
+Xiaomi|Mi Box 4; Xiaomi|Mi Box 4K; Trek|Domane SL 5 Gen 4 Road Bike; Shokz|Open Run Pro;
+Honda|Passport; Honda|Passport TrailSport; Isuzu|Passport; Bellroy|Passport Cover;
+Ford|Focus ST 2014; Ford|Fiesta ST 2016; Ford|Explorer ST 2020; Michelin|Road 6; Michelin|Pilot Road 4;
+Citizen|Eco-Drive 180; Beats|Solo 3 by Dr. Dre; Tannoy|Reveal 402; Tiffany & Co.|Return to Tiffany
 `.trim().split(/;\s*/).map((line) => line.split("|") as [maker: string, model: string]);
