@@ -33,7 +33,12 @@ export async function currentSession(request: NextRequest, db: () => Db = appDb)
 }
 
 export const refused = () => NextResponse.json({ error: "signed out" }, { status: 401 });
-export const unavailable = () => NextResponse.json({ error: "unavailable" }, { status: 503 });
+/** The reason goes to the server's log only. Errors from the database never hold its address (see neonDb). */
+export const logProblem = (error: unknown) => console.error("The door stays shut:", error instanceof Error ? error.message : "unknown error");
+export const unavailable = (error: unknown) => {
+  logProblem(error);
+  return NextResponse.json({ error: "unavailable" }, { status: 503 });
+};
 
 /** Every server route goes through this, or checks the version in its own query. A test calls each one without a session. */
 export function withDoor(handler: (request: NextRequest, session: Session) => Response | Promise<Response>) {
@@ -41,15 +46,17 @@ export function withDoor(handler: (request: NextRequest, session: Session) => Re
     let session: Session | null;
     try {
       session = await currentSession(request);
-    } catch {
-      return unavailable();
+    } catch (error) {
+      return unavailable(error);
     }
     return session ? handler(request, session) : refused();
   };
 }
 
-/** Other sites can make a browser send a form here, but not with our own address as its origin. */
+/** Other sites can make a browser send a form here, but not with our own address as its origin. "http" and "https" are two sites. */
 export function fromOurSite(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  return !!origin && URL.canParse(origin) && new URL(origin).host === request.headers.get("host");
+  if (!origin || !URL.canParse(origin)) return false;
+  const { protocol, host } = new URL(origin);
+  return protocol === request.nextUrl.protocol && host === request.headers.get("host");
 }
