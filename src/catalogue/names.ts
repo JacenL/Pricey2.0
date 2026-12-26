@@ -8,8 +8,8 @@ const tidy = (value: string) =>
 
 const year = String.raw`(?:18|19|20)\d\d`;
 const years = new RegExp(String.raw`\(${year}(?:-${year})?\)`, "g");
-/** Ten digits with no letter between them, unless they are years in brackets: "911 (2019-2024)". */
-const hasPhoneNumber = (name: string) => /\d(?:[^\p{L}\d]*\d){9}/u.test(name.replace(years, " y "));
+/** Ten digits with no letter between them. Years in brackets do not count: "911 (2019-2024)". */
+const hasPhoneNumber = (name: string) => /\d(?:[^\p{L}\d]*\d){9}/u.test(name.replace(years, " "));
 
 /** A house number, one to three words and a street word. */
 const streetWord = /^(?:street|avenue|road|boulevard)$/i;
@@ -46,7 +46,7 @@ export const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\
 export const problemWith = (...fields: string[]) => notAName.find(([, found]) => found(fields.map((field) => (watchCode.test(field) ? "reference" : field)).join(" ")))?.[0];
 
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
-/** Credit and shop names stay exactly as their owner wrote them, "©" included. */
+/** Credit and shop names stay as their owner wrote them, "©" included. Only spaces around them go. */
 export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(tidy(value)), "has something private in it");
 
 export const text = (max: number) => visible.transform(tidy)
@@ -65,7 +65,8 @@ const bracket = new RegExp(String.raw`\(((?=[^()]*\p{L})[^()]+|${year}(?:-${year
 function isLabel(name: string, maxWords: number, maker: boolean): boolean {
   const words = name.replace(bracket, "$1").replace(/[,:](?= )/g, "").split(" ");
   if (words.length > maxWords || !words.every((part) => word.test(part))) return false;
-  // A number alone can be a model ("550", "910-005620"), but not a maker, and several numbers are neither.
-  return /\p{L}/u.test(name.replace(years, "y")) || (!maker && words.length === 1);
+  // A number alone can be a model ("550", "911 (2019-2024)"), but not a maker, and several numbers are neither.
+  const rest = name.replace(years, "").trim();
+  return /\p{L}/u.test(rest) || (!maker && /^\S+$/.test(rest));
 }
 export const label = (max: number, words: number, maker = false) => text(max).refine((name) => isLabel(name, words, maker), "must be a short catalogue name");

@@ -24,7 +24,6 @@ export const mileageBands = ["under 10,000", "10,000 to 30,000", "30,000 to 60,0
 
 // Some fields have one spelling for one version, so it cannot be saved twice with two prices.
 const amount = String.raw`[1-9]\d{0,3}(?:\.\d{1,2})?`;
-const plain = (number: string) => String(Number(number));
 const units = ["MB", "GB", "TB"];
 /** "1024GB" is "1 TB", and "1500 GB" and "1536 GB" are "1.5 TB". */
 const capacity = text(16).transform((value, context) => {
@@ -42,13 +41,26 @@ const capacity = text(16).transform((value, context) => {
   }
   return `${size} ${units[step]}`;
 });
-/** "55-inch" is "55 in". */
+/** What each unit is in the smallest of its kind. */
+const unitSizes: Record<string, [base: string, factor: number]> = {
+  mm: ["mm", 1], cm: ["mm", 10], m: ["mm", 1000], in: ["in", 1], inch: ["in", 1], inches: ["in", 1], ft: ["in", 12], ml: ["ml", 1], L: ["ml", 1000],
+  "fl oz": ["fl oz", 1], qt: ["fl oz", 32], gal: ["fl oz", 128], g: ["g", 1], kg: ["g", 1000], oz: ["oz", 1], lb: ["oz", 16],
+};
+/** From this many on, the larger unit is written. */
+const largerUnits: Record<string, [from: number, unit: string, factor: number]> = { mm: [100, "cm", 10], ml: [1000, "L", 1000], g: [1000, "kg", 1000] };
+/** "55-inch" is "55 in", and "1000 ml" is "1 L". */
 const size = text(24).transform((value, context) => {
   if (/^(?:XXS|XS|S|M|L|XL|XXL|XXXL)$/.test(value)) return value;
-  const [, numbers, unit] = new RegExp(`^(${amount}(?: x ${amount}){0,2})[ -]?(mm|cm|m|in|inch|inches|ft|ml|L|fl oz|oz|qt|gal|g|kg|lb)$`).exec(value) ?? [];
-  if (numbers && unit) return `${numbers.split(" x ").map(plain).join(" x ")} ${unit.startsWith("in") ? "in" : unit}`;
-  context.addIssue({ code: "custom", message: "must be a clothing size or a measurement with units" });
-  return z.NEVER;
+  const [, numbers, unit] = new RegExp(`^(${amount}(?: x ${amount}){0,2})[ -]?(${Object.keys(unitSizes).join("|")})$`).exec(value) ?? [];
+  if (!numbers || !unit) {
+    context.addIssue({ code: "custom", message: "must be a clothing size or a measurement with units" });
+    return z.NEVER;
+  }
+  const [base, factor] = unitSizes[unit]!;
+  const sides = numbers.split(" x ").map((side) => Number(side) * factor);
+  const [from, larger, step] = largerUnits[base] ?? [Infinity, base, 1];
+  const useLarger = Math.max(...sides) >= from;
+  return `${sides.map((side) => Number((side / (useLarger ? step : 1)).toFixed(3))).join(" x ")} ${useLarger ? larger : base}`;
 });
 /** A list of allowed answers, and other spellings that mean the same. */
 const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...answers, ...Object.keys(same)]).transform((value) => same[value] ?? value);
@@ -74,7 +86,7 @@ const versionFields = {
 };
 
 /** https with a normal host name: no sign-in part, port or bare number address. The database checks the same rule. */
-const linkRule = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](\/\S*)?$/;
+const linkRule = /^https:\/\/(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
 export const webLink = z.string().trim().transform((value, context) => {
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
   // those before normalising Unicode hosts, spaces in paths and a missing slash.
