@@ -14,7 +14,7 @@ const item = (one: Thing, ...sides: number[]) => ({ box: one.box, result: "item"
 const desk: Scene = { things: [headphones, phone], there: [item(headphones, 1), item(phone, 2)] };
 /** One thing, which the made-up models recognise as these items. */
 const only = (...sides: number[]): Scene => ({ things: [phone], there: [item(phone, ...sides)] });
-/** The left half and the lower part of the screen, far from every box. */
+/** In the middle of the screen, below every box. */
 const nowhere = { x: 0.4, y: 0.4, w: 0.2, h: 0.3 };
 
 type Open = (scene?: Scene, how?: { welcomed?: boolean }) => Promise<{ change: (scene: Partial<Scene>) => Promise<void> }>;
@@ -97,7 +97,7 @@ async function aPhoto(page: Page, width = 900, height = 1200) {
 }
 async function refuseCamera(page: Page, name = "NotAllowedError") {
   await page.addInitScript((why) => {
-    // After the counting one, so this answer is the one the page gets.
+    // The counting one (see "open") hands this answer on.
     Object.defineProperty(MediaDevices.prototype, "getUserMedia", { configurable: true, value: () => Promise.reject(new DOMException("", why)) });
   }, name);
 }
@@ -339,13 +339,13 @@ for (const viewport of [{ width: 402, height: 874 }, { width: 360, height: 640 }
       await expect(link).toBeHidden();
     });
 
-    for (const [side, model, amount, other] of [[3, "Acme Clack 60", "$40 to $60", "New"], [4, "Acme Clack 61", "$89", "Used"]] as const) {
+    for (const [model, amount, other] of [["Acme Clack 60", "$40 to $60", "New"], ["Acme Clack 61", "$89", "Used"]] as const) {
       test(`S4.2 only one price is known (${model}): the ${other.toLowerCase()} one is left out`, async ({ page, open }) => {
         await open(only(3, 4));
         await tapBox(page, "Phone");
         await page.getByRole("button", { name: model }).click();
         await page.locator(".price").click();
-        await expect(page.locator(".amount"), `item ${side}`).toHaveText(amount);
+        await expect(page.locator(".amount")).toHaveText(amount);
         await expect(page.locator(".details h3")).toHaveCount(1);
         await expect(page.locator(".details")).not.toContainText(other);
       });
