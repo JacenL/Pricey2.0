@@ -14,8 +14,8 @@ begin
   k := regexp_replace(k, '-(?=\s*([(),:!]|$))', '~', 'g'); -- a hyphen at the end of a part belongs to the name: "Model O- (2023)"
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
   -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
-  -- up only before a code ("WH- 1000XM5", but not "Model O- 2") and after a digit ("M4- Pro", "5 - Digital").
-  k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?![0-9]{1,2}(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
+  -- up only before a code ("WH- 1000XM5", but not a small number or a year: "Model O- 2023") and after a digit ("M4- Pro", "5 - Digital").
+  k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?!([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
   return translate(regexp_replace(k, '\s+', '', 'g'), '~', '-');
