@@ -2,7 +2,7 @@
 // Applies db/migrations to the copy .env.local points at, if that is the one named.
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { neonDb } from "../src/db/client.ts";
+import { neonDb, withoutAddress } from "../src/db/client.ts";
 import { openCopy } from "../src/db/copy.ts";
 import { applyMigrations, readMigrations } from "../src/db/migrate.ts";
 
@@ -13,6 +13,6 @@ try {
   const applied = await applyMigrations(db, readMigrations(`${root}db/migrations`));
   console.log(applied.length ? `Applied to ${process.argv[2]}: ${applied.join(", ")}` : `${process.argv[2]} is up to date`);
 } catch (error) {
-  console.error(error.message);
+  console.error(withoutAddress(error.message));
   process.exit(1);
 }

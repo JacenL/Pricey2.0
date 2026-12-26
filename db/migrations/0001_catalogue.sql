@@ -3,16 +3,21 @@
 create extension if not exists vector;
 
 -- The same name in different spellings gives the same key: "WH-1000XM5", "wh1000 xm5" and "WH - 1000XM5".
--- What tells products apart stays: "S24" and "S24+", "Model O" and "Model O-", "1 2" and "12".
+-- What tells products apart stays: "S24" and "S24+", "Model O" and "Model O-", "1 2" and "12", "2.5" and "25".
 create function public.name_key(name text) returns text
-language sql immutable strict parallel safe as $$
-  select regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-    translate(lower(normalize(name, NFKC)), U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''),
-    '\s+-\s*(?=[[:alnum:]])', '-', 'g'),
-    '([0-9])[-\s]+(?=[0-9])', '\1_', 'g'),
-    '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g'),
-    '\s+', '', 'g')
-$$;
+language plpgsql immutable strict parallel safe as $$
+declare
+  k text := lower(normalize(translate(name, '™®©', ''), NFKD));
+begin
+  k := regexp_replace(k, '[\u0300-\u036f]', '', 'g'); -- accents
+  k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
+  k := regexp_replace(k, '[(),]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
+  k := regexp_replace(k, '\s+-\s*(?=[[:alnum:]])', '-', 'g'); -- "WH - 1000XM5"
+  k := regexp_replace(k, '-\s+(?=[0-9])|(?<!\m[[:alpha:]])-\s+(?=[[:alnum:]])', '-', 'g'); -- "WH- 1000XM5", but not "Model O- Wireless"
+  k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
+  k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
+  return regexp_replace(k, '\s+', '', 'g');
+end $$;
 
 -- Written as JSON, so a value can never be read as another field.
 create function public.version_key(details jsonb) returns text
@@ -20,9 +25,9 @@ language sql immutable strict parallel safe as $$
   select coalesce(jsonb_object_agg(d.key, public.name_key(d.value))::text, '{}') from jsonb_each_text(details) as d
 $$;
 
--- Email and web addresses never belong in a name (S5.5). The app also refuses phone numbers and street addresses.
+-- Email and web addresses never belong in a name (S5.5). A second net: the app refuses more (0005-database.md).
 create function public.has_contact(words text) returns boolean
-language sql immutable parallel safe as $$ select coalesce(words ~* '\S@\S|://|www\.', false) $$;
+language sql immutable parallel safe as $$ select coalesce(normalize(words, NFKC) ~* '@|://|www\.', false) $$;
 
 -- https only, with a normal host name: no sign-in part, port or bare number address.
 create function public.is_web_link(url text) returns boolean

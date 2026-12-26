@@ -19,6 +19,8 @@ export async function applyMigrations(db: Db, migrations: Migration[]): Promise<
   await db.query("create table if not exists schema_migrations (name text primary key, sha256 text not null, applied_at timestamptz not null default clock_timestamp())");
   const names = async () => (await db.query<{ name: string }>("select name from schema_migrations")).map((row) => row.name);
   const before = new Set(await names());
+  const lost = [...before].find((name) => !migrations.some((migration) => migration.name === name));
+  if (lost) throw new Error(`${lost} was applied, but its file is gone or was renamed. Nothing was changed.`);
   for (const { name, sql } of migrations) {
     const sha256 = createHash("sha256").update(sql).digest("hex");
     // One statement, so a migration and its record are saved together or not at all.
