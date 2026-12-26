@@ -55,7 +55,7 @@ body {
 #picture::after {
   content: "";
   position: absolute;
-  inset: 70% -1px -1px;
+  inset: 80% -1px -1px;
   background: linear-gradient(rgb(19 20 23 / 0), rgb(19 20 23 / 0.1) 20%, rgb(19 20 23 / 0.5) 50%, rgb(19 20 23 / 0.9) 80%, #131417);
 }
 #picture img {

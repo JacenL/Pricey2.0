@@ -36,7 +36,7 @@
     {
       id: "kraft",
       name: "Kraft",
-      paper: "#D9B78C",
+      paper: "#D4B187",
       shade: "#7A5836",
       fibre: "#8A6238",
       core: "#F0DBBD",

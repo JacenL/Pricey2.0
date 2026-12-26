@@ -51,7 +51,7 @@
   uniform sampler2D uPrint, uFibre;
   uniform vec4 uSheet; // width, height and first unit of the print, side: 1 or -1
   uniform vec3 uPaper, uShade, uFleck, uCore, uPencil, uAccent, uStub, uStubPencil;
-  uniform float uTime, uLayer, uTear, uFresh;
+  uniform float uTime, uLayer, uTear, uShine;
   uniform vec4 uFace; // x, y, size, how open the eyes are
   uniform vec4 uMood; // look x, look y, wide, glad
   ${FORM}
@@ -134,10 +134,10 @@
     float held = smoothstep(-.10, .13, now - .10 - .72 * tooth);
     held = mix(now, held, near) * (.90 + .10 * now);
     vec3 pencil = mix(mix(uPencil, uAccent, blue), uStubPencil, stub);
-    // It shines a little when the sheet turns through the light. Not at rest, so it never costs contrast.
+    // It shines a little while the sheet turns through the light. Never at rest, so it costs no contrast.
     float shine = pow(clamp(dot(normalize(mix(calm, n, .25)), normalize(LIGHT + vec3(0., 0., 1.))) , 0., 1.), 30.);
     float still = pow(clamp(normalize(LIGHT + vec3(0., 0., 1.)).z, 0., 1.), 30.);
-    pencil += vec3(.62, .66, .72) * clamp((shine - still - .06) * 1.6, 0., .42) * (1. - stub) * (1. - blue);
+    pencil += vec3(.62, .66, .72) * clamp((shine - still + .02) * 1.8, 0., .45) * uShine * (1. - stub) * (1. - blue);
 
     vec3 c = mix(dark, paper, clamp(lit, 0., 1.));
     c += max(lit - 1., 0.) * vec3(.35);
@@ -161,7 +161,7 @@
   const SHADOW_FRAGMENT = `${HEAD}
   in vec2 vUnit; in float vHigh; out vec4 color;
   uniform float uSize, uStrength; uniform vec3 uDark;
-  ${FORM}
+  ${FORM.replace(/float rag\(float x\).*/, "float rag(float x) { return 0.; }")}
   void main() {
     float soft = (3. + max(vHigh, 0.) * .62) / uSize;
     float d = edge(vUnit);
@@ -483,7 +483,7 @@
     }
 
     /** prints: [front, back]. Draws the cut edge first and then the side that faces us. */
-    function drawSheet(m, f, colors, prints, { front, time = 99, face, thick = 1.5, s = 1 }) {
+    function drawSheet(m, f, colors, prints, { front, time = 99, face, thick = 1.5, s = 1, shine = 0 }) {
       gl.useProgram(paper.p);
       view(paper);
       form(paper, f);
@@ -506,6 +506,7 @@
       gl.uniform1i(u.uFibre, 1);
       gl.uniform4f(u.uSheet, print.wide, print.high, print.top, front ? 1 : -1);
       gl.uniform1f(u.uTime, time);
+      gl.uniform1f(u.uShine, shine);
       if (face) {
         gl.uniform4f(u.uFace, face.x, face.y, face.size, Math.max(0, face.open));
         gl.uniform4f(u.uMood, face.lookX, face.lookY, face.wide, face.glad);

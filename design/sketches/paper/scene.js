@@ -251,7 +251,7 @@
     function write(name) {
       if (slip.says === name && slip.print) return;
       slip.says = name;
-      P.forget(slip.print);
+      if (slip.print !== tear.print) P.forget(slip.print); // The torn stub still shares the print of the tag.
       const text = slips[name];
       const two = text.text.includes("\n");
       const item = { tag: text.act ? "button" : "p", bold: true, centre: true, x: HALF, y: two ? 467 : 482, leading: 27, long: 0.3, at: name === "start" ? undefined : 0.05, fit: true, ...text };
@@ -1192,7 +1192,8 @@
       const face = print && print.page.face
         ? { x: 0, y: print.page.face, size: 1, open: clamp(look.open.v, 0, 1.1), lookX: clamp(look.x.v, -1.2, 1.2) * (front ? 1 : -1), lookY: clamp(look.y.v, -1.2, 1.2), wide: look.wide.v, glad: now < gladUntil && !look.wide.to ? 1 : 0 }
         : null;
-      P.drawSheet(mesh, form, colors, prints, { front, time: priceTime(side), face, thick: 1.5, s: Math.min(s, 1.3) });
+      const busy = calm ? 0 : clamp(Math.abs(yaw.speed) * 0.16 + Math.hypot(low.x - low.px, low.z - low.pz) / STEP / 800 - 0.08, 0, 1);
+      P.drawSheet(mesh, form, colors, prints, { front, time: priceTime(side), face, thick: 1.5, s: Math.min(s, 1.3), shine: busy });
       if (tearing) P.drawSheet(slipMesh, slipForm, colors, prints, { front, thick: 1.5, s });
       if (slipping > -height) {
         P.drawTwine([[into[0] - 1.5 * s, into[1] + slipping], [over[0] - 4 * s + lean, over[1] + slipping], [kx, ky]], thick, colors.twine, { shadow: 0.2, shift: [2.5 * s, 4 * s] });

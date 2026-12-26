@@ -133,6 +133,7 @@
         items.push(text(306, 23, thing.name, { tag: "h2", bold: true, fit: true, at: end + 0.05, long: 0.22 }));
         items.push(text(329, 17, thing.picked ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
         const at = end + 0.45;
+        if (!range) items.push({ line: `M${LEFT + 2} 256 C${LEFT + 80} 253 ${LEFT + 184} 252.5 ${RIGHT} 253`, w: 4.6, at: end + 0.2, long: 0.15, accent: true, seed: 9 });
         items.push({ line: `M${LEFT} 353 L${RIGHT} 352`, w: 1.6, at, long: 0.2, seed: 5 });
         thing.versions.forEach(([label], i) => {
           const x = LEFT + 36 + i * 96;
