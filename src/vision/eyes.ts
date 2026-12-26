@@ -1,5 +1,6 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
+import { startOutlines } from "./outlines";
 import { around, believed, decide, FAINT, inWhole, isClear, needsCloserLook, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 
 /** What the models do with one part of a picture, given as shares of it. */
@@ -22,6 +23,7 @@ export type Tap<Picture = ImageBitmap> =
 /** Looking and tapping, whatever runs the models. One call at a time. */
 export function openEyes<Picture extends Size>(models: Models<Picture>) {
   const following = startFollowing();
+  const outlines = startOutlines();
   let size = "";
   /** Whether the last boxes are those of a chosen photo. */
   let chosen = false;
@@ -41,13 +43,22 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
     return following.follow((await everything(picture)).filter(isClear));
   }
 
-  return {
-    look,
+  async function outlined(picture: Picture, once: boolean): Promise<Thing[]> {
+    const things = await look(picture);
+    const chosen = outlines.choose(following.standing(), once);
+    return things.filter(({ id }) => chosen.has(id));
+  }
 
-    /** The boxes of one photo, as the model saw them. Nothing from before counts, and the next `look` starts fresh too. */
+  return {
+    /** Everything that is followed. */
+    look,
+    /** Only what gets an outline on the live picture. */
+    watch: (picture: Picture) => outlined(picture, false),
+
+    /** The boxes of one photo, as the model saw them. Nothing from before counts, and the next look starts fresh too. */
     async choose(picture: Picture): Promise<Thing[]> {
       chosen = true;
-      const things = await look(picture);
+      const things = await outlined(picture, true);
       chosen = true;
       return things;
     },

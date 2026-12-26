@@ -34,7 +34,10 @@ it("answers the phone check and the camera, and hands the crop over", async () =
     await ask({ id: 2, job, frame: frame() });
     expect(post).toHaveBeenLastCalledWith({ id: 2, result }, { transfer: [] });
   }
-  const pictures = [frame(), frame(), frame(), frame()] as const;
+  const pictures = [frame(), frame(), frame(), frame(), frame()] as const;
+  // Something new gets its outline from the second look on, so what is there for a moment only gets none.
+  await ask({ id: 3, job: "look", frame: pictures[4] });
+  expect(post).toHaveBeenLastCalledWith({ id: 3, result: [] }, { transfer: [] });
   await ask({ id: 3, job: "look", frame: pictures[0] });
   expect(post.mock.lastCall![0]).toMatchObject({ id: 3, result: [{ id: 1, category: "watch" }] });
   await ask({ id: 4, job: "pick", at: { x: 0.5, y: 0.5 }, frame: pictures[1] });

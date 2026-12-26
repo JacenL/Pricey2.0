@@ -43,7 +43,7 @@ export async function startVision(onProgress: (bytes: number) => void) {
     return mine;
   }
   return {
-    /** At most six things. The same thing keeps its number while it stays in view. */
+    /** The few things that get an outline. The same thing keeps its number while it stays in view. A tap finds the others too. */
     look: (picture: ImageBitmap): Promise<Thing[]> => inTurn(async () => link.send({ job: "look" }, await copyOf(picture))),
     /** The boxes of a chosen photo. It forgets the camera's things, and the first `look` afterwards starts fresh too. */
     choose: (picture: ImageBitmap): Promise<Thing[]> => inTurn(async () => link.send({ job: "choose" }, await copyOf(picture))),

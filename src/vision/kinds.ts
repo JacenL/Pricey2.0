@@ -110,6 +110,8 @@ export function alike(a: number, b: number): boolean {
 export const isNever = (kind: number) => groupOf[kind] === "living" || groupOf[kind] === "paper";
 /** Something on it or in front of it may have been meant. */
 export const isBig = (kind: number) => groupOf[kind] === "big" || groupOf[kind] === "surface";
+/** What other things stand or lie on. */
+export const isSurface = (kind: number) => groupOf[kind] === "surface";
 /** Something people hold or wear. On a person, an animal or a paper, a tap never goes to anything else. */
 export const isPortable = (kind: number) => !isNever(kind) && !isBig(kind) && groupOf[kind] !== "car" && groupOf[kind] !== "sign" && groupOf[kind] !== "fixed";
 /** The same, and we know what it is, so it wins over the person who holds it even when their box is smaller. */
