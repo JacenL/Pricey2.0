@@ -1,0 +1,6 @@
+src/app/page.tsx
+src/app/layout.tsx
+src/camera/
+tests/camera/
+tests/e2e/camera
+tests/e2e/database.ts
