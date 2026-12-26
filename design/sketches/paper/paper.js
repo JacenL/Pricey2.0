@@ -161,12 +161,14 @@
   const SHADOW_FRAGMENT = `${HEAD}
   in vec2 vUnit; in float vHigh; out vec4 color;
   uniform float uSize, uStrength; uniform vec3 uDark;
-  ${FORM.replace(/float rag\(float x\).*/, "float rag(float x) { return 0.; }")}
+  ${FORM}
   void main() {
     float soft = (3. + max(vHigh, 0.) * .62) / uSize;
-    float d = edge(vUnit);
-    float k = clamp(.5 - d / (2.2 * soft), 0., 1.);
-    k = k * k * (3. - 2. * k);
+    // Each side fades by itself, and together they round the corners, as a real shadow does.
+    float side = abs(vUnit.x) - uForm.x, top = uForm.y - vUnit.y;
+    vec4 k4 = clamp(.5 - vec4(side, top, vUnit.y - uForm.z, uTorn.x > .5 ? -99. : (side + top + uForm.w) * .7071) / (2.2 * soft), 0., 1.);
+    k4 = k4 * k4 * (3. - 2. * k4);
+    float k = k4.x * k4.y * k4.z * k4.w;
     float hole = smoothstep(-soft * .5, soft * .5, length(vec2(vUnit.x, vUnit.y - uHole.x)) - uHole.y);
     float a = k * mix(1., hole, .6) * uStrength / (1. + max(vHigh, 0.) * .011);
     color = vec4(uDark * a, a);
@@ -482,6 +484,11 @@
       gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
     }
 
+    /** Waits until everything is really drawn. Only for measuring. */
+    function finish() {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
+
     /** prints: [front, back]. Draws the cut edge first and then the side that faces us. */
     function drawSheet(m, f, colors, prints, { front, time = 99, face, thick = 1.5, s = 1, shine = 0 }) {
       gl.useProgram(paper.p);
@@ -686,7 +693,7 @@
     }
 
     return {
-      LENS, rgb, sheet, shape, where, drawShadow, drawSheet, print, forget, drawTwine, makeLine, drawLine, dim, drawWall,
+      LENS, rgb, finish, sheet, shape, where, drawShadow, drawSheet, print, forget, drawTwine, makeLine, drawLine, dim, drawWall,
       resize(next) {
         ({ width, height, dpr } = next);
         canvas.width = Math.round(width * dpr);

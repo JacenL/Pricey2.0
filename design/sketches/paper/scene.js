@@ -159,7 +159,7 @@
 
     // ---- the bunch: one small tag for each theme ----
     const minis = themes.map((t, i) => ({
-      mesh: P.sheet({ half: MINI.half, top: -MINI.hole, bottom: MINI.high - MINI.hole, columns: 6, rows: 8, margin: 12 }),
+      mesh: P.sheet({ half: MINI.half, top: -MINI.hole, bottom: MINI.high - MINI.hole, columns: 10, rows: 12, margin: 26 }),
       bend: makeBend([2, -2, 0, 4, 2, 0].map((v) => v * (i === 1 ? 0.8 : 1))),
       swing: 0, speed: 0, long: spring(0, 13, 0.6), x: 0, y: 0, vx: 0, open: spring(i === theme ? 1 : 0, 20, 0.9), print: null, yaw: spring(0, 9, 0.2),
     }));
@@ -234,28 +234,60 @@
     const anchor = (f) => (chosen ? spot(loops[chosen], tiedAt, f) : [width / 2, -40]);
 
     // ---- prints ----
-    function make(page) {
+    // Writing a page and handing it to the graphics chip are two steps, so they can be done in two frames.
+    function draft(page) {
       const s = page.big ? near() : far();
       const high = page.high || TEAR;
-      return { page, ...P.print(Pencil.print(page.items, { wide: W, high, scale: Math.min(3.3, s * dpr * 1.08) }), { wide: W, high }) };
+      return { page, high, made: Pencil.print(page.items, { wide: W, high, scale: Math.min(3.3, s * dpr * 1.08) }) };
     }
+    const develop = ({ page, high, made }) => ({ page, ...P.print(made, { wide: W, high }) });
+    const make = (page) => develop(draft(page));
+    // While you look around, the prices of what is on screen are written ahead, one at a time.
+    // The tap itself then has nothing heavy to do.
+    const ahead = new Map();
+    const firstPage = (thing) => pages.price(thing, thing.versions ? 0.06 : 0.1);
+    function prepare(id) {
+      if (mode !== "looking" || ahead.has(id)) return;
+      const page = draft(firstPage(things[id]));
+      later(0.03, () => ahead.set(id, develop(page)));
+    }
+    /** The back is written while you read the front. */
+    function writeBack(wait) {
+      later(wait, () => {
+        const page = draft(backPage());
+        later(0.03, () => put(page.page, 1 - up(), now, develop(page)));
+      });
+    }
+    const backPage = () => ({ ...pages.details(found), big: true, fresh: false, of: found });
     const up = () => ((turns % 2) + 2) % 2;
-    function put(page, side = up(), at = now) {
+    function putFirst(id) {
+      const made = ahead.get(id) || make(firstPage(things[id]));
+      ahead.delete(id);
+      put(made.page, 0, now, made);
+      return made.page;
+    }
+    function put(page, side = up(), at = now, made = null) {
+      if (!made && page.of && prints[side] && prints[side].page.of === page.of) return; // It is already there.
+      made = made || make(page);
       P.forget(prints[side]);
-      prints[side] = make(page);
+      prints[side] = made;
       writtenAt[side] = page.fresh === false ? -99 : at;
       writing = Math.max(writing, at + 1.5);
       revision++;
     }
     const priceTime = (side) => (calm ? 99 : now - writtenAt[side]);
+    function lettering(name) {
+      const text = slips[name];
+      const two = text.text.includes("\n");
+      const item = { tag: text.act ? "button" : "p", bold: true, centre: true, x: HALF, y: two ? 467 : 482, leading: 27, long: 0.3, at: name === "start" ? undefined : 0.05, fit: true, ...text };
+      return P.print(Pencil.print([item], { wide: W, high: 84, top: TEAR, scale: Math.min(3, dpr) }), { wide: W, high: 84, top: TEAR });
+    }
     function write(name) {
       if (slip.says === name && slip.print) return;
       slip.says = name;
       if (slip.print !== tear.print) P.forget(slip.print); // The torn stub still shares the print of the tag.
-      const text = slips[name];
-      const two = text.text.includes("\n");
-      const item = { tag: text.act ? "button" : "p", bold: true, centre: true, x: HALF, y: two ? 467 : 482, leading: 27, long: 0.3, at: name === "start" ? undefined : 0.05, fit: true, ...text };
-      slip.print = P.print(Pencil.print([item], { wide: W, high: 84, top: TEAR, scale: Math.min(3, dpr) }), { wide: W, high: 84, top: TEAR });
+      slip.print = ahead.get(name) || lettering(name);
+      ahead.delete(name);
       slip.at = now;
       writing = Math.max(writing, now + 0.6);
       revision++;
@@ -513,6 +545,7 @@
         loop.loose.to = 1;
         if (first) loop.drawn = 0;
         if (loop.drawn < 1) loop.drawAt = now + (first ? 0 : 0.05) + i * 0.14;
+        later((first ? 0.2 : 0.7) + i * 0.1, () => prepare(id));
       });
       spoken = first ? "Tap something to see its price" : "";
       revision++;
@@ -581,10 +614,9 @@
       prints[1] = null;
       if (thing.versions) check(thing);
       else {
-        const page = pages.price(thing);
-        put(page, 0);
+        const page = putFirst(id);
         spoken = page.speak;
-        later(1.35, () => put({ ...pages.details(thing), big: true, fresh: false }, 1));
+        writeBack(1.35);
       }
     }
 
@@ -604,12 +636,11 @@
       later(2.1, () => {
         mode = "price";
         look.wide.to = 0;
-        const page = pages.price(thing, 0.06);
-        put(page, 0);
+        const page = putFirst(chosen);
         spoken = page.speak;
         revision++;
         if (!calm) poke({ x: 40 * chance(), y: 230 }, 0.55);
-        later(1.4, () => put({ ...pages.details(thing), big: true, fresh: false }, 1));
+        writeBack(1.4);
       }, true);
     }
     function lensPath(t) {
@@ -625,7 +656,7 @@
       const side = up();
       put(page, side);
       spoken = page.speak;
-      if (changed) later(1.2, () => put({ ...pages.details(found), big: true, fresh: false }, 1 - side));
+      if (changed) writeBack(1.2);
     }
     function choose(i) {
       // The range narrows to one price. Choosing the same one again opens it.
@@ -650,7 +681,7 @@
       cancel();
       mode = "details";
       flip(way);
-      put({ ...pages.details(found), big: true, fresh: false });
+      put(backPage());
       const frame = frameOn(chosen, true);
       goTo(frame);
       size.to = near();
@@ -670,7 +701,7 @@
       size.to = far();
       hangAt(frame, farHole());
       slipHome();
-      later(1, () => put({ ...pages.details(found), big: true, fresh: false }, 1 - up()));
+      writeBack(1);
     }
     function toPage(name, page) {
       cancel();
@@ -1141,7 +1172,7 @@
         const Y = [s, c, 0], X0 = [c, -s, 0];
         const X = [X0[0] * cy, X0[1] * cy, -sy], N = [X0[0] * sy, X0[1] * sy, cy];
         const rootX = hx - Math.max(0, m.long.v) * Math.sin(m.swing);
-        P.shape(m.mesh, (x, yy) => risen(m.bend, x / MINI.half, yy / (MINI.high - MINI.hole)), { o: [hx, hy, 0], X, Y, N, s: 1 }, { shiftY: MINI.hole, surface: -9 });
+        P.shape(m.mesh, (x, yy) => risen(m.bend, clamp(x / MINI.half, -1, 1), clamp(yy / (MINI.high - MINI.hole), 0, 1)), { o: [hx, hy, 0], X, Y, N, s: 1 }, { shiftY: MINI.hole, surface: -9 });
         // Every string runs up behind the tag to the one knot. That shows while the tag turns.
         P.drawTwine([knot, [knot[0] + (rootX - knot[0]) * 0.62, knot[1] + (top[1] - knot[1]) * 0.5], [rootX, top[1]]], 2.1, colors.twine, { shadow: 0.2, shift: [3, 5] });
         P.drawTwine([[rootX, top[1]], [hx - 1, hy + 1]], 2.1, colors.twine, { shadow: 0.2, shift: [3, 5] });
@@ -1274,6 +1305,8 @@
     function resize(next) {
       ({ width, height, dpr } = next);
       foot = next.foot || 0;
+      ahead.forEach(P.forget);
+      ahead.clear();
       minis.forEach((m) => {
         P.forget(m.print);
         m.print = null;
@@ -1284,6 +1317,7 @@
         put({ ...pages.hello(), big: true, high: H, fresh: false }, 0);
         put({ ...pages.blank(), big: true, high: H, fresh: false }, 1);
         tear.print = prints[0];
+        ahead.set("hint", lettering("hint"));
         place(width / 2, Math.max(74 + HOLE * near() * 0.4, (height - foot - 96 - H * near()) * 0.46 + HOLE * near()));
         yaw.v = restYaw();
         minis.forEach((m, i) => Object.assign(m.long, { v: [44, 34, 50][i], speed: 0 }));
@@ -1350,7 +1384,7 @@
         if (at) poke(at, clamp(Math.hypot(vx, vy) / 9000, 0, 0.12));
       },
       skip: (dt) => (now += dt),
-      resting: () => stillFor > 24 && !queue.length && now > writing && mode !== "looking",
+      resting: () => stillFor > 24 && !queue.length && now > writing && (calm || mode !== "looking"),
       nextBlink: () => (shown && !calm && prints[up()] && prints[up()].page.face ? Math.max(0.05, blinkAt - now) : null),
       setCalm(on) {
         calm = on;

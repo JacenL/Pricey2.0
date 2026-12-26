@@ -47,11 +47,14 @@
 
   // ---- words ----
   let written = -1;
+  // What the keyboard was on. While the tag turns, that button is away for a moment.
+  let wanted = null, wantedAt = 0;
   function writeWords() {
     const list = scene.words();
     const old = [...wordsBox.children];
     const focused = document.activeElement;
-    const had = wordsBox.contains(focused) ? focused.dataset.act || focused.tagName : null;
+    const inside = wordsBox.contains(focused);
+    if (inside && performance.now() - wantedAt > 1500) wanted = focused.dataset.act;
     list.forEach((w, i) => {
       let node = old[i];
       if (!node || node.localName !== w.tag) {
@@ -70,17 +73,30 @@
       node.style.cssText = `left:${w.x}px;top:${w.y}px;width:${w.w}px;height:${w.h}px`;
     });
     old.slice(list.length).forEach((node) => node.remove());
-    if (had && !wordsBox.contains(document.activeElement)) wordsBox.querySelector("button")?.focus({ preventScroll: true });
+    // On the way through the hole there is no button at all: wait for the next ones.
+    const lost = document.activeElement === document.body && performance.now() - wantedAt < 4000;
+    if (inside || lost) {
+      const same = wanted && wordsBox.querySelector(`[data-act="${wanted}"]`);
+      const next = same || (wordsBox.contains(document.activeElement) && document.activeElement.dataset.act ? null : wordsBox.querySelector("button"));
+      if (next && next !== document.activeElement) next.focus({ preventScroll: true });
+    }
     if (said.textContent !== scene.spoken) said.textContent = scene.spoken;
   }
 
   // ---- time ----
   let running = false, last = 0, wakeUp = 0, sleptAt = 0, wordsAt = 0;
+  let waited = 0;
   const costs = []; // milliseconds of work for each of the last frames
   function show(time) {
     if (scene.moved()) {
       scene.draw();
       showPicture();
+      if (ask.has("cost")) {
+        // Measured with the graphics chip done, too.
+        const asked = performance.now();
+        paper.finish();
+        waited = performance.now() - asked;
+      }
     }
     if (scene.revision !== written || time - wordsAt > 250) {
       written = scene.revision;
@@ -96,6 +112,7 @@
     costs.push(performance.now() - began);
     if (costs.length > 600) costs.shift();
     if (ask.has("cost")) stage.dataset.cost = costs.map((c) => c.toFixed(2)).join();
+    if (ask.has("cost") && costs.at(-1) > 8) stage.dataset.slow = `${stage.dataset.slow || ""} ${scene.mode} ${Math.round(time)}: ${costs.at(-1).toFixed(1)}, of it waiting ${waited.toFixed(1)};`;
     if (scene.resting()) {
       // Nothing moves, so nothing is drawn until something happens, or until the tag blinks.
       running = false;
@@ -166,9 +183,12 @@
     }
     if (!control || !control.dataset.act) return;
     wake();
+    wanted = control.dataset.act;
+    wantedAt = performance.now();
     scene.act(control.dataset.act);
   });
   addEventListener("keydown", (event) => {
+    if (event.key === "Tab") wantedAt = 0;
     if (event.key !== "Escape") return;
     wake();
     scene.act("back");
@@ -197,7 +217,7 @@
     wordsBox.innerHTML = "<h1>This look needs WebGL</h1><p>Turn on graphics in your browser’s settings, then open the page again.</p>";
     return;
   }
-  const scene = globalThis.makePriceyScene({ paper, photo, themes: globalThis.PriceyThemes, theme: ask.get("theme") || remembered(), reduced: reduce.matches });
+  const scene = globalThis.makePriceyScene({ paper, photo, themes: globalThis.PriceyThemes, theme: ask.get("theme") || remembered(), reduced: reduce.matches || ask.has("calm") });
   scene.onTheme((id) => {
     try {
       localStorage.setItem(KEY, id);
@@ -207,7 +227,7 @@
   });
   reduce.addEventListener("change", () => {
     wake();
-    scene.setCalm(reduce.matches);
+    scene.setCalm(reduce.matches || ask.has("calm"));
   });
 
   const wait = (seconds) => {
