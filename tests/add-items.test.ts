@@ -288,8 +288,8 @@ describe("addItems", () => {
     const ofA = report.refused.filter((line) => line.startsWith("Apple iPhone 15 Pro"));
     expect(ofA).toHaveLength(3);
     expect(ofA[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
-    expect(ofA.some((line) => line.includes("Pixel 8 Pro") && line.includes("Its entry in this file is refused"))).toBe(true);
-    expect(ofA.some((line) => line.includes("iPhone 14 Pro") && line.includes("Its entry in this file is refused"))).toBe(true);
+    expect(ofA.some((line) => line.includes("Its twin Google Pixel 8 Pro is refused in this file, so this item is not saved either."))).toBe(true);
+    expect(ofA.some((line) => line.includes("Its twin Apple iPhone 14 Pro is refused in this file, so this item is not saved either."))).toBe(true);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
     expect(await db.query("select maker, model from outside_twins")).toEqual([]);
@@ -1597,7 +1597,7 @@ describe("one wrong part refuses the whole item", () => {
       const report = await addItems(db, file, TODAY);
       expect(await everything()).toEqual(before);
       expect(report.added).toEqual([]);
-      expect(report.refused.some((line) => line.includes("twin Apple iPhone 14: Its entry in this file is refused"))).toBe(true);
+      expect(report.refused.some((line) => line.includes("Its twin Apple iPhone 14 is refused in this file, so this item is not saved either."))).toBe(true);
     }
   });
 
@@ -1636,7 +1636,7 @@ describe("one wrong part refuses the whole item", () => {
   it("refuses an item whose twin has a wrong entry in the same file, also with a link or when the twin is saved", async () => {
     const twin = { maker: "Google", model: "Pixel 9" };
     const other = goodItem({ ...twin, pictures: [goodPicture(1)] });
-    const refused = "Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.";
+    const refused = "Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.";
     const linked = await addItems(db, [goodItem({ twins: [{ ...twin, sourceUrl: "https://example.com/p9" }] }), { ...other, extra: 1 }], TODAY);
     expect(linked.refused).toContain(refused);
     expect(linked.added).toEqual([]);
@@ -1673,7 +1673,7 @@ describe("one wrong part refuses the whole item", () => {
       await db.query("truncate looks restart identity cascade");
       const report = await addItems(db, file, TODAY);
       expect(report.added.some((line) => line.startsWith("Apple"))).toBe(false);
-      expect(report.refused).toContain("Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
+      expect(report.refused).toContain("Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
     }
   });
 
@@ -1716,7 +1716,7 @@ describe("one wrong part refuses the whole item", () => {
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
     expect(report.refused.slice(0, 2)).toEqual([
       "Apple iPhone 15 Pro: Nothing about this item was changed. Correct what is listed here and run the file again.",
-      "Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.",
+      "Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.",
     ]);
   });
 
@@ -1856,8 +1856,8 @@ describe("Round 10 fixes", () => {
     const c = goodItem({ maker: "Sony", model: "Xperia 1", pictures: [picture(2, { width: 0 })] });
     const report = await addItems(db, [a, b, c], TODAY);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
-    expect(report.refused).toContain("Apple iPhone 15, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
-    expect(report.refused).toContain("Google Pixel 9, twin Sony Xperia 1: Its entry in this file is refused, so it cannot be saved.");
+    expect(report.refused).toContain("Apple iPhone 15: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(report.refused).toContain("Google Pixel 9: Its twin Sony Xperia 1 is refused in this file, so this item is not saved either.");
   });
 
   it("1. clears twins_checked_at when a twin only fails while saving (picture used by another item)", async () => {
@@ -1889,7 +1889,7 @@ describe("Round 10 fixes", () => {
     const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
     const report = await addItems(db, [updated, refusedTwin], TODAY);
     expect(await everything()).toEqual(before);
-    expect(report.refused).toContain("Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
+    expect(report.refused).toContain("Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
   });
 
   it("2. refuses words in add when the item is already saved with a different spelling", async () => {
@@ -2458,6 +2458,136 @@ describe("round 14", () => {
   });
 });
 
+describe("round 15", () => {
+  const exec = promisify(execFile);
+
+  it("1. refuses an item whose twin in the same file has a wrong category, leaving twins and twins_checked_at unchanged", async () => {
+    const iphone = goodItem({ maker: "Apple", model: "iPhone 15", twins: [], pictures: [goodPicture(0)] });
+    const pixel = goodItem({ maker: "Google", model: "Pixel 9", twins: [], pictures: [goodPicture(1)] });
+    expect((await addItems(db, [iphone, pixel], TODAY)).refused).toEqual([]);
+    expect((await checkItems(db, [iphone, pixel], TODAY)).refused).toEqual([]);
+    const before = await everything();
+
+    const report = await addItems(
+      db,
+      [
+        { ...iphone, twins: [{ maker: "Google", model: "Pixel 9" }] },
+        { ...pixel, category: "tablet" },
+      ],
+      TODAY,
+    );
+    expect(report.refused).toContain("Apple iPhone 15: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(report.refused).toContain("Google Pixel 9: Saved under category phone, not tablet.");
+    expect(await db.query("select * from look_twins")).toEqual([]);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
+      { model: "Pixel 9", ok: true },
+      { model: "iPhone 15", ok: true },
+    ]);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("1. refuses through a twin in either direction and through a chain, in add and check", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [], pictures: [goodPicture(1)] });
+    const c = goodItem({ maker: "Sony", model: "Xperia 1", twins: [], pictures: [goodPicture(2)] });
+    const d = goodItem({ maker: "OnePlus", model: "12", twins: [], pictures: [goodPicture(3)] });
+    expect((await addItems(db, [a, b, c, d], TODAY)).refused).toEqual([]);
+    expect((await checkItems(db, [a, b, c, d], TODAY)).refused).toEqual([]);
+
+    // Reverse direction + chain: A (wrong category) names B, B names C (C has twins: []).
+    const addReport = await addItems(
+      db,
+      [
+        { ...a, category: "tablet", twins: [{ maker: "Google", model: "Pixel 9" }] },
+        { ...b, twins: [{ maker: "Sony", model: "Xperia 1" }] },
+        c,
+        { ...d, versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 49_000, pricedOn: "2026-12-23" })] }] },
+      ],
+      TODAY,
+    );
+    expect(addReport.refused).toContain("Google Pixel 9: Its twin Apple iPhone 15 is refused in this file, so this item is not saved either.");
+    expect(addReport.refused).toContain("Sony Xperia 1: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(addReport.refreshed).toContain("OnePlus 12, 256 GB, used price");
+    expect((await db.query<{ ok: boolean }>("select twins_checked_at is not null as ok from looks where model in ('iPhone 15', 'Pixel 9', 'Xperia 1') order by model collate \"C\"")).map((r) => r.ok)).toEqual([true, true, true]);
+    expect(await db.query<{ n: number }>("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
+
+    // check: B (wrong category) names C, C is unchecked in DB with no twins in file -> neither is confirmed.
+    await db.query("update looks set checked_at = null, twins_checked_at = null where model in ('Pixel 9', 'Xperia 1')");
+    const checkReport = await checkItems(db, [{ ...b, category: "tablet", twins: [{ maker: "Sony", model: "Xperia 1" }] }, { ...c, twins: [] }], TODAY);
+    expect(checkReport.refused).toContain("Sony Xperia 1: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(await db.query("select model, checked_at, twins_checked_at from looks where model in ('Pixel 9', 'Xperia 1') order by model collate \"C\"")).toEqual([
+      { model: "Pixel 9", checked_at: null, twins_checked_at: null },
+      { model: "Xperia 1", checked_at: null, twins_checked_at: null },
+    ]);
+  });
+
+  it("1. does not refuse an item because of a twin that is only in the database, not in the file", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [], pictures: [goodPicture(1)] });
+    expect((await addItems(db, [a, b], TODAY)).refused).toEqual([]);
+    const onlyA = await addItems(db, [{ ...a, versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 49_000, pricedOn: "2026-12-23" })] }] }], TODAY);
+    expect(onlyA.refused).toEqual([]);
+    expect(onlyA.refreshed).toContain("Apple iPhone 15, 256 GB, used price");
+  });
+
+  it("2. checks all readable links in moreSourceUrls even when there are more than 20", async () => {
+    const distinct = Array.from({ length: 20 }, (_, i) => `https://s${i}.example.com/p`);
+    const report = await addItems(
+      db,
+      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ moreSourceUrls: [...distinct, "https://auto.dev/p"] })] }] })],
+      TODAY,
+    );
+    const text = report.refused.join("\n");
+    expect(text).toContain("moreSourceUrls Too big");
+    expect(text).toContain("provider Auto.dev sources must use the auto.dev provider");
+  });
+
+  it("3. fingerprint-names.py does not overwrite target.part and cleans up its temp file on failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pricey-fp-"));
+    try {
+      const source = join(dir, "in.json");
+      const target = join(dir, "out.json");
+      const existingPart = join(dir, "out.json.part");
+      writeFileSync(source, JSON.stringify([{ category: "phone", maker: "Apple", model: "iPhone 15" }]));
+      writeFileSync(existingPart, "keep me");
+
+      const script = [
+        "import importlib.util, os, sys",
+        "spec = importlib.util.spec_from_file_location('fp', 'scripts/fingerprint-names.py')",
+        "fp = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(fp)",
+        "vec = [0.0] * 512; vec[0] = 1.0",
+        "fp.load_model = lambda path: (lambda s: 5, lambda s: fp.FIXED_NUMBERS + [0.0] * (512 - len(fp.FIXED_NUMBERS)) if s == fp.FIXED_LINE else vec, 32)",
+        "mode, src, dst = sys.argv[1], sys.argv[2], sys.argv[3]",
+        "if mode == 'fail':",
+        "    def boom(a, b): raise OSError('replace failed')",
+        "    os.replace = boom",
+        "fp.main(src, dst, 'unused')",
+      ].join("\n");
+
+      const { readFileSync, readdirSync } = await import("node:fs");
+      const pyScript = join(dir, "run.py");
+      writeFileSync(pyScript, script);
+      await exec("/bin/sh", ["-c", `python3 "$1" "$2" "$3" "$4"`, "--", pyScript, "ok", source, target]);
+      expect(readFileSync(existingPart, "utf8")).toBe("keep me");
+      expect(JSON.parse(readFileSync(target, "utf8"))[0].words).toBe("Apple iPhone 15, phone");
+      expect(readdirSync(dir).sort()).toEqual(["in.json", "out.json", "out.json.part", "run.py"]);
+
+      let failed = false;
+      try {
+        await exec("/bin/sh", ["-c", `python3 "$1" "$2" "$3" "$4"`, "--", pyScript, "fail", source, target]);
+      } catch {
+        failed = true;
+      }
+      expect(failed).toBe(true);
+      expect(readFileSync(existingPart, "utf8")).toBe("keep me");
+      expect(readdirSync(dir).sort()).toEqual(["in.json", "out.json", "out.json.part", "run.py"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 /**
  * Files made at random, from a table of all faults this tool knows. Each fault says what it touches, so two faults in one
  * entry never hide each other by their nature, and what the report should then say is known exactly.
@@ -2630,7 +2760,7 @@ describe("random files", () => {
       name: `another ${name}`, only: "add", late: true, touches: (at) => [`pics.${at}`, "name"], fits: (item, at, saved) => saved && at < item.pictures.length,
       put: (item, at, made) => { item.pictures[at]![name] = value; made.lines.push({ part: pictureOf(made, at), reason: /Different size or fingerprint for the same picture\. Name it in wrongPictures with check first, then add it again/ }); },
     })),
-    { name: "another category", late: true, touches: () => ["category", "name", "v0", "v1"], fits: (item, _, saved) => saved && item.category === "phone", put: (item, _, made) => { item.category = "tablet"; made.lines.push({ part: () => "", reason: /Saved under category phone, not tablet/ }); } },
+    { name: "another category", touches: () => ["category", "name", "v0", "v1"], fits: (item, _, saved) => saved && item.category === "phone", put: (item, _, made) => { item.category = "tablet"; made.lines.push({ part: () => "", reason: /Saved under category phone, not tablet/ }); } },
     { name: "similar item", only: "add", late: true, touches: () => ["different", "name"], fits: (item) => !!item.different, put: (item, _, made) => { delete item.different; made.lines.push({ part: () => "", reason: /Similar items already exist: Acme Mouse O/ }); } },
     { ...wordsFault("other words", ["words"], { words: "" }, /Other words are saved for this item, and what is saved never changes/), only: "add", late: true, fits: (_, __, saved) => saved,
       put: (item, _, made) => { item.words = `${labelOf(item)}, red thing`; made.lines.push({ part: () => ", name fingerprint", reason: /Other words are saved for this item, and what is saved never changes/ }); } },
@@ -2681,7 +2811,39 @@ describe("random files", () => {
       if (mode === "add") for (const { name, link } of twinsOf(made)) if (!link && !names.has(name) && !savedNames.has(name)) { made.early = true; say(made, name, /An outside twin needs a source link/); }
     }
     const refused = (made: Made) => made.early || (mode === "check" && made.late);
-    follow(file, new Set(), refused, (made) => { made.early = true; }, mode === "add" ? /Its entry in this file is refused, so it cannot be saved/ : /Its entry in this file is refused, so this pair is not confirmed/);
+    // Undirected twin graph among entries in this file: if either side is refused, the other is refused too, through any chain.
+    const inFile = new Set(file.filter(({ named }) => named).map(({ label }) => label));
+    const adjacent = new Map<string, Set<string>>();
+    const connect = (a: string, b: string) => {
+      if (a === b) return;
+      if (!adjacent.has(a)) adjacent.set(a, new Set());
+      adjacent.get(a)!.add(b);
+    };
+    for (const made of file) {
+      if (!made.named) continue;
+      for (const { name } of twinsOf(made)) {
+        if (!inFile.has(name)) continue;
+        connect(made.label, name);
+        connect(name, made.label);
+      }
+    }
+    const badNames = new Set(file.filter((made) => refused(made) && made.named).map(({ label }) => label));
+    const told = new Set<string>();
+    for (let more = true; more;) {
+      more = false;
+      for (const [place, made] of file.entries()) {
+        if (!made.named) continue;
+        for (const other of adjacent.get(made.label) ?? []) {
+          const edge = `${place}\0${other}`;
+          if (!badNames.has(other) || told.has(edge)) continue;
+          told.add(edge);
+          made.lines.push({ part: () => "", reason: new RegExp(`Its twin ${other} is refused in this file, so this item is not saved either`) });
+          made.early = true;
+          badNames.add(made.label);
+          more = true;
+        }
+      }
+    }
     const kept = file.filter((made) => !made.early && !made.late);
     const lost = new Set<Made>(); // saved, but not their twins
     const there = new Set([...savedNames, ...kept.map(({ label }) => label)]);

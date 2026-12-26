@@ -72,7 +72,7 @@ const LOCK: Step = ["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]];
 const STALE = "Something else changed this item meanwhile. Run the file again.";
 const NOTHING = "Nothing about this item was changed. Correct what is listed here and run the file again.";
 const TWICE = "Appears twice in this item.";
-const ENTRY_REFUSED = "Its entry in this file is refused, so it cannot be saved.";
+const refusedTwin = (name: string) => `Its twin ${name} is refused in this file, so this item is not saved either.`;
 const SHOWN_REFUSALS = 20;
 /** No entry has more fields than this, only a list in one can. */
 const SHOWN_ISSUES = 40;
@@ -165,21 +165,26 @@ function readPrice(raw: unknown, { category, today, rules, fields }: PriceRules)
   if (!isObject(raw)) return { issues };
   const given = Array.isArray(raw.moreSourceUrls) ? raw.moreSourceUrls : [];
   const readable = given.flatMap((link) => webLink.safeParse(link).data ?? []);
-  // The rules look only at the site of a link. One of each is enough, and a list that is too long can still be judged.
-  const links = [...new Map(readable.map((link) => [new URL(link).hostname, link])).values()].slice(0, 18);
+  // The rules look only at the site of a link. One of each is enough, and every site is checked in batches that fit the limit.
+  const links = [...new Map(readable.map((link) => [new URL(link).hostname, link])).values()];
+  const groups = links.length > 18 ? Array.from({ length: Math.ceil(links.length / 18) }, (_, i) => links.slice(i * 18, (i + 1) * 18)) : [links];
   const lowest = categories[category ?? "other"].dollars[0] * 100;
-  const kindest = {
-    currency: "USD", sourceName: "Unknown", evidenceCount: 1_000_000, provider: "auto.dev", pricedOn: today, sourceUrl: "https://one.invalid/",
-    moreSourceUrls: given.length > 0 && readable.length === given.length ? links : [...links, "https://two.invalid/", "https://three.invalid/"],
-    lowCents: values.highCents ?? lowest, highCents: values.lowCents ?? lowest,
-  };
   const bases = values.basis ? [values.basis] : values.condition === "new" ? ["retail"] : values.condition ? ["listings", "guides"] : ["retail", "listings", "guides"];
-  const attempts = bases.map((basis) => rules.safeParse({ ...kindest, condition: basis === "retail" ? "new" : "used", ...values, basis }));
+  const kindestFor = (chunk: string[], i: number) => ({
+    currency: "USD", sourceName: "Unknown", evidenceCount: 1_000_000, provider: "auto.dev", pricedOn: today, sourceUrl: "https://one.invalid/",
+    moreSourceUrls: i === 0 && given.length > 0 && readable.length === given.length ? chunk : [...chunk, "https://two.invalid/", "https://three.invalid/"],
+    lowCents: values.highCents ?? lowest, highCents: values.lowCents ?? lowest,
+  });
+  const firstAttempts = bases.map((basis) => rules.safeParse({ ...kindestFor(groups[0]!, 0), condition: basis === "retail" ? "new" : "used", ...values, basis }));
   // Without a known category nobody knows how much it may cost.
-  const broken = attempts.map(({ error }) => (error?.issues ?? []).filter(({ code, message }) => code === "custom" && (category || !message.startsWith("is not sensible for a "))));
+  const customOf = (error: z.ZodError | undefined) => (error?.issues ?? []).filter(({ code, message }) => code === "custom" && (category || !message.startsWith("is not sensible for a ")));
+  const broken = bases.map((basis, b) => {
+    const found = groups.flatMap((chunk, i) => customOf((i === 0 ? firstAttempts[b]! : rules.safeParse({ ...kindestFor(chunk, i), condition: basis === "retail" ? "new" : "used", ...values, basis })).error));
+    return [...new Map(found.map((issue) => [`${String(issue.path[0])}\0${issue.message}`, issue])).values()];
+  });
   const always = broken[0]!.filter((issue) => broken.every((others) => others.some(({ path, message }) => path[0] === issue.path[0] && message === issue.message)));
   const all = [...issues, ...always];
-  return { condition: values.condition, issues: all, ...(all.length === 0 ? { price: attempts[0]!.data } : {}) };
+  return { condition: values.condition, issues: all, ...(all.length === 0 ? { price: firstAttempts[0]!.data } : {}) };
 }
 
 function rawLabel(raw: unknown, index: number): string {
@@ -335,6 +340,43 @@ async function runGuarded(db: WritingDb, states: Saved[], steps: Step[]) {
 
 type Refusable = Pick<Entry, "label" | "key" | "twins" | "whole" | "refused">;
 const isWrong = ({ whole, refused }: Refusable) => whole.length > 0 || refused.length > 0;
+
+/** Whoever is linked to a refused entry as a twin in this file is refused too, whichever names the other, and through a chain. */
+function spreadFile(entries: Refusable[]) {
+  const labelOfKey = new Map<string, string>();
+  const links = new Map<string, Set<string>>();
+  const link = (a: string, b: string) => {
+    if (a === b) return;
+    if (!links.has(a)) links.set(a, new Set());
+    links.get(a)!.add(b);
+  };
+  for (const entry of entries) {
+    if (entry.key && !labelOfKey.has(entry.key)) labelOfKey.set(entry.key, entry.label);
+  }
+  for (const entry of entries) {
+    if (!entry.key) continue;
+    for (const twin of entry.twins ?? []) {
+      if (!twin.key || !labelOfKey.has(twin.key)) continue;
+      link(entry.key, twin.key);
+      link(twin.key, entry.key);
+    }
+  }
+  const bad = new Set(entries.filter(isWrong).flatMap(({ key }) => key ?? []));
+  const said = new Set<string>();
+  for (let before = -1; before !== bad.size;) {
+    before = bad.size;
+    for (const [index, entry] of entries.entries()) {
+      if (!entry.key) continue;
+      for (const otherKey of links.get(entry.key) ?? []) {
+        const edge = `${index}\0${otherKey}`;
+        if (said.has(edge) || !bad.has(otherKey)) continue;
+        said.add(edge);
+        entry.refused.push(`${entry.label}: ${refusedTwin(labelOfKey.get(otherKey)!)}`);
+        bad.add(entry.key);
+      }
+    }
+  }
+}
 
 /** Whoever names a refused entry as a twin is refused too, and so on through the whole file. */
 function spread(entries: Refusable[], reason: string) {
@@ -533,20 +575,25 @@ function planAdd(entry: Entry, saved: Saved): { steps: Step[]; lines: Lines } {
 export async function addItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
   if (!Array.isArray(input)) return notAList();
   const { entries, names } = await readFile(db, input, today, false);
-  for (const { saved, twins, refused } of entries) {
+  for (const { label, category, saved, twins, whole, refused } of entries) {
+    if (saved?.look && category && saved.look.category !== category) {
+      whole.push(`${label}: Saved under category ${saved.look.category}, not ${category}.`);
+    }
     for (const twin of twins ?? []) {
       const problem = saved && twinProblem(saved, twin, names);
       if (problem) refused.push(`${twin.label}: ${problem}`);
     }
   }
-  spread(entries, ENTRY_REFUSED);
+  spreadFile(entries);
 
   const missing: string[][] = [];
   for (const entry of entries) {
     if (!entry.key || !entry.saved) continue;
     try {
       const saved = entry.saved = await load(db, entry); // again, because items before it are saved now
-      if (saved.look && entry.category && saved.look.category !== entry.category) entry.whole.push(`${entry.label}: Saved under category ${saved.look.category}, not ${entry.category}.`);
+      if (saved.look && entry.category && saved.look.category !== entry.category && !entry.whole.some((line) => line.startsWith(`${entry.label}: Saved under category `))) {
+        entry.whole.push(`${entry.label}: Saved under category ${saved.look.category}, not ${entry.category}.`);
+      }
       const { steps, lines } = planAdd(entry, saved);
       await change(db, entry, steps, lines);
       if (!entry.done) continue;
@@ -759,7 +806,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
     return undefined;
   });
   // Every refused entry is known before the first one is confirmed.
-  spread(entries, "Its entry in this file is refused, so this pair is not confirmed.");
+  spreadFile(entries);
   for (const [i, entry] of entries.entries()) {
     const plan = plans[i];
     if (!plan) continue;

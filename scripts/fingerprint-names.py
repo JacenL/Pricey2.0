@@ -12,6 +12,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 WEIGHTS_SHA256 = "440da04ea6f08f5ce07b2e7118735660c7a71f981bdf3edde8e8b15f28d660b0"
 MODEL = "PE-Core-S-16-384"
@@ -119,11 +120,18 @@ def main(source, target, weights):
     if problems:
         raise SystemExit("\n".join([*problems, "Nothing was written."]))
 
-    unfinished = f"{target}.part"
-    with open(unfinished, "w", encoding="utf-8") as file:
-        json.dump(items, file, ensure_ascii=False, indent=2)
-        file.write("\n")
-    os.replace(unfinished, target)  # never a half-written file, also when in and out are the same
+    folder = os.path.dirname(os.path.abspath(target))
+    unfinished = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=folder, delete=False) as file:
+            unfinished = file.name
+            json.dump(items, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        os.replace(unfinished, target)  # never a half-written file, also when in and out are the same
+    except BaseException:
+        if unfinished and os.path.exists(unfinished):
+            os.unlink(unfinished)
+        raise
     print(f"{made} made, {kept} already there. Written to {target}")
 
 
