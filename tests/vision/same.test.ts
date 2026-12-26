@@ -55,6 +55,7 @@ type Random = ReturnType<typeof randomFrom>;
 
 const some: KindName[] = ["Person", "Cat", "Dog", "Notepaper", "Watch", "Cell Phone", "Tablet", "Laptop", "Cup", "Bottle", "Book", "Umbrella", "Car", "Traffic Sign", "Desk", "Bed", "Chair", "Refrigerator", "Trash bin Can"];
 const bigKinds = kinds.filter((_, kind) => isBig(kind));
+const neverKinds = kinds.filter((_, kind) => isNever(kind));
 /** Mostly the kinds that matter for a rule, and sometimes any of the 366. */
 const anyKind = (random: Random): KindName => (random.chance(0.8) ? random.one(some) : random.one(kinds));
 const thingKind = (random: Random): KindName => { for (;;) { const name = anyKind(random); if (!isNever(kindOf(name))) return name; } };
@@ -638,5 +639,107 @@ describe("a picture that is changed in a way that does not matter", () => {
       const story = more.map((step) => (step.do === "tap" ? `tap ${step.one}` : step.do === "look" && step.surer ? "surer look" : step.do)).join(", ");
       return all(one) === all(other) ? "" : `${things.map(({ name, sure, only, at }) => `${name} ${sure}${only ? " closer only" : ""} ${at.x.toFixed(2)}/${at.y.toFixed(2)}`).join(", ")}, by ${by.x.toFixed(3)}/${by.y.toFixed(3)}${waits ? " waits" : ""}: ${story}: ${all(other)}, without empty looks ${all(one)}`;
     });
+  });
+
+  it("with two small things tied in the whole picture, never returns one as an item unless something clearly smaller is on top", async () => {
+    await always(14, async (random) => {
+      const picture = random.chance(0.5) ? square : camera;
+      const at = { x: random.between(0.2, 0.8), y: random.between(0.2, 0.8) };
+      const look = lookOf({ at, picture });
+      const makeSmall = () => {
+        const w = random.between(0.1, 0.28);
+        const h = random.between(0.1, 0.28);
+        const x = at.x + random.between(-0.35, 0.35) * w;
+        const y = at.y + random.between(-0.35, 0.35) * h;
+        const box = clip(boxAt(x, y, w, h));
+        const name = (() => { for (;;) { const next = thingKind(random); if (!isBig(kindOf(next))) return next; } })();
+        return row(name, box, random.between(SEEN, 0.98));
+      };
+      const whole = [makeSmall(), makeSmall()];
+      const clearWhole = settle(whole).filter((one) => one.sure >= SEEN && holds(one.box, at) && !isNever(one.kind) && !isBig(one.kind));
+      if (clearWhole.length < 2) return undefined;
+      // Check whether the whole picture actually has a tie between two small things under the finger.
+      const areaOf = (box: Box) => box.w * box.h;
+      const awayFrom = (box: Box) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
+      const smallest = Math.min(...clearWhole.map(({ box }) => areaOf(box)));
+      const alikes = clearWhole.filter(({ box }) => areaOf(box) <= smallest * 1.5).sort((a, b) => awayFrom(a.box) - awayFrom(b.box));
+      if (alikes.length < 2 || awayFrom(alikes[1]!.box) - awayFrom(alikes[0]!.box) >= 0.1) return undefined;
+      // Closer look: either a shifted/surer copy of one of the tied things (the exact danger), or random rows.
+      const closer: Row[] = [];
+      if (random.chance(0.7)) {
+        const picked = random.one(whole);
+        const box = placeOf(picked);
+        const shifted = clip(boxAt(middle(box).x + random.between(-0.04, 0.04), middle(box).y + random.between(-0.04, 0.04), box.w, box.h));
+        closer.push(...inLook(row(kinds[kindOfRow(picked)]!, shifted, random.between(0.85, 0.98)), look));
+      }
+      if (random.chance(0.5)) {
+        const extra = makeSmall();
+        closer.push(...inLook(extra, look));
+      }
+      const scene: Scene = { whole: random.shuffled(whole), closer, at, picture };
+      const answer = await tap(scene);
+      if (answer.result !== "item" || !answer.box) return "";
+      const clearlySmaller = alikes.every(({ box }) => areaOf(answer.box!) * 1.5 < areaOf(box));
+      return clearlySmaller ? "" : `${show(scene)}: ${told(answer)}`;
+    });
+  });
+
+  it("drops the outline on the first look with only a person, animal or paper in its very place", async () => {
+    await always(15, async (random) => {
+      const name = thingKind(random);
+      const neverName = random.one(neverKinds);
+      const w = random.between(0.08, 0.35);
+      const h = random.between(0.08, 0.35);
+      const box = boxAt(random.between(0.25, 0.75), random.between(0.25, 0.75), w, h);
+      if (!fits(box)) return undefined;
+      const firstRows: Row[] = [row(name, box, random.between(SHOW, 0.98))];
+      if (random.chance(0.6)) {
+        const personBox = clip(boxAt(middle(box).x, middle(box).y, Math.min(0.95, w * random.between(1.6, 2.5)), Math.min(0.95, h * random.between(1.6, 2.5))));
+        firstRows.push(row("Person", personBox, random.between(SEEN, 0.98)));
+      }
+      const scene = { whole: firstRows, closer: [] as Row[] };
+      const tracked = eyesOn(scene);
+      const shown = await tracked.look(camera);
+      if (shown.length !== 1) return undefined;
+      const lastBox = shown[0]!.box;
+      // The model never gives twice exactly the same box.
+      const near = clip(boxAt(middle(lastBox).x + random.between(-0.05, 0.05) * lastBox.w, middle(lastBox).y + random.between(-0.05, 0.05) * lastBox.h, lastBox.w * random.between(0.92, 1.08), lastBox.h * random.between(0.92, 1.08)));
+      scene.whole = [row(neverName, near, random.between(SEEN, 0.98))];
+      for (let i = 1; i <= 3; i++) {
+        const next = await tracked.look(camera);
+        if (next.length !== 0) return `${name} then ${neverName} at look ${i}: ${next.length} outline(s) left`;
+      }
+      return "";
+    });
+  });
+});
+
+describe("a tie of the whole picture when the closer look moves one thing (S2.3)", () => {
+  const picture: Picture = { width: 1000, height: 1000 };
+  const at = { x: 0.5, y: 0.5 };
+  const watch = row("Watch", boxAt(0.45, 0.5, 0.2, 0.2), 0.8);
+  const phone = row("Cell Phone", boxAt(0.55, 0.5, 0.2, 0.2), 0.8);
+  it.each([
+    ["watch in closer, watch first", [watch, phone], row("Watch", boxAt(0.34, 0.5, 0.4, 0.4), 0.95)],
+    ["watch in closer, phone first", [phone, watch], row("Watch", boxAt(0.34, 0.5, 0.4, 0.4), 0.95)],
+    ["phone in closer, watch first", [watch, phone], row("Cell Phone", boxAt(0.66, 0.5, 0.4, 0.4), 0.95)],
+    ["phone in closer, phone first", [phone, watch], row("Cell Phone", boxAt(0.66, 0.5, 0.4, 0.4), 0.95)],
+  ] as const)("asks to move closer: %s", async (_, whole, closer) => {
+    expect(await tap({ whole: [...whole], closer: [closer], at, picture })).toEqual({ result: "closer" });
+  });
+});
+
+describe("a watch outline when a person takes its exact place (S2.6)", () => {
+  it("drops the outline on the first look instead of waiting three looks", async () => {
+    const watch = row("Watch", boxAt(0.5, 0.5, 0.15, 0.15), 0.9);
+    const largerPerson = row("Person", boxAt(0.5, 0.5, 0.6, 0.8), 0.9);
+    const scene = { whole: [watch, largerPerson], closer: [] as Row[] };
+    const eyes = eyesOn(scene);
+    const first = await eyes.look(camera);
+    expect(first).toHaveLength(1);
+    scene.whole = [row("Person", first[0]!.box, 0.9)];
+    expect(await eyes.look(camera)).toEqual([]);
+    expect(await eyes.look(camera)).toEqual([]);
+    expect(await eyes.look(camera)).toEqual([]);
   });
 });

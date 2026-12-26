@@ -320,7 +320,7 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   if (!best) return hints ? "closer" : "nothing";
   if (group.length > 1 || best.cut || (best.one === big && hints > 1)) return "closer";
   // When the whole picture could not tell two things apart, only something clearly smaller on top of them settles it.
-  const tied = pick(clear.filter(({ close }) => !close), at);
+  const tied = pick(seen.filter(isClear).map(ofWhole), at);
   if (tied.length > 1 && tied.some(({ one }) => area(best.one.box) * ALIKE >= area(one.box))) return "closer";
   // Between two animals the whole picture alone gives nothing, so something found there while one of them is faint is not sent.
   // Each may be the last one that counts: somebody still fainter does not make the two any clearer.
