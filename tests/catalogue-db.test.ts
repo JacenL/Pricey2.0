@@ -38,11 +38,11 @@ const known = async () => Object.fromEntries((await db.query<{ model: string; tw
 describe("names", () => {
   const key = async (name: string) => (await db.query<{ key: string }>("select name_key($1) as key", [name]))[0]!.key;
 
-  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"]])("treats %j and %j as the same", async (a, b) => {
+  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["WH-1000XM5", "WH- 1000XM5"], ["M4-Pro", "M4- Pro"], ["F-150", "F- 150"], ["Citroën C3", "Citroen C3"], ["MX Master™ 3S", "MX Master 3S"], ["iPhone SE (3rd generation)", "iPhone SE 3rd generation"], ["Dr. Martens", "Dr Martens"], ["No. 5", "No.5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"]])("treats %j and %j as the same", async (a, b) => {
     expect(await key(a)).toBe(await key(b));
   });
 
-  it.each([["Galaxy S24", "Galaxy S24+"], ["Model O", "Model O-"], ["Model O Wireless", "Model O- Wireless"], ["Series 1 2", "Series 12"], ["Quest 2.5", "Quest 25"], ["911 GT3", "911 GT3 RS"]])("keeps %j and %j apart", async (a, b) => {
+  it.each([["Galaxy S24", "Galaxy S24+"], ["Model O", "Model O-"], ["Model O Wireless", "Model O- Wireless"], ["Series 1 2", "Series 12"], ["Quest 2.5", "Quest 25"], ["Model O-", "Model O Wireless"], ["Galaxy S24+", "Galaxy S24 5G"], ["13 (2023)", "132023"], ["911 GT3", "911 GT3 RS"]])("keeps %j and %j apart", async (a, b) => {
     expect(await key(a)).not.toBe(await key(b));
   });
 
@@ -78,7 +78,7 @@ describe("versions", () => {
 
   it("keeps email and web addresses out of every name (S5.5)", async () => {
     const look = await addLook("Acme", "One");
-    for (const bad of ["demo@example.invalid", "see https://example.com", "WWW.example.com"]) {
+    for (const bad of ["demo@example.invalid", "demo＠example.invalid", "see https://example.com", "WWW.example.com"]) {
       await expect(addLook(bad, "Two")).rejects.toThrow("check");
       await expect(addLook("Acme", bad)).rejects.toThrow("check");
       await expect(addVersion(look, { chip: bad })).rejects.toThrow("check");

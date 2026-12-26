@@ -16,6 +16,14 @@ describe("applyMigrations", () => {
     await expect(applyMigrations(db, [{ name: "0001_a.sql", sql: "create table a (id text)" }])).rejects.toThrow("0001_a.sql was changed after it was applied");
   });
 
+  it("refuses to run when an applied migration was renamed or removed", async () => {
+    const db = await emptyDb();
+    const sql = "create table if not exists seed (id int); insert into seed values (1);";
+    await applyMigrations(db, [{ name: "0001_seed.sql", sql }]);
+    for (const files of [[], [{ name: "0001_seed_items.sql", sql }]]) await expect(applyMigrations(db, files)).rejects.toThrow("0001_seed.sql was applied, but its file is gone");
+    expect(await db.query("select count(*)::int as n from seed")).toEqual([{ n: 1 }]);
+  });
+
   it("leaves nothing behind when a migration fails halfway", async () => {
     const db = await emptyDb();
     await expect(applyMigrations(db, [{ name: "0001_a.sql", sql: "create table a (id int); select 1 / 0;" }])).rejects.toThrow("division by zero");

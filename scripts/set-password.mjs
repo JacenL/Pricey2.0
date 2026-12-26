@@ -2,7 +2,7 @@
 // Asks for the new shared password and saves only a slow hash of it. Everyone is signed out.
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { neonDb } from "../src/db/client.ts";
+import { neonDb, withoutAddress } from "../src/db/client.ts";
 import { openCopy } from "../src/db/copy.ts";
 import { hashPassword } from "../src/server/auth/password.ts";
 
@@ -10,7 +10,7 @@ const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
-const db = await openCopy(process.argv[2], parseEnv(readFileSync(new URL("../.env.local", import.meta.url), "utf8")), neonDb).catch((error) => stop(error.message));
+const db = await openCopy(process.argv[2], parseEnv(readFileSync(new URL("../.env.local", import.meta.url), "utf8")), neonDb).catch((error) => stop(withoutAddress(error.message)));
 
 /** Reads one line without showing it. */
 async function ask(question) {
