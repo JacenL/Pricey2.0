@@ -7,7 +7,7 @@
       {
         "maker": "Apple",
         "model": "AirPods (2nd generation)",
-        "tell": "LED indicator moved outside on wireless case; earbuds look identical"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -19,7 +19,7 @@
       {
         "maker": "Apple",
         "model": "AirPods (1st generation)",
-        "tell": "LED indicator moved outside on wireless case; earbuds look identical"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -537,7 +537,7 @@
       {
         "maker": "Sennheiser",
         "model": "Accentum Wireless",
-        "tell": "nothing visible"
+        "tell": "Accentum Wireless has playback buttons on the earcup; the Plus has a touch surface instead"
       }
     ]
   },
@@ -549,7 +549,7 @@
       {
         "maker": "Sennheiser",
         "model": "Accentum Plus",
-        "tell": "nothing visible"
+        "tell": "Accentum Wireless has playback buttons on the earcup; the Plus has a touch surface instead"
       }
     ]
   },
@@ -926,7 +926,7 @@
       {
         "maker": "Grado",
         "model": "SR80x",
-        "tell": "nothing visible"
+        "tell": "The round badge in the middle of each earcup reads SR60x or SR80x"
       }
     ]
   },
@@ -938,7 +938,7 @@
       {
         "maker": "Grado",
         "model": "SR60x",
-        "tell": "nothing visible"
+        "tell": "The round badge in the middle of each earcup reads SR60x or SR80x"
       }
     ]
   },

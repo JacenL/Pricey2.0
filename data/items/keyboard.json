@@ -202,7 +202,7 @@
       {
         "maker": "Logitech",
         "model": "G915 X",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the G915 X has a USB-C port and the G915 a Micro-USB port"
       }
     ]
   },
@@ -214,7 +214,7 @@
       {
         "maker": "Logitech",
         "model": "G915",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the G915 X has a USB-C port and the G915 a Micro-USB port"
       }
     ]
   },
@@ -226,7 +226,7 @@
       {
         "maker": "Logitech",
         "model": "G915 X TKL",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the G915 X TKL has a USB-C port and the G915 TKL a Micro-USB port"
       }
     ]
   },
@@ -238,7 +238,7 @@
       {
         "maker": "Logitech",
         "model": "G915 TKL",
-        "tell": "nothing visible"
+        "tell": "On the rear edge, the G915 X TKL has a USB-C port and the G915 TKL a Micro-USB port"
       }
     ]
   },
@@ -322,12 +322,12 @@
       {
         "maker": "Keychron",
         "model": "Q1 Pro",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the Q1 Pro has a second one for Bluetooth or cable; the V2 has none"
       },
       {
         "maker": "Keychron",
         "model": "Q1 Max",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the Q1 Max has a second one for wireless or cable; the V2 has none"
       }
     ]
   },
@@ -339,12 +339,12 @@
       {
         "maker": "Keychron",
         "model": "Q1 (V2)",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the Q1 Pro has a second one for Bluetooth or cable; the V2 has none"
       },
       {
         "maker": "Keychron",
         "model": "Q1 Max",
-        "tell": "nothing visible"
+        "tell": "The mode switch next to the Mac/Win switch has a 2.4G position on the Q1 Max, not on the Q1 Pro"
       }
     ]
   },
@@ -356,12 +356,12 @@
       {
         "maker": "Keychron",
         "model": "Q1 (V2)",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the Q1 Max has a second one for wireless or cable; the V2 has none"
       },
       {
         "maker": "Keychron",
         "model": "Q1 Pro",
-        "tell": "nothing visible"
+        "tell": "The mode switch next to the Mac/Win switch has a 2.4G position on the Q1 Max, not on the Q1 Pro"
       }
     ]
   },
@@ -397,7 +397,7 @@
       {
         "maker": "Keychron",
         "model": "V1 Max",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the V1 Max has a second one for wireless or cable; the V1 has none"
       }
     ]
   },
@@ -409,7 +409,7 @@
       {
         "maker": "Keychron",
         "model": "V1",
-        "tell": "nothing visible"
+        "tell": "Next to the Mac/Win switch, the V1 Max has a second one for wireless or cable; the V1 has none"
       }
     ]
   },
@@ -607,7 +607,7 @@
       {
         "maker": "NuPhy",
         "model": "Air75",
-        "tell": "nothing visible"
+        "tell": "On the underside, the V2 has fold-out feet; the first Air75 has magnetic ones"
       }
     ]
   },
@@ -619,7 +619,7 @@
       {
         "maker": "NuPhy",
         "model": "Air75 V2",
-        "tell": "nothing visible"
+        "tell": "On the underside, the V2 has fold-out feet; the first Air75 has magnetic ones"
       }
     ]
   },
@@ -844,7 +844,7 @@
       {
         "maker": "Kinesis",
         "model": "Advantage360 Professional",
-        "tell": "nothing visible"
+        "tell": "A cable joins the two halves of the Advantage360; the Professional links them without one"
       }
     ]
   },

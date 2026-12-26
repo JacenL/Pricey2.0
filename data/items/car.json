@@ -836,7 +836,7 @@
       {
         "maker": "Nissan",
         "model": "Sentra (8th generation)",
-        "tell": "nothing visible"
+        "tell": "Altima has a chrome strip under its side windows that kicks up at the back; Sentra has none"
       }
     ]
   },
@@ -848,7 +848,7 @@
       {
         "maker": "Nissan",
         "model": "Altima (6th generation)",
-        "tell": "nothing visible"
+        "tell": "Altima has a chrome strip under its side windows that kicks up at the back; Sentra has none"
       }
     ]
   },
@@ -966,7 +966,7 @@
       {
         "maker": "BMW",
         "model": "X5 (G05)",
-        "tell": "nothing visible"
+        "tell": "The X5 tailgate has a seam across it below the plate; the X3 tailgate is one piece"
       }
     ]
   },
@@ -978,7 +978,7 @@
       {
         "maker": "BMW",
         "model": "X3 (G01)",
-        "tell": "nothing visible"
+        "tell": "The X5 tailgate has a seam across it below the plate; the X3 tailgate is one piece"
       }
     ]
   },
@@ -1031,7 +1031,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "GLE (V167)",
-        "tell": "nothing visible"
+        "tell": "GLE has a wide painted pillar behind the rear doors and another window behind it; GLC does not"
       }
     ]
   },
@@ -1043,7 +1043,7 @@
       {
         "maker": "Mercedes-Benz",
         "model": "GLC (X254)",
-        "tell": "nothing visible"
+        "tell": "GLE has a wide painted pillar behind the rear doors and another window behind it; GLC does not"
       }
     ]
   },

@@ -229,7 +229,7 @@
       {
         "maker": "Canon",
         "model": "PowerShot G7 X Mark III",
-        "tell": "nothing visible"
+        "tell": "Mark III has a microphone port on its side; Mark II has none"
       }
     ]
   },
@@ -241,7 +241,7 @@
       {
         "maker": "Canon",
         "model": "PowerShot G7 X Mark II",
-        "tell": "nothing visible"
+        "tell": "Mark III has a microphone port on its side; Mark II has none"
       }
     ]
   },
@@ -289,7 +289,7 @@
       {
         "maker": "Sony",
         "model": "a7R III",
-        "tell": "nothing visible"
+        "tell": "From above, the a7R III has a lock button in the middle of its mode dial; the a7 III has none"
       }
     ]
   },
@@ -323,7 +323,7 @@
       {
         "maker": "Sony",
         "model": "a7 III",
-        "tell": "nothing visible"
+        "tell": "From above, the a7R III has a lock button in the middle of its mode dial; the a7 III has none"
       }
     ]
   },
@@ -484,7 +484,7 @@
       {
         "maker": "Sony",
         "model": "a6400",
-        "tell": "nothing visible"
+        "tell": "On the back, the a6400 has an AF/MF lever around the AEL button; the a6100 has only the button"
       },
       {
         "maker": "Sony",
@@ -501,7 +501,7 @@
       {
         "maker": "Sony",
         "model": "a6100",
-        "tell": "nothing visible"
+        "tell": "On the back, the a6400 has an AF/MF lever around the AEL button; the a6100 has only the button"
       },
       {
         "maker": "Sony",
@@ -570,7 +570,7 @@
       {
         "maker": "Sony",
         "model": "ZV-1 II",
-        "tell": "nothing visible"
+        "tell": "On the side, the ZV-1 II has a USB-C port and the ZV-1 a Micro-USB port"
       },
       {
         "maker": "Sony",
@@ -587,7 +587,7 @@
       {
         "maker": "Sony",
         "model": "ZV-1",
-        "tell": "nothing visible"
+        "tell": "On the side, the ZV-1 II has a USB-C port and the ZV-1 a Micro-USB port"
       },
       {
         "maker": "Sony",
@@ -808,7 +808,7 @@
       {
         "maker": "Fujifilm",
         "model": "X100VI",
-        "tell": "nothing visible"
+        "tell": "The lever on the front has a red mark on the X100V and none on the X100VI"
       },
       {
         "maker": "Fujifilm",
@@ -825,7 +825,7 @@
       {
         "maker": "Fujifilm",
         "model": "X100V",
-        "tell": "nothing visible"
+        "tell": "The lever on the front has a red mark on the X100V and none on the X100VI"
       },
       {
         "maker": "Fujifilm",
@@ -1296,7 +1296,7 @@
       {
         "maker": "Insta360",
         "model": "X4",
-        "tell": "X4 is taller and has removable lens guards"
+        "tell": "X4 has slanted ribs on its front below the lens; the X3 is smooth there"
       }
     ]
   },
@@ -1308,7 +1308,7 @@
       {
         "maker": "Insta360",
         "model": "X3",
-        "tell": "X4 is taller and has removable lens guards"
+        "tell": "X4 has slanted ribs on its front below the lens; the X3 is smooth there"
       }
     ]
   },
@@ -1326,7 +1326,7 @@
       {
         "maker": "Polaroid",
         "model": "Polaroid Now",
-        "tell": "nothing visible"
+        "tell": "On the side, Generation 2 has a USB-C port and the first Now a Micro-USB port"
       }
     ]
   },

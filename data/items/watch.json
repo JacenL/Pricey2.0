@@ -103,12 +103,12 @@
       {
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
-        "tell": "nothing visible"
+        "tell": "On the back, the 1st generation is black ceramic; the 2nd is plastic in the color of the case"
       },
       {
         "maker": "Apple",
         "model": "Watch SE 3",
-        "tell": "nothing visible"
+        "tell": "On the back, the 1st generation is black ceramic; the SE 3 is plastic"
       },
       {
         "maker": "Apple",
@@ -135,7 +135,7 @@
       {
         "maker": "Apple",
         "model": "Watch SE (1st generation)",
-        "tell": "nothing visible"
+        "tell": "On the back, the 1st generation is black ceramic; the 2nd is plastic in the color of the case"
       },
       {
         "maker": "Apple",
@@ -330,7 +330,7 @@
       {
         "maker": "Google",
         "model": "Pixel Watch 2",
-        "tell": "nothing visible"
+        "tell": "On the back, the Pixel Watch 2 has four metal charging contacts; the first one has none"
       }
     ]
   },
@@ -342,7 +342,7 @@
       {
         "maker": "Google",
         "model": "Pixel Watch",
-        "tell": "nothing visible"
+        "tell": "On the back, the Pixel Watch 2 has four metal charging contacts; the first one has none"
       }
     ]
   },
@@ -365,7 +365,7 @@
       {
         "maker": "Garmin",
         "model": "Epix (Gen 2)",
-        "tell": "nothing visible"
+        "tell": "The Epix has a bright, vivid AMOLED screen; the Fenix 7 screen looks paler and duller"
       },
       {
         "maker": "Garmin",
@@ -426,7 +426,7 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7",
-        "tell": "nothing visible"
+        "tell": "The Epix has a bright, vivid AMOLED screen; the Fenix 7 screen looks paler and duller"
       },
       {
         "maker": "Garmin",
@@ -591,7 +591,7 @@
       {
         "maker": "Casio",
         "model": "G-Shock GA-B2100",
-        "tell": "GA-B2100 adds a small Bluetooth indicator dial around the 9 o'clock mark"
+        "tell": "Right of the hands, the GA-B2100 dial reads TOUGH SOLAR and Bluetooth; the GA-2100 has neither"
       }
     ]
   },
@@ -603,7 +603,7 @@
       {
         "maker": "Casio",
         "model": "G-Shock GA-2100",
-        "tell": "GA-B2100 adds a small Bluetooth indicator dial around the 9 o'clock mark"
+        "tell": "Right of the hands, the GA-B2100 dial reads TOUGH SOLAR and Bluetooth; the GA-2100 has neither"
       }
     ]
   },
@@ -1189,7 +1189,7 @@
       {
         "maker": "Apple",
         "model": "Watch SE (1st generation)",
-        "tell": "nothing visible"
+        "tell": "On the back, the 1st generation is black ceramic; the SE 3 is plastic"
       },
       {
         "maker": "Apple",

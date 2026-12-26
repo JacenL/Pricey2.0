@@ -207,7 +207,7 @@
       {
         "maker": "Nike",
         "model": "Pegasus 41",
-        "tell": "nothing visible"
+        "tell": "The 41 has a deep carved hollow in the side of its midsole at the heel; the 40 is nearly smooth"
       }
     ]
   },
@@ -219,7 +219,7 @@
       {
         "maker": "Nike",
         "model": "Pegasus 40",
-        "tell": "nothing visible"
+        "tell": "The 41 has a deep carved hollow in the side of its midsole at the heel; the 40 is nearly smooth"
       }
     ]
   },
@@ -309,7 +309,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 1 Low OG",
-        "tell": "nothing visible"
+        "tell": "The OG has a Nike Air label on its tongue; the regular Low usually has a Jumpman there"
       }
     ]
   },
@@ -321,7 +321,7 @@
       {
         "maker": "Jordan",
         "model": "Air Jordan 1 Low",
-        "tell": "nothing visible"
+        "tell": "The OG has a Nike Air label on its tongue; the regular Low usually has a Jumpman there"
       }
     ]
   },
@@ -690,7 +690,7 @@
       {
         "maker": "New Balance",
         "model": "Fresh Foam X 1080v14",
-        "tell": "nothing visible"
+        "tell": "The v14 has FRESH FOAM lettering on the outer side of its midsole near the toe; the v13 has none"
       }
     ]
   },
@@ -702,7 +702,7 @@
       {
         "maker": "New Balance",
         "model": "Fresh Foam X 1080v13",
-        "tell": "nothing visible"
+        "tell": "The v14 has FRESH FOAM lettering on the outer side of its midsole near the toe; the v13 has none"
       }
     ]
   },
@@ -987,7 +987,7 @@
       {
         "maker": "Hoka",
         "model": "Bondi 9",
-        "tell": "nothing visible"
+        "tell": "Bondi 8 has a pull loop sticking out at the heel; Bondi 9 has none"
       }
     ]
   },
@@ -999,7 +999,7 @@
       {
         "maker": "Hoka",
         "model": "Bondi 8",
-        "tell": "nothing visible"
+        "tell": "Bondi 8 has a pull loop sticking out at the heel; Bondi 9 has none"
       }
     ]
   },
@@ -1041,7 +1041,7 @@
       {
         "maker": "Salomon",
         "model": "XT-4 OG",
-        "tell": "nothing visible"
+        "tell": "XT-6 has thin crossing lines on its sides; XT-4 OG has broad slanted bands and a large Salomon name"
       }
     ]
   },
@@ -1053,7 +1053,7 @@
       {
         "maker": "Salomon",
         "model": "XT-6",
-        "tell": "nothing visible"
+        "tell": "XT-6 has thin crossing lines on its sides; XT-4 OG has broad slanted bands and a large Salomon name"
       }
     ]
   },
@@ -1077,7 +1077,7 @@
       {
         "maker": "Brooks",
         "model": "Ghost 15",
-        "tell": "nothing visible"
+        "tell": "Ghost 15 has a thin line along the whole side of its midsole; Ghost 16 has none"
       }
     ]
   },
@@ -1171,7 +1171,7 @@
       {
         "maker": "Brooks",
         "model": "Ghost 16",
-        "tell": "nothing visible"
+        "tell": "Ghost 15 has a thin line along the whole side of its midsole; Ghost 16 has none"
       }
     ]
   },

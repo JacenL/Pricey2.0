@@ -7,12 +7,12 @@
       {
         "maker": "Apple",
         "model": "iPhone XS",
-        "tell": "nothing visible"
+        "tell": "XS has an antenna line across its bottom edge; the X has none there"
       },
       {
         "maker": "Apple",
         "model": "iPhone XS Max",
-        "tell": "nothing visible"
+        "tell": "XS Max has an antenna line across its bottom edge; the X has none there"
       }
     ]
   },
@@ -36,7 +36,7 @@
       {
         "maker": "Apple",
         "model": "iPhone X",
-        "tell": "nothing visible"
+        "tell": "XS has an antenna line across its bottom edge; the X has none there"
       },
       {
         "maker": "Apple",
@@ -53,7 +53,7 @@
       {
         "maker": "Apple",
         "model": "iPhone X",
-        "tell": "nothing visible"
+        "tell": "XS Max has an antenna line across its bottom edge; the X has none there"
       },
       {
         "maker": "Apple",
@@ -256,12 +256,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 mini has a SIM tray; a US 14 has none"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Plus",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 mini has a SIM tray; a US 14 Plus has none"
       },
       {
         "maker": "Apple",
@@ -293,12 +293,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 has a SIM tray; a US 14 has none"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Plus",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 has a SIM tray; a US 14 Plus has none"
       },
       {
         "maker": "Apple",
@@ -411,12 +411,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 13",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 has a SIM tray; a US 14 has none"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 mini",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 mini has a SIM tray; a US 14 has none"
       },
       {
         "maker": "Apple",
@@ -453,12 +453,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 13",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 has a SIM tray; a US 14 Plus has none"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 mini",
-        "tell": "nothing visible"
+        "tell": "On the left edge, the 13 mini has a SIM tray; a US 14 Plus has none"
       },
       {
         "maker": "Apple",
@@ -1780,12 +1780,12 @@
       {
         "maker": "Google",
         "model": "Pixel 10 Pro",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro has a SIM tray; the 10 Pro has a grille on each side of the port"
       },
       {
         "maker": "Google",
         "model": "Pixel 10 Pro XL",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro has a SIM tray; the 10 Pro XL has a grille on each side of the port"
       },
       {
         "maker": "Google",
@@ -1807,12 +1807,12 @@
       {
         "maker": "Google",
         "model": "Pixel 10 Pro XL",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro XL has a SIM tray; the 10 Pro XL has a grille on each side of the port"
       },
       {
         "maker": "Google",
         "model": "Pixel 10 Pro",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro XL has a SIM tray; the 10 Pro has a grille on each side of the port"
       },
       {
         "maker": "Google",
@@ -1877,12 +1877,12 @@
       {
         "maker": "Google",
         "model": "Pixel 9 Pro",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro has a SIM tray; the 10 Pro has a grille on each side of the port"
       },
       {
         "maker": "Google",
         "model": "Pixel 9 Pro XL",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro XL has a SIM tray; the 10 Pro has a grille on each side of the port"
       },
       {
         "maker": "Google",
@@ -1909,12 +1909,12 @@
       {
         "maker": "Google",
         "model": "Pixel 9 Pro XL",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro XL has a SIM tray; the 10 Pro XL has a grille on each side of the port"
       },
       {
         "maker": "Google",
         "model": "Pixel 9 Pro",
-        "tell": "nothing visible"
+        "tell": "On the bottom edge, the 9 Pro has a SIM tray; the 10 Pro XL has a grille on each side of the port"
       },
       {
         "maker": "Google",

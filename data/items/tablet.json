@@ -102,7 +102,7 @@
       {
         "maker": "Apple",
         "model": "iPad mini (4th generation)",
-        "tell": "nothing visible"
+        "tell": "On the back, the 5th generation has a microphone hole at the top center; the 4th by the camera"
       }
     ]
   },
@@ -114,7 +114,7 @@
       {
         "maker": "Apple",
         "model": "iPad mini (5th generation)",
-        "tell": "nothing visible"
+        "tell": "On the back, the 5th generation has a microphone hole at the top center; the 4th by the camera"
       }
     ]
   },
@@ -932,7 +932,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 7+",
-        "tell": "nothing visible"
+        "tell": "Under the kickstand, the Pro 7+ has a small door for its drive; the Pro 7 has none"
       }
     ]
   },
@@ -944,7 +944,7 @@
       {
         "maker": "Microsoft",
         "model": "Surface Pro 7",
-        "tell": "nothing visible"
+        "tell": "Under the kickstand, the Pro 7+ has a small door for its drive; the Pro 7 has none"
       }
     ]
   },
@@ -1271,7 +1271,7 @@
       {
         "maker": "Lenovo",
         "model": "Yoga Tab 13",
-        "tell": "Same kickstand cylinder design; size difference is hard to judge in one photo"
+        "tell": "Yoga Tab 11 has a rear camera; Yoga Tab 13 has none"
       }
     ]
   },
@@ -1283,7 +1283,7 @@
       {
         "maker": "Lenovo",
         "model": "Yoga Tab 11",
-        "tell": "Same kickstand cylinder design; size difference is hard to judge in one photo"
+        "tell": "Yoga Tab 11 has a rear camera; Yoga Tab 13 has none"
       }
     ]
   },
@@ -1490,7 +1490,7 @@
       {
         "maker": "Boox",
         "model": "Note Air4 C",
-        "tell": "nothing visible"
+        "tell": "On the wide left border, the BOOX logo is orange and high on the Air3 C, dark and low on the Air4 C"
       }
     ]
   },
@@ -1502,7 +1502,7 @@
       {
         "maker": "Boox",
         "model": "Note Air3 C",
-        "tell": "nothing visible"
+        "tell": "On the wide left border, the BOOX logo is orange and high on the Air3 C, dark and low on the Air4 C"
       }
     ]
   },
