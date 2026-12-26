@@ -1,5 +1,5 @@
 // Usage: node scripts/migrate.mjs <database copy, such as dev>
-// Applies db/migrations to the copy .env.local points at, if that is the one named.
+// Applies db/migrations to the copy .env.local points at, if the database says it is the one named.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";

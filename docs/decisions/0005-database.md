@@ -50,7 +50,7 @@ The database refuses email and web addresses, names without a letter or digit, a
 
 ## Copies
 - `production` is for the real site. `dev` is for building and trying things out.
-- `scripts/migrate.mjs` changes a copy only when it is named, `.env.local` points at it, and the database itself says it is that copy. Try a migration on `dev` first.
+- `scripts/migrate.mjs` changes a copy only when it is named, and the database behind the address in `.env.local` says it is that copy. Which copy has which name is written in `src/db/copy.ts`, not in a settings file. Production is not in that list until the first release, so no script can change it before. Try a migration on `dev` first.
 - Never edit, rename or remove a migration that was applied. Add a new one with a higher number. The script checks the whole history first, then applies everything that is missing as one step, so a failure changes nothing.
 - Tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is a newer Postgres than Neon's, so try each migration on `dev` as well.
 
