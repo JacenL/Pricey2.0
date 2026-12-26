@@ -153,23 +153,76 @@ function isProperSubset(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
-function computeDependsOn(pricedVersions: Version[]): string | null {
+function orderDetailKeys(versions: Version[]): string[] {
+  const firstSeen: string[] = [];
+  const seen = new Set<string>();
+  const predecessors = new Map<string, Set<string>>();
+
+  for (const version of versions) {
+    const keys = Object.keys(version.details);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (key === undefined) continue;
+      if (!seen.has(key)) {
+        seen.add(key);
+        firstSeen.push(key);
+        predecessors.set(key, new Set());
+      }
+      const before = predecessors.get(key);
+      if (before) {
+        for (let j = 0; j < i; j++) {
+          const prev = keys[j];
+          if (prev !== undefined) before.add(prev);
+        }
+      }
+    }
+  }
+
+  const ordered: string[] = [];
+  const remaining = new Set(firstSeen);
+  while (remaining.size > 0) {
+    let next: string | undefined;
+    for (const key of firstSeen) {
+      if (!remaining.has(key)) continue;
+      const before = predecessors.get(key);
+      let blocked = false;
+      if (before) {
+        for (const prev of before) {
+          if (remaining.has(prev)) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+      if (!blocked) {
+        next = key;
+        break;
+      }
+    }
+    if (next === undefined) {
+      for (const key of firstSeen) {
+        if (remaining.has(key)) {
+          next = key;
+          break;
+        }
+      }
+    }
+    if (next === undefined) break;
+    remaining.delete(next);
+    ordered.push(next);
+  }
+
+  return ordered;
+}
+
+function computeDependsOn(allVersions: Version[], pricedVersions: Version[]): string | null {
   if (pricedVersions.length <= 1) return null;
 
   const amounts = pricedVersions.map((version) => ({
     new: conditionAmount(version.prices, "new"),
     used: conditionAmount(version.prices, "used"),
   }));
-  const orderedKeys: string[] = [];
-  const seenKeys = new Set<string>();
-  for (const version of pricedVersions) {
-    for (const key of Object.keys(version.details)) {
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        orderedKeys.push(key);
-      }
-    }
-  }
+  const orderedKeys = orderDetailKeys(allVersions);
 
   const groups: Set<string>[] = [];
   for (let i = 0; i < pricedVersions.length; i++) {
@@ -301,6 +354,6 @@ export function priceTag(versions: Version[], today: string, chosen?: string): T
   const pricedVersions = versions.filter((v) => v.prices.length > 0);
   return {
     lines,
-    dependsOn: computeDependsOn(pricedVersions),
+    dependsOn: computeDependsOn(versions, pricedVersions),
   };
 }

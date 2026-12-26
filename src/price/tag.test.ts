@@ -334,6 +334,66 @@ describe("priceTag", () => {
     ]);
   });
 
+  it("orders details in dependsOn using all versions regardless of version order", () => {
+    const carA = makeVersion({
+      id: "a",
+      details: { mileage: "30k" },
+      prices: [makePrice({ condition: "used", lowCents: 1800000, highCents: 1800000 })],
+    });
+    const carB = makeVersion({
+      id: "b",
+      details: { year: "2024", mileage: "10k" },
+      prices: [makePrice({ condition: "used", lowCents: 2200000, highCents: 2200000 })],
+    });
+    expect(priceTag([carA, carB], "2026-12-25").dependsOn).toBe("Depends on year and mileage");
+    expect(priceTag([carB, carA], "2026-12-25").dependsOn).toBe("Depends on year and mileage");
+
+    const tabletA = makeVersion({
+      id: "t1",
+      details: { storage: "128 GB" },
+      prices: [makePrice({ lowCents: 59900, highCents: 59900 })],
+    });
+    const tabletB = makeVersion({
+      id: "t2",
+      details: { mobileData: "Wi-Fi + Cellular", storage: "256 GB" },
+      prices: [makePrice({ lowCents: 84900, highCents: 84900 })],
+    });
+    expect(priceTag([tabletA, tabletB], "2026-12-25").dependsOn).toBe(
+      "Depends on mobile data and storage",
+    );
+
+    const unpricedSettler = makeVersion({
+      id: "u",
+      details: { year: "2022", mileage: "50k" },
+      prices: [],
+    });
+    const onlyMileage = makeVersion({
+      id: "m",
+      details: { mileage: "30k" },
+      prices: [makePrice({ condition: "used", lowCents: 1800000, highCents: 1800000 })],
+    });
+    const onlyYear = makeVersion({
+      id: "y",
+      details: { year: "2024" },
+      prices: [makePrice({ condition: "used", lowCents: 2200000, highCents: 2200000 })],
+    });
+    expect(priceTag([unpricedSettler, onlyMileage, onlyYear], "2026-12-25").dependsOn).toBe(
+      "Depends on year and mileage",
+    );
+
+    const contra1 = makeVersion({
+      id: "x1",
+      details: { first: "1", second: "1" },
+      prices: [makePrice({ lowCents: 10000, highCents: 10000 })],
+    });
+    const contra2 = makeVersion({
+      id: "x2",
+      details: { second: "2", first: "2" },
+      prices: [makePrice({ lowCents: 20000, highCents: 20000 })],
+    });
+    expect(priceTag([contra1, contra2], "2026-12-25").dependsOn).toBe("Depends on first and second");
+  });
+
   it("drops larger differing detail groups in dependsOn when a smaller pair differs in a subset", () => {
     const versions = [
       makeVersion({
