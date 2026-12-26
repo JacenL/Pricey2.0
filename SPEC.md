@@ -87,7 +87,7 @@ Why it matters: the repo is public, the site address is easy to find, and paid l
 - S6.1 When someone without the shared password opens the site or calls its server directly, they get only the password page or a refusal. Changing the password signs everyone out, including on older copies of the site that the host keeps.
 - S6.2 When a wrong password is tried 10 times within 15 minutes from one address, further tries from it are refused for 15 minutes. Many wrong tries from many addresses slow everyone's tries down, but people already signed in are not affected.
 - S6.3 When a paid call would take spending past the daily or total limit, it is refused before it is made, even when several people tap at the same moment.
-- S6.4 When paid calls are paused or the credits are gone, an item with a near twin shows up to three choices instead of one answer. All other known items still get one answer. For anything else, the app says so and lets the person type a name to search the database. A name that is not found is queued once for an agent to add, with a daily limit for each phone and for everyone together.
+- S6.4 When paid calls are paused or the credits are gone, an item with a near twin shows up to three choices instead of one answer. All other known items still get one answer when the phone is sure enough. For anything else, the app says so and lets the person type a name to search the database. A name that is not found is queued once for an agent to add, with a daily limit for each phone and for everyone together.
 - S6.5 When someone reads corrections, typed names or spending, they need direct access to the database. The site has no admin page.
 
 ## Accuracy
@@ -114,6 +114,7 @@ Cozy, cute and sleek, and clearly made with care. The camera screen is as calm a
 | Corrections | The lead | 90 days after checking | Automatically |
 | Spending record: time, service, cost | The lead | 1 year | Automatically |
 | Password attempts: address and count | The lead | 1 day | Automatically |
+| The answer of a paid lookup, encrypted, so asking again does not pay twice | Only the phone that asked | 1 day | Automatically |
 | Photos people take or choose in the app | Nobody. We never store them, on the server or in logs | - | - |
 | Test photos | The owner and the lead, only on the owner's Mac, in a folder git ignores | Until the owner says | By the owner |
 
