@@ -1,7 +1,7 @@
 # Pricey 2.0
 For curious people with a moment to spare: point your phone at things, tap the box around one, and see what it is and what it costs today.
 
-Status: approved by the owner on 25 December 2026. Agents may not change the scenarios. The owner changed S6.4 later that day, because of near twins (docs/decisions/0002).
+Status: approved by the owner on 25 December 2026. Agents may not change the scenarios. The owner changed S6.4 later that day, because of near twins (docs/decisions/0002). The same evening the owner replaced the last sentence of S1.7: covering met both 95% goals in tuning but also covered part of 22% of items with no face or plate, so the app shows the covered picture and asks, and the limit of 5% is gone.
 
 ## Not building in version 1
 - Guess-the-price game, a collection of past finds, battles with friends
