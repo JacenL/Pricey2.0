@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { openEyes, type Models } from "@/vision/eyes";
+import type { Box, Row } from "@/vision/things";
+import { boxAt, row } from "./helpers";
+
+type Picture = { width: number; height: number; part?: Box };
+/** Models that always see the same: `whole` in the whole picture, `closer` in any part of it. */
+function eyesOn(whole: Row[], closer: Row[] = []) {
+  const asked: string[] = [];
+  const parts: Box[] = [];
+  const scene = { whole, closer };
+  const models: Models<Picture> = {
+    find: async (_, part) => (asked.push(part.w === 1 ? "whole" : "part"), part.w === 1 ? scene.whole : scene.closer),
+    print: async (_, part) => (asked.push("print"), parts.push(part), [1, 2, 3]),
+    cut: async (picture, part) => ({ ...picture, part }),
+  };
+  return { ...openEyes(models), asked, parts, scene };
+}
+const camera: Picture = { width: 1280, height: 720 };
+const photo: Picture = { width: 4000, height: 3000 };
+
+describe("looking and tapping", () => {
+  it("gives a tapped thing the number of its box, and a fingerprint and a crop of the same part", async () => {
+    const eyes = eyesOn([row("Cell Phone", boxAt(0.5, 0.5))]);
+    const [shown] = await eyes.look(camera);
+    const tap = await eyes.tap(camera, { x: 0.45, y: 0.55 });
+    expect(tap).toMatchObject({ result: "item", thing: { id: shown!.id, category: "phone" }, fingerprint: [1, 2, 3] });
+    if (!("crop" in tap)) throw new Error("no crop");
+    expect(tap.crop.part).toEqual(eyes.parts[0]);
+    expect(tap.crop.part!.w).toBeCloseTo(0.24);
+    expect(eyes.asked).toEqual(["whole", "whole", "print"]);
+  });
+
+  it("looks closer where there is no box, and asks when the kind is not known", async () => {
+    const eyes = eyesOn([], [row("Cup", boxAt(0.5, 0.5), 0.4)]);
+    const tap = await eyes.tap(camera, { x: 0.5, y: 0.5 });
+    expect(tap).toMatchObject({ result: "ask", thing: { category: null } });
+    if (!("thing" in tap)) throw new Error("no thing");
+    expect(tap.thing.box.w).toBeCloseTo(0.28125 * 0.2);
+    expect(eyes.asked).toEqual(["whole", "part", "print"]);
+  });
+
+  it.each([
+    ["a person", [row("Person", boxAt(0.5, 0.5, 0.6))], "nothing"],
+    ["a cat on a bed", [row("Bed", boxAt(0.5, 0.5, 0.9)), row("Cat", boxAt(0.5, 0.5, 0.3))], "nothing"],
+    ["an empty wall", [], "nothing"],
+    ["something faint", [row("Cup", boxAt(0.5, 0.5), 0.2)], "closer"],
+  ] as const)("makes no fingerprint and no crop for %s", async (_, scene, result) => {
+    const eyes = eyesOn([...scene]);
+    expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result });
+    expect(eyes.asked).not.toContain("print");
+  });
+
+  it.each([
+    ["a doubtful watch on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Watch", boxAt(0.5, 0.5), 0.8, ["Person", 0.4])]],
+    ["a doubtful toy on a dog", [row("Dog", boxAt(0.5, 0.5, 0.6)), row("Stuffed Toy", boxAt(0.5, 0.5, 0.3), 0.6, ["Dog", 0.4])]],
+    ["a weak watch on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Watch", boxAt(0.5, 0.5), 0.35)]],
+    ["a weak hat on a cat", [row("Cat", boxAt(0.5, 0.5, 0.6)), row("Hat", boxAt(0.5, 0.5), 0.35)]],
+    ["a weak chair behind a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Chair", boxAt(0.5, 0.5, 0.5), 0.35)]],
+    ["a weak sign on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Traffic Sign", boxAt(0.5, 0.5), 0.35)]],
+  ] as const)("does not ask about %s, which has no box", async (_, scene) => {
+    const eyes = eyesOn([...scene]);
+    expect(await eyes.look(camera)).toEqual([]);
+    expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "nothing" });
+    expect(eyes.asked).not.toContain("print");
+  });
+
+  it("still finds what a person wears or holds: by its box, or in the closer look when the first one was weak", async () => {
+    const person = row("Person", boxAt(0.5, 0.5, 0.8));
+    for (const sure of [0.45, 0.9]) {
+      const eyes = eyesOn([person, row("Watch", boxAt(0.5, 0.5), sure)]);
+      const [shown] = await eyes.look(camera);
+      expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toMatchObject({ result: sure > 0.5 ? "item" : "ask", thing: { id: shown!.id } });
+    }
+    const weak = eyesOn([person, row("Watch", boxAt(0.5, 0.5), 0.35)], [row("Watch", boxAt(0.5, 0.5), 0.8)]);
+    expect(await weak.tap(camera, { x: 0.5, y: 0.5 })).toMatchObject({ result: "item", thing: { category: "watch" } });
+  });
+
+  it("always asks before a picture of a bank card or a table is sent", async () => {
+    // What the real model said about a made-up bank card.
+    const card = row("Traffic Sign", boxAt(0.5, 0.5, 0.45), 0.8);
+    expect((await eyesOn([card]).tap(camera, { x: 0.5, y: 0.5 })).result).toBe("ask");
+    expect((await eyesOn([row("Desk", boxAt(0.5, 0.5, 1))]).tap(camera, { x: 0.5, y: 0.5 })).result).toBe("ask");
+    expect((await eyesOn([row("Refrigerator", boxAt(0.5, 0.5, 1))], [card]).tap(camera, { x: 0.5, y: 0.5 })).result).toBe("ask");
+  });
+
+  it("treats a chosen photo as a picture of its own, without anything left from the camera", async () => {
+    const eyes = eyesOn([row("Cup", boxAt(0.2, 0.2)), row("Lamp", boxAt(0.8, 0.8))]);
+    const before = await eyes.look(camera);
+    eyes.scene.whole = [row("Cup", boxAt(0.22, 0.2)), row("Cat", boxAt(0.8, 0.2))];
+    const things = await eyes.look(photo);
+    expect(things).toHaveLength(1);
+    expect(before.map(({ id }) => id)).not.toContain(things[0]!.id);
+    expect(things[0]!.box.x).toBeCloseTo(0.12);
+    expect(await eyes.tap(photo, { x: 0.22, y: 0.2 })).toMatchObject({ result: "item", thing: { id: things[0]!.id } });
+    expect(await eyes.tap(photo, { x: 0.8, y: 0.2 })).toEqual({ result: "nothing" });
+  });
+
+  it("gives nothing for a tap outside the picture", async () => {
+    const eyes = eyesOn([row("Cup", boxAt(0.5, 0.5, 1))]);
+    for (const at of [{ x: 1.1, y: 0.5 }, { x: 0.5, y: -0.1 }, { x: NaN, y: 0.5 }]) expect(await eyes.tap(camera, at)).toEqual({ result: "nothing" });
+    expect(eyes.asked).toEqual([]);
+  });
+});

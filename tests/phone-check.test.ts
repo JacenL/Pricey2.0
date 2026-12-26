@@ -3,16 +3,17 @@ import { readFileSync } from "node:fs";
 import * as React from "react";
 import PhoneCheck from "../src/app/phone-check/phone-check";
 import * as clientModule from "../src/phone-check/client";
-import * as cameraModule from "../src/phone-check/camera";
+import * as cameraModule from "../src/vision/camera";
 import * as runModule from "../src/phone-check/run";
-import { followCamera, type Camera } from "../src/phone-check/camera";
+import { followCamera, type Camera } from "../src/vision/camera";
 import { startClient, type Client } from "../src/phone-check/client";
-import * as engine from "../src/phone-check/engine";
-import { agreement, boxesWork, boxGap, downloads, fingerprintWorks, percentile, sizesKnown, totalMegabytes, updatesPerSecond, type Box } from "../src/phone-check/numbers";
-import stored from "../src/phone-check/reference.json";
+import * as engine from "../src/vision/engine";
+import { fingerprintWorks, percentile, sizesKnown, totalMegabytes, updatesPerSecond } from "../src/phone-check/numbers";
+import { agreement, boxesWork, boxGap, downloads, type ModelBox as Box } from "../src/vision/numbers";
+import stored from "../src/vision/reference.json";
 import { measure, report } from "../src/phone-check/run";
 import { startClue } from "../src/phone-check/clue";
-import type { Answer } from "../src/phone-check/worker";
+import type { Answer } from "../src/vision/worker";
 
 vi.mock("react", async (original) => ({ ...await original<typeof React>(), useRef: vi.fn(), useState: vi.fn() }));
 
