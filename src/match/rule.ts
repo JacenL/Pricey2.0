@@ -11,9 +11,17 @@ export type Candidate = { item: Item; twins: TwinState; photo: number; score: nu
  */
 export const limits = { photo: 0.77, lead: 0.1, choice: 0.65 };
 
-/** The phone answers alone only when the best look is close, clearly ahead and certainly has no near twin. */
+/** The database keeps about seven digits, so a value on a limit can arrive a little below it. It still counts. */
+const LOST = 0.000005;
+export const leastChoice = limits.choice - LOST;
+const reaches = (value: number, limit: number) => value >= limit - LOST;
+
+/**
+ * The phone answers alone only when the best look is close, clearly ahead and certainly has no near twin.
+ * Give it the two best looks and at least the three best that can be a choice.
+ */
 export function decide(candidates: Candidate[]): MatchAnswer {
   const [best, next] = candidates;
-  if (best && best.twins === "none" && best.photo >= limits.photo && best.score - (next?.score ?? -Infinity) >= limits.lead) return { answer: "known", item: best.item };
-  return { answer: "unsure", choices: candidates.filter(({ photo }) => photo >= limits.choice).slice(0, 3).map(({ item }) => item) };
+  if (best && best.twins === "none" && reaches(best.photo, limits.photo) && reaches(best.score - (next?.score ?? -Infinity), limits.lead)) return { answer: "known", item: best.item };
+  return { answer: "unsure", choices: candidates.filter(({ photo }) => photo >= leastChoice).slice(0, 3).map(({ item }) => item) };
 }
