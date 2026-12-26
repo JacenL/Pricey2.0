@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { problemWith } from "./names";
-import { categories, lookInput, priceInput, versionInput } from "./types";
+import { categories, lookInput, priceInput, versionInput, webLink } from "./types";
 
 const used = {
   condition: "used", currency: "USD", lowCents: 30_000, highCents: 42_000, basis: "listings", evidenceCount: 5,
@@ -201,6 +201,8 @@ it("gives every measurement one spelling, which it reads the same way again, and
   const spellings = new Map<string, string>();
   for (const [unit, factor] of Object.entries(inBase)) {
     for (const number of ["1", "1.01", "1.5", "2", "9.99", "10", "10.01", "99.99", "100", "100.1", "128", "999.9", "1000", "1000.1", "1000.4", "1001", "1010", "9999.99"]) {
+      const box = read(`${number} x ${number} x ${number} ${unit}`);
+      if (box) expect(read(box), box).toBe(box);
       const written = read(`${number} ${unit}`);
       if (!written) continue;
       expect(read(written), `${number} ${unit}`).toBe(written);
@@ -211,4 +213,10 @@ it("gives every measurement one spelling, which it reads the same way again, and
   }
   expect(new Set(spellings.values()).size).toBe(spellings.size); // two amounts never share a spelling
   expect(["1000.1 ml", "1000.4 ml", "1001 ml", "1010 ml", "5 x 200 mm", "9999 m"].map(read)).toEqual(["1000.1 ml", "1000.4 ml", "1001 ml", "1.01 L", "5 x 200 mm", null]);
+});
+
+it("refuses links with characters nobody can see, also ones that count as accents", () => {
+  for (const hidden of ["\u034f", "\ufe0f", "\u200b", "\u202e", "\u00ad", "\u115f", "\u3164", "\u{e0100}"]) {
+    for (const link of [`https://exa${hidden}mple.org/`, `https://example.org/a${hidden}b`]) expect(webLink.safeParse(link).success, JSON.stringify(link)).toBe(false);
+  }
 });

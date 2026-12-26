@@ -14,7 +14,7 @@ begin
   k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
   -- Beside a space, a hyphen may belong to the name too: "Model O- Wireless" is not "Model O Wireless". So it is closed
   -- up only before a code ("WH- 1000XM5", but not a small number or a year: "Model O- 2023") and after a digit ("M4- Pro", "5 - Digital").
-  k := regexp_replace(k, '(?<=[0-9])-(?=\s+([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))', '~', 'g'); -- "Model 3- 2023" is not "Model 3 2023"
+  k := regexp_replace(k, '(?<=[0-9])(\s+-\s*|-\s+)(?=([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))', '~', 'g'); -- "Model 3- 2023" is not "Model 3 2023"
   k := regexp_replace(k, '(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])(?!([0-9]{1,2}|(18|19|20)[0-9]{2})(?![[:alnum:]]))|(?<=[0-9])\s*-\s*', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
@@ -70,6 +70,7 @@ create table looks (
   model text not null check (length(model) <= 120 and not public.has_contact(model)),
   maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
   model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
+  full_key text not null generated always as (public.name_key(maker || ' ' || model)) stored, -- to compare with outside_twins
   created_at timestamptz not null default now(),
   checked_at timestamptz,       -- someone confirmed the name; empty means discovered
   twins_checked_at timestamptz, -- someone looked for near twins; empty means nobody knows
@@ -135,7 +136,7 @@ create table look_twins (
 );
 create index on look_twins (twin_id);
 
--- Near twins we have no entry for.
+-- Near twins we had no entry for, by maker and model. If one gets an entry later, the warning counts for both.
 create table outside_twins (
   look_id bigint not null references looks on delete cascade,
   name text not null check (length(name) <= 180 and not public.has_contact(name)),
@@ -143,6 +144,7 @@ create table outside_twins (
   source_url text not null check (public.is_web_link(source_url)),
   primary key (look_id, name_key)
 );
+create index on outside_twins (name_key);
 
 -- Links only. The pictures themselves are never stored.
 create table reference_pictures (
@@ -168,7 +170,7 @@ create table fingerprints_models_1 (
 create function public.keep_facts() returns trigger language plpgsql as $$
 declare
   -- What may change is listed at each trigger. The keys are worked out from the rest.
-  free constant text[] := tg_argv::text[] || '{maker_key,model_key,details_key,name_key}'::text[];
+  free constant text[] := tg_argv::text[] || '{maker_key,model_key,full_key,details_key,name_key}'::text[];
 begin
   if to_jsonb(new) - free is distinct from to_jsonb(old) - free then
     raise exception 'What was checked cannot be replaced. Delete it and add a new one.';
@@ -181,25 +183,30 @@ create trigger keep_facts before update on prices for each row execute function 
 create trigger keep_facts before update on look_twins for each row execute function public.keep_facts();
 create trigger keep_facts before update on outside_twins for each row execute function public.keep_facts();
 -- The same picture may move to another address. Its check code shows that it is the same.
-create trigger keep_facts before update on reference_pictures for each row execute function public.keep_facts('url', 'credit');
+create trigger keep_facts before update on reference_pictures for each row execute function public.keep_facts('url');
 create trigger keep_facts before update on fingerprints_models_1 for each row execute function public.keep_facts();
 
 -- Without a recorded twin a look would seem to have none. So someone has to look again.
 create function public.forget_twins_check() returns trigger language plpgsql as $$
+declare
+  gone constant jsonb := to_jsonb(old); -- empty when the whole table was emptied
 begin
   update public.looks set twins_checked_at = null
-  where id in ((to_jsonb(old) ->> 'look_id')::bigint, (to_jsonb(old) ->> 'twin_id')::bigint);
+  where twins_checked_at is not null and (tg_op = 'TRUNCATE' or id in ((gone ->> 'look_id')::bigint, (gone ->> 'twin_id')::bigint) or full_key = gone ->> 'name_key');
   return null;
 end $$;
 create trigger forget_twins_check after delete on look_twins for each row execute function public.forget_twins_check();
 create trigger forget_twins_check after delete on outside_twins for each row execute function public.forget_twins_check();
+create trigger forget_all_twins_checks after truncate on look_twins for each statement execute function public.forget_twins_check();
+create trigger forget_all_twins_checks after truncate on outside_twins for each statement execute function public.forget_twins_check();
 
 -- "Known" and the twin state are always worked out, never set by hand.
 create view known_looks as
 select l.id as look_id, l.category, l.maker, l.model,
   case
     when exists (select from look_twins t where l.id in (t.look_id, t.twin_id))
-      or exists (select from outside_twins o where o.look_id = l.id) then 'present'
+      or exists (select from outside_twins o where o.look_id = l.id)
+      or exists (select from outside_twins o where o.name_key = l.full_key) then 'present'
     when l.twins_checked_at is not null then 'none'
     else 'unknown'
   end as twins
