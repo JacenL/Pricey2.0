@@ -1,9 +1,43 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import { Client } from "pg";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { paidCall } from "@/server/spending";
-import { fingerprint, testDb } from "./test-db";
+import { fingerprint, localServer, testDb } from "./test-db";
+
+const CATALOGUE_LOCK = 7003003;
+
+/** Runs steps in one transaction on a connection of its own when TEST_DATABASE_URL is set, or in sequence on PGlite. */
+async function together(db: Db, steps: ReadonlyArray<readonly [string, unknown[]?]>): Promise<void> {
+  const server = process.env.TEST_DATABASE_URL;
+  if (!server) {
+    await db.query("begin");
+    try {
+      for (const [text, params] of steps) await db.query(text, params ?? []);
+      await db.query("commit");
+    } catch (error) {
+      await db.query("rollback");
+      throw error;
+    }
+    return;
+  }
+  const [row] = await db.query<{ name: string }>("select current_database() as name");
+  const client = new Client({ ...localServer(server), database: row!.name });
+  await client.connect();
+  try {
+    await client.query("begin");
+    for (const [text, params] of steps) await client.query(text, params ?? []);
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let db: Db;
 beforeAll(async () => { db = await testDb(); });
@@ -327,7 +361,7 @@ describe("clean_up() in the database", () => {
     expect((await readBudget()).spent_total).toBe("25");
   });
 
-  it("keeps a busy request however old along with its spending call and undone tries so an active call is never cut short", async () => {
+  it("keeps a busy request however old along with its spending call while old undone tries go", async () => {
     const oldBusySpend = await addSpending({ startedAgo: "2 years", cost: null, reserved: 300 });
     const busyReq = await addPaidRequest({ callId: oldBusySpend, askedAgo: "2 years", busyOffset: "10 minutes", failed: null });
     const busyUndone = await addUndoneTry({ requestKey: busyReq.requestKey, undoneAgo: "2 years" });
@@ -338,7 +372,7 @@ describe("clean_up() in the database", () => {
 
     expect(await db.query("select request_key from paid_requests where request_key = $1", [busyReq.requestKey])).toHaveLength(1);
     expect(await db.query("select id::text from spending where id = $1", [oldBusySpend])).toHaveLength(1);
-    expect(await db.query("select try_id::text from undone_paid_tries where request_key = $1 and try_id = $2", [busyUndone.requestKey, busyUndone.tryId])).toHaveLength(1);
+    expect(await db.query("select try_id::text from undone_paid_tries where request_key = $1 and try_id = $2", [busyUndone.requestKey, busyUndone.tryId])).toEqual([]);
     expect((await readBudget()).spent_total).toBe("300");
   });
 
@@ -572,7 +606,6 @@ describe("clean_up() in the database", () => {
       const expectedReqs = reqs.filter((r) => !(r.old && !r.busy));
       const keptCallIds = new Set(expectedReqs.map((r) => r.callId));
       const expectedSpends = spends.filter((s) => !s.old || keptCallIds.has(s.id)).map((s) => s.id).sort();
-      const busyReqKeys = new Set(reqs.filter((r) => r.busy).map((r) => r.requestKey));
 
       // 4. Undone paid tries (linked to existing keys and orphan keys).
       type UndoneInfo = { requestKey: string; tryId: string; old: boolean };
@@ -585,7 +618,7 @@ describe("clean_up() in the database", () => {
         undones.push({ requestKey: u.requestKey, tryId: u.tryId, old: age.old });
       }
       const expectedUndones = undones
-        .filter((u) => !u.old || busyReqKeys.has(u.requestKey))
+        .filter((u) => !u.old)
         .map((u) => `${u.requestKey}:${u.tryId}`)
         .sort();
 
@@ -685,6 +718,59 @@ describe("clean_up() in the database", () => {
     await expect(fresh.query("select clean_up()")).rejects.toThrow("simulated failure");
     expect((await fresh.query<{ last_day: string }>("select last_day::text from cleanups"))[0]!.last_day).toBe(beforeDay);
     expect(await fresh.query("select id::text from looks where id = $1", [look!.id])).toHaveLength(1);
+  });
+
+  it.each(["version", "price", "look"] as const)(
+    "keeps a %s checked in another transaction while clean_up() runs, and deletes other expired looks",
+    async (kind) => {
+      const targetLook = await addLook({ maker: "Race", model: `Keep-${kind}`, createdAgo: "200 days" });
+      const targetVersion = await addVersion(targetLook);
+      const targetPrice = await addPrice(targetVersion);
+      const plainExpired = await addLook({ maker: "Race", model: `Drop-${kind}`, createdAgo: "200 days" });
+
+      const checkStep: readonly [string, unknown[]] =
+        kind === "version"
+          ? ["update versions set checked_at = clock_timestamp() where id = $1", [targetVersion]]
+          : kind === "price"
+            ? ["update prices set checked_at = clock_timestamp() where id = $1", [targetPrice]]
+            : ["update looks set checked_at = clock_timestamp() where id = $1", [targetLook]];
+
+      const writer = together(db, [checkStep, ["select pg_sleep(1)"]]);
+      await sleep(300);
+      const cleanup = db.query<{ cleaned: boolean }>("select clean_up() as cleaned");
+      const [, [res]] = await Promise.all([writer, cleanup]);
+
+      expect(res!.cleaned).toBe(true);
+      expect(await db.query("select id::text from looks where id = $1", [targetLook])).toHaveLength(1);
+      if (kind === "version") {
+        expect(await db.query("select id::text from versions where id = $1 and checked_at is not null", [targetVersion])).toHaveLength(1);
+      } else if (kind === "price") {
+        expect(await db.query("select id::text from prices where id = $1 and checked_at is not null", [targetPrice])).toHaveLength(1);
+      }
+      expect(await db.query("select id::text from looks where id = $1", [plainExpired])).toEqual([]);
+    },
+  );
+
+  it("finishes cleanly when clean_up() runs alongside a transaction holding CATALOGUE_LOCK that updates a price then its look", async () => {
+    const targetLook = await addLook({ maker: "Bulk", model: "Keep", createdAgo: "200 days" });
+    const targetVersion = await addVersion(targetLook);
+    const targetPrice = await addPrice(targetVersion);
+    const plainExpired = await addLook({ maker: "Bulk", model: "Drop", createdAgo: "200 days" });
+
+    const bulk = together(db, [
+      ["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]],
+      ["update prices set checked_at = clock_timestamp() where id = $1", [targetPrice]],
+      ["select pg_sleep(1)"],
+      ["update looks set checked_at = clock_timestamp() where id = $1", [targetLook]],
+    ]);
+    await sleep(300);
+    const cleanup = db.query<{ cleaned: boolean }>("select clean_up() as cleaned");
+    const [, [res]] = await Promise.all([bulk, cleanup]);
+
+    expect(res!.cleaned).toBe(true);
+    expect(await db.query("select id::text from looks where id = $1", [targetLook])).toHaveLength(1);
+    expect(await db.query("select id::text from prices where id = $1 and checked_at is not null", [targetPrice])).toHaveLength(1);
+    expect(await db.query("select id::text from looks where id = $1", [plainExpired])).toEqual([]);
   });
 });
 
