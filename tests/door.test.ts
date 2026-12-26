@@ -320,23 +320,46 @@ describe("tries (S6.2)", () => {
     expect(wait).toHaveBeenCalledExactlyOnceWith(3_000);
   });
 
-  it("uses indexes instead of sequential scans when checking a session and starting a try with 20,000 rows", async () => {
+  it("never reads the whole table when a phone opens a page or tries a password", async () => {
+    // Fresh ones, old ones to delete, and left-over ones: each of them once made the database read everything.
     await db.query("insert into password_tries (address, tried_at, wrong) select 'many-' || n, statement_timestamp(), true from generate_series(1, 20000) n");
+    await db.query("insert into password_tries (address, tried_at, wrong) select 'old-' || n, statement_timestamp() - interval '25 hours', true from generate_series(1, 400) n");
+    await db.query("insert into password_tries (address, tried_at) select 'left-' || n, statement_timestamp() - interval '1 minute' from generate_series(1, 200) n");
     await db.query("analyze password_tries");
-    await db.query(`do $$
-      declare
-        v uuid := (select version from door);
-        before_scan bigint;
-        after_scan bigint;
-      begin
-        select coalesce(seq_scan, 0) into before_scan from pg_stat_xact_user_tables where relname = 'password_tries';
-        perform check_session(v);
-        perform * from begin_password_try('brand-new');
-        select coalesce(seq_scan, 0) into after_scan from pg_stat_xact_user_tables where relname = 'password_tries';
-        if after_scan <> before_scan then
-          raise exception 'password_tries used % sequential scan(s)', after_scan - before_scan;
-        end if;
+    const scans = "select coalesce(sum(seq_scan), 0)::int from pg_stat_xact_user_tables where relname = 'password_tries'";
+    const call = async (what: string) => {
+      await db.query(`do $$ declare before int := (${scans}); v uuid := (select version from door); begin
+        perform ${what};
+        if (${scans}) <> before then raise exception 'the whole table was read'; end if;
       end $$`);
+    };
+    await call("check_session(v)");
+    expect(await tries()).toBe(20_200);
+    await call("check_session(v)");
+    await call("begin_password_try('brand-new')");
+    expect(await tries()).toBe(20_001);
+    await db.query("insert into password_tries (address, tried_at, wrong) select 'old-' || n, statement_timestamp() - interval '25 hours', true from generate_series(1, 400) n");
+    await call("begin_password_try('another')");
+    expect(await tries()).toBe(20_002);
+  });
+
+  it("makes the next try wait for a slow answer to the tenth, also when that one is just about to run out", async () => {
+    for (let i = 0; i < 9; i++) await begin("a");
+    const tenth = await start("a");
+    await db.query("create function slow() returns trigger language plpgsql as $$ begin perform pg_sleep(1.2); return new; end $$");
+    await db.query("create trigger slow before update of wrong on password_tries for each row execute function slow()");
+    try {
+      await db.query("update password_tries set tried_at = clock_timestamp() - interval '39.6 seconds' where id = $1", [tenth.try_id]);
+      const finished = finish(tenth.try_id!, true);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const next = await start("a");
+      expect(await finished).toBe(true);
+      expect(next.try_id).toBeNull();
+      expect(next.blocked).toBeGreaterThan(0);
+    } finally {
+      await db.query("drop trigger slow on password_tries");
+      await db.query("drop function slow()");
+    }
   });
 
   it("lets nobody in while no password is set", async () => {
