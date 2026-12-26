@@ -3,7 +3,7 @@ import type { Models } from "./eyes";
 import models from "./models.json";
 import { fingerprintWorks } from "@/catalogue/fingerprint";
 import { BOX_ROWS, boxesWork, type ModelBox } from "./numbers";
-import { readRows, type Box, type Row } from "./things";
+import { inPixels, readRows, type Box, type Row } from "./things";
 
 /**
  * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
@@ -132,11 +132,6 @@ export async function startEngine(onProgress: OnProgress) {
     return readRows(logits.data as Float32Array, places, rows, kinds);
   }
   const allBoxes = async (picture: Ort.Tensor): Promise<ModelBox[]> => (await allRows(picture)).map(({ box }) => box);
-  /** A part given as shares of the picture, in its pixels: whole ones, and at least one. */
-  function pixelsOf(frame: ImageBitmap, part: Box) {
-    const [x, y] = [Math.min(frame.width - 1, Math.floor(part.x * frame.width)), Math.min(frame.height - 1, Math.floor(part.y * frame.height))];
-    return { x, y, w: Math.max(1, Math.min(frame.width, Math.ceil((part.x + part.w) * frame.width)) - x), h: Math.max(1, Math.min(frame.height, Math.ceil((part.y + part.h) * frame.height)) - y) };
-  }
   async function findBoxes(frame: ImageBitmap): Promise<Found> {
     const all = { x: 0, y: 0, w: frame.width, h: frame.height };
     const found = await allBoxes(pixels(frame, BOX_SIZE, all, 1 / 255, 0));
@@ -164,18 +159,18 @@ export async function startEngine(onProgress: OnProgress) {
     /** What the camera screen needs. A useless answer is an error here, never an empty picture or a wrong match. */
     models: {
       async find(frame: ImageBitmap, part: Box) {
-        const rows = await allRows(pixels(frame, BOX_SIZE, pixelsOf(frame, part), 1 / 255, 0));
+        const rows = await allRows(pixels(frame, BOX_SIZE, inPixels(part, frame), 1 / 255, 0));
         if (!boxesWork(rows.map(({ box }) => box), BOX_ROWS)) throw new Error("the box model gave a useless answer");
         return rows;
       },
       /** The part is stretched to a square, as the makers of the model do. Reference pictures need the same. */
       async print(frame: ImageBitmap, part: Box) {
-        const numbers = await print(pixels(frame, PRINT_SIZE, pixelsOf(frame, part), 1 / 127.5, -1));
+        const numbers = await print(pixels(frame, PRINT_SIZE, inPixels(part, frame), 1 / 127.5, -1));
         if (!fingerprintWorks(numbers, 512)) throw new Error("the fingerprint model gave a useless answer");
         return numbers;
       },
       cut(frame: ImageBitmap, part: Box) {
-        const { x, y, w, h } = pixelsOf(frame, part);
+        const { x, y, w, h } = inPixels(part, frame);
         return createImageBitmap(frame, x, y, w, h);
       },
     } satisfies Models<ImageBitmap>,

@@ -1,6 +1,6 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
-import { around, believed, decide, FAINT, needsCloserLook, settle, under, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
+import { around, believed, decide, FAINT, needsCloserLook, SEEN, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 
 /** What the models do with one part of a picture, given as shares of it. */
 export type Models<Picture> = {
@@ -30,23 +30,21 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
     const now = `${picture.width} x ${picture.height}`;
     if (now !== size) following.forget();
     size = now;
-    return settle(rows);
+    return settle(rows, FAINT);
   }
 
   return {
     async look(picture: Picture): Promise<Thing[]> {
-      return following.follow(await everything(picture));
+      return following.follow((await everything(picture)).filter(({ sure }) => sure >= SEEN));
     },
 
     async tap(picture: Picture, at: Point): Promise<Tap<Picture>> {
       if (!(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1)) return { result: "nothing" };
-      const hit = under(await everything(picture), at);
-      let tapped: Seen | "closer" | "nothing";
-      if (needsCloserLook(hit)) {
-        const part = around(at, picture.width, picture.height);
-        tapped = decide(hit, at, part, settle(await models.find(picture, part), FAINT));
-      } else {
-        tapped = decide(hit, at);
+      const seen = await everything(picture);
+      let tapped = decide(seen, at);
+      if (needsCloserLook(seen, at)) {
+        const look = around(at, picture.width, picture.height);
+        tapped = decide(seen, at, look, settle(await models.find(picture, look), FAINT));
       }
       if (typeof tapped === "string") return { result: tapped };
 

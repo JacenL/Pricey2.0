@@ -94,6 +94,11 @@ export function categoryOf(kind: number): Category | null {
   if (!group || group === "living" || group === "paper" || group === "flat" || group === "surface") return null;
   return group === "big" ? "other" : group;
 }
+/** Two answers for what may be one thing: the same kind, or both a car. */
+export function alike(a: number, b: number): boolean {
+  const category = categoryOf(a);
+  return a === b || (category !== null && category !== "other" && category === categoryOf(b));
+}
 /** People, animals and papers: no box, no name, nothing sent. */
 export const isNever = (kind: number) => groupOf[kind] === "living" || groupOf[kind] === "paper";
 /** Something on it or in front of it may have been meant. */

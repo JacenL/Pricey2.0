@@ -1,4 +1,4 @@
-import { categoryOf, isNever } from "./kinds";
+import { alike, categoryOf, isBig, isNever } from "./kinds";
 import { believed, clip, grow, holds, middle, overlap, samePlace, SHOW, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
@@ -39,7 +39,7 @@ export function startFollowing() {
 
   function fit(track: Track, seen: Seen): number {
     const expected = moved(track.last, track.pace, track.missed + 1);
-    const same = track.kind === seen.kind || (categoryOf(track.kind) !== "other" && categoryOf(track.kind) !== null && categoryOf(track.kind) === categoryOf(seen.kind));
+    const same = alike(track.kind, seen.kind);
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
     const share = same ? overlap(grow(expected, 0.5), grow(seen.box, 0.5)) : overlap(expected, seen.box);
     if (share < (same ? 0.3 : 0.5)) return 0;
@@ -84,8 +84,8 @@ export function startFollowing() {
         if (matched.has(thing) || thing.sure < SHOW) continue;
         tracks.push({ id: next++, kind: thing.kind, sure: thing.sure, last: thing.box, shown: thing.box, pace: { x: 0, y: 0 }, missed: 0, picked: false });
       }
-      // What we have a category for comes first. Whatever has a box already keeps it, unless something is clearly surer.
-      const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + ((categoryOf(kind) ?? "other") === "other" ? 0 : 1);
+      // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
+      const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
       const picked = new Set([...tracks].sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
       for (const track of tracks) track.picked = picked.has(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: believed({ ...track, doubt: false }), box: clip(track.shown) }));

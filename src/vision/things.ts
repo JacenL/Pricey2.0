@@ -1,5 +1,5 @@
 import type { Category } from "@/catalogue/types";
-import { canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
+import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
 import type { ModelBox } from "./numbers";
 
 /** Left, top, width and height as shares of the picture, 0 to 1. */
@@ -47,7 +47,7 @@ export function overlap(a: Box, b: Box): number {
 /** One thing seen twice. A phone can fill the hand that holds it, so a person and what they hold are two things in one place. */
 export function samePlace(a: Pick<Seen, "kind" | "box">, b: Pick<Seen, "kind" | "box">): boolean {
   const held = (a.kind === PERSON && canBeHeld(b.kind)) || (b.kind === PERSON && canBeHeld(a.kind));
-  return !held && overlap(a.box, b.box) >= 0.65;
+  return !held && overlap(a.box, b.box) >= (alike(a.kind, b.kind) ? 0.5 : 0.65);
 }
 
 /** The model's numbers, one row for each possible box, surest first. */
@@ -86,11 +86,16 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
   return kept;
 }
 
-/** What is under the finger: the smallest box there, or of boxes about as small, the one whose middle is nearest. */
+/**
+ * What is under the finger: the smallest box there, or of boxes about as small, the one whose middle is nearest.
+ * What a person holds or wears comes before the person, and anything on a bed or a desk before the bed or the desk.
+ */
 export function under(seen: Seen[], at: Point): Seen | undefined {
   const here = seen.filter(({ box }) => holds(box, at));
-  const held = here.some(({ kind, sure, doubt }) => canBeHeld(kind) && sure >= SHOW && !doubt);
-  const left = held ? here.filter(({ kind }) => kind !== PERSON) : here;
+  const clear = here.filter(({ sure, doubt }) => sure >= SHOW && !doubt);
+  const held = clear.some(({ kind }) => canBeHeld(kind));
+  const onTop = clear.some(({ kind }) => !isNever(kind) && !isBig(kind));
+  const left = here.filter(({ kind }) => !(held && kind === PERSON) && !(onTop && isBig(kind)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
   return left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b))[0];
@@ -113,21 +118,31 @@ function cut({ box }: Seen, look: Box): boolean {
     (box.x + box.w > 1 - near && look.x + look.w < 1 - near) || (box.y + box.h > 1 - near && look.y + look.h < 1 - near);
 }
 
+const isClear = ({ sure }: Seen) => sure >= SEEN;
+/** Something is there, but we cannot tell what. An empty wall also gives faint answers, about the whole picture. */
+function hintAt(seen: Seen[], at: Point, look: Box): boolean {
+  const faint = under(seen.filter((one) => !isClear(one)), at);
+  return !!faint && !isNever(faint.kind) && !isBig(faint.kind) && !cut(faint, look) && area(faint.box) < 0.8;
+}
+
 /** Whether the first look settles the tap. If not, `decide` needs a closer look around it. */
-export const needsCloserLook = (hit: Seen | undefined) => !hit || hit.kind === PERSON || isBig(hit.kind);
+export function needsCloserLook(seen: Seen[], at: Point): boolean {
+  const hit = under(seen.filter(isClear), at);
+  return !hit || hit.kind === PERSON || isBig(hit.kind);
+}
 
 /**
- * Which thing was tapped. `hit` is what the whole picture has there. `closer` is what a closer look at the area
- * `look` has, faint things included, with places as shares of that area.
+ * Which thing was tapped. `seen` is what the whole picture has, and `closer` is what a closer look at the area
+ * `look` has, with places as shares of that area. Both with faint things included.
  */
-export function decide(hit: Seen | undefined, at: Point, look?: Box, closer: Seen[] = []): Seen | "closer" | "nothing" {
+export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = []): Seen | "closer" | "nothing" {
+  const hit = under(seen.filter(isClear), at);
   if (!look) return hit && !isNever(hit.kind) ? hit : "nothing";
   const spot = { x: (at.x - look.x) / look.w, y: (at.y - look.y) / look.h };
-  const inWhole = (seen: Seen): Seen => ({ ...seen, box: { x: look.x + seen.box.x * look.w, y: look.y + seen.box.y * look.h, w: seen.box.w * look.w, h: seen.box.h * look.h } });
-  const clear = closer.filter(({ sure }) => sure >= SEEN);
+  const inWhole = (one: Seen): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
+  const clear = closer.filter(isClear);
   const found = under(clear, spot);
-  const faint = under(closer.filter(({ sure }) => sure < SEEN), spot);
-  const hint = faint && !isNever(faint.kind) && !isBig(faint.kind) && !cut(faint, look);
+  const hint = hintAt(closer, spot, look) || hintAt(seen, at, WHOLE);
 
   if (hit?.kind === PERSON) {
     // Only something they clearly hold or wear.
@@ -142,8 +157,8 @@ export function decide(hit: Seen | undefined, at: Point, look?: Box, closer: See
     return cut(found, look) ? unsure : inWhole(found);
   }
   if (found) return isNever(found.kind) ? "nothing" : cut(found, look) ? "closer" : inWhole(found);
-  const beside = clear.filter((seen) => !isNever(seen.kind) && !cut(seen, look) &&
-    holds({ x: seen.box.x - SLACK, y: seen.box.y - SLACK, w: seen.box.w + 2 * SLACK, h: seen.box.h + 2 * SLACK }, spot));
+  const beside = clear.filter(({ box, ...one }) => !isNever(one.kind) && !cut({ box, ...one }, look) &&
+    holds({ x: box.x - SLACK, y: box.y - SLACK, w: box.w + 2 * SLACK, h: box.h + 2 * SLACK }, spot));
   if (beside.length) return beside.length === 1 ? inWhole(beside[0]!) : "closer";
   return hint ? "closer" : "nothing";
 }
@@ -153,3 +168,9 @@ export const believed = ({ kind, sure, doubt }: Omit<Seen, "box">): Category | n
 
 /** A little room around the box, so nothing at its edge is lost. */
 export const withRoom = (box: Box) => clip(grow(box, 0.1));
+
+/** The same part in pixels: whole ones, at least one, and never outside the picture. */
+export function inPixels(part: Box, { width, height }: { width: number; height: number }): Box {
+  const [x, y] = [Math.min(width - 1, Math.floor(part.x * width)), Math.min(height - 1, Math.floor(part.y * height))];
+  return { x, y, w: Math.max(1, Math.min(width, Math.ceil((part.x + part.w) * width)) - x), h: Math.max(1, Math.min(height, Math.ceil((part.y + part.h) * height)) - y) };
+}
