@@ -933,7 +933,7 @@
         if (mode === "looking") goTo(lookFrame());
       } else if (!cancelled) {
         if (mode === "opening") startLooking(true);
-        if (mode === "looking") {
+        else if (mode === "looking") {
           const id = thingAt(x, y);
           if (id) pick(id, [x, y]);
           else {

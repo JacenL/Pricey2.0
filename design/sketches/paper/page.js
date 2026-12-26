@@ -48,7 +48,7 @@
   // ---- words ----
   let written = -1;
   // What the keyboard was on. While the tag turns, that button is away for a moment.
-  let wanted = null, wantedAt = 0;
+  let wanted = null, wantedAt = -Infinity; // nobody has asked for the focus yet
   function writeWords() {
     const list = scene.words();
     const old = [...wordsBox.children];
@@ -188,7 +188,7 @@
     scene.act(control.dataset.act);
   });
   addEventListener("keydown", (event) => {
-    if (event.key === "Tab") wantedAt = 0;
+    if (event.key === "Tab") wantedAt = -Infinity;
     if (event.key !== "Escape") return;
     wake();
     scene.act("back");
