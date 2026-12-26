@@ -259,11 +259,12 @@ describe("deciding a tap", () => {
     expect(after(["Clock", boxAt(0.5, 0.5)])).toMatchObject({ kind: kindOf("Clock") });
     expect(after(["Cat", boxAt(0.5, 0.5)])).toBe("nothing");
     expect(after(["Cat", boxAt(0.5, 0.5), 0.4])).toBe("nothing");
-    for (const unclear of [after(["Cup", boxAt(0.5, 0.5), 0.2]), after(["Cup", { x: 0, y: 0.3, w: 0.6, h: 0.4 }])]) {
-      if (typeof unclear === "string") throw new Error("expected the fridge");
-      expect(unclear.kind).toBe(fridge.kind);
-      expect(believed(unclear)).toBeNull();
-    }
+    const unclear = after(["Cup", boxAt(0.5, 0.5), 0.2]);
+    if (typeof unclear === "string") throw new Error("expected the fridge");
+    expect(unclear.kind).toBe(fridge.kind);
+    expect(believed(unclear)).toBeNull();
+    // Clearly a cup, but cut off: either may have been meant, so not even a question about the fridge (S2.3).
+    expect(after(["Cup", { x: 0, y: 0.3, w: 0.6, h: 0.4 }])).toBe("closer");
   });
 
   it("gives nothing for a person on or in front of something big, with or without a weak guess there", () => {
@@ -334,10 +335,19 @@ describe("deciding a tap", () => {
     }
   });
 
-  it("asks to move closer when the closer look cuts through something small on a big thing that is a weak guess", () => {
+  it("asks to move closer when the closer look cuts through something small on a big thing, however sure that is", () => {
     const cup = seen("Cup", { x: 0.3, y: 0, w: 0.4, h: 0.7 });
-    expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.9), 0.35)], at, look, [cup])).toBe("closer");
-    expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.9), 0.9)], at, look, [cup])).toMatchObject({ kind: kindOf("Desk"), doubt: true });
+    for (const sure of [0.35, 0.9]) expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.9), sure)], at, look, [cup])).toBe("closer");
+  });
+
+  it("cannot tell a chair from a bottle beside it that is as large", () => {
+    const [chair, bottle, laptop] = [seen("Chair", boxAt(0.44, 0.5, 0.2)), seen("Bottle", boxAt(0.56, 0.5, 0.2)), seen("Laptop", boxAt(0.5, 0.5, 0.75))];
+    for (const two of [[chair, bottle], [bottle, chair]]) {
+      expect(needsCloserLook(two, at)).toBe(true);
+      expect(decide(two, at, look, [])).toBe("closer");
+    }
+    // What stands on it still comes first, also when it is nearly as large.
+    expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.85)), laptop], at)).toBe(laptop);
   });
 
   it("does not send an unsure small thing when the closer look sees two big things there", () => {

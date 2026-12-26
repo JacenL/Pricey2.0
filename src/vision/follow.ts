@@ -36,6 +36,8 @@ type Track = {
   picked: boolean;
   /** Whether a clear person already stood in the same place when this thing was seen. */
   withPerson: boolean;
+  /** A person, an animal or a paper is there now. No box, but the number stays for a moment, as for anything missing. */
+  hidden?: boolean;
 };
 
 const moved = (box: Box, by: Point, times = 1): Box => ({ ...box, x: box.x + by.x * times, y: box.y + by.y * times });
@@ -196,6 +198,7 @@ export function startFollowing() {
     track.last = seen.box;
     track.shown = smooth(track.shown, seen.box);
     track.missed = 0;
+    track.hidden = false;
     track.boxed ||= isShown(seen);
   }
 
@@ -216,11 +219,12 @@ export function startFollowing() {
         if (found.has(track)) return true;
         track.missed += 1;
         track.shown = moved(track.shown, track.pace);
-        // It turned out to be a person, an animal or a paper: the box goes at once, except what a clearly larger person holds (or one seen in their hand).
+        // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly larger person holds (or one seen in their hand).
         const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (track.withPerson || area(other.box) > area(box) * 1.5);
         const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
           (isNever(other.kind) && isClear(other) && !held(other, box) && cover(other.box, box) >= 0.65);
-        return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
+        track.hidden = never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
+        return track.missed <= GAP;
       });
       // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
       const tapped = fresh.map(({ track }) => track);
@@ -236,7 +240,7 @@ export function startFollowing() {
       // Whatever has a box already keeps it, unless something is clearly surer.
       const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : 0);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
-      const picked = new Set(tracks.filter((track) => track.boxed && inView(track)).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
+      const picked = new Set(tracks.filter((track) => track.boxed && !track.hidden && inView(track)).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
       for (const track of tracks) track.picked = picked.has(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },

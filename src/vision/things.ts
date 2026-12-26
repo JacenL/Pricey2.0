@@ -152,8 +152,9 @@ function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const smallestPerson = here.filter(({ kind }) => kind === PERSON).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
   const fits = (one: Seen) => fitsPerson(one.kind, one.box, smallestPerson);
   const held = clear.some(fits);
-  const onTop = clear.some(({ kind }) => !isNever(kind) && !isBig(kind));
-  const left = here.filter((one) => !(held && one.kind === PERSON) && !(onTop && isBig(one.kind)) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
+  // On it, or clearly smaller than it. A bottle beside a chair, both about as large, says nothing about the chair.
+  const isUnder = (big: Seen) => isBig(big.kind) && clear.some(({ kind, box }) => !isNever(kind) && !isBig(kind) && (area(box) * ALIKE < area(big.box) || cover(big.box, box) >= 0.65));
+  const left = here.filter((one) => !(held && one.kind === PERSON) && !isUnder(one) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
   const small = left.filter(({ box }) => area(box) <= smallest * ALIKE).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
@@ -232,8 +233,8 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     if (never) return "nothing";
     if (!found) return hint ? unsure : hit;
     if (isBig(found.kind)) return hit;
-    // Only a part of something small is in the closer look. A big thing too weak for a box of its own is no better answer.
-    return cut(found, look) && !isShown(hit) ? "closer" : unsure;
+    // Only a part of something small is in the closer look, so nobody can tell which of the two was meant.
+    return cut(found, look) ? "closer" : unsure;
   }
   if (found) return isNever(found.kind) ? "nothing" : cut(found, look) ? "closer" : wins(found) ? inWhole(found) : "nothing";
   const beside = clear.filter((one) => !isNever(one.kind) && !cut(one, look) && wins(one) &&

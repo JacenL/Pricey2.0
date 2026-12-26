@@ -47,6 +47,15 @@ describe("following", () => {
     }
   });
 
+  it.each([1, 2])("keeps the number of a watch that a dog hides for %i pictures, and shows no box over the dog", (hidden) => {
+    const { follow } = startFollowing();
+    const [watch, dog] = [seen("Watch", boxAt(0.5, 0.5, 0.2)), seen("Dog", boxAt(0.5, 0.5, 0.5))];
+    const before = follow([watch]).map(({ id }) => id);
+    expect(before).toHaveLength(1);
+    for (let i = 0; i < hidden; i++) expect(follow([dog])).toEqual([]);
+    expect(follow([watch]).map(({ id }) => id)).toEqual(before);
+  });
+
   it("keeps the number of a thing in somebody's hand that was tapped before the first look", () => {
     const [phone, person] = [seen("Cell Phone", boxAt(0.5, 0.5, 0.3)), seen("Person", boxAt(0.5, 0.5, 0.32))];
     for (const tapped of [false, true]) {
