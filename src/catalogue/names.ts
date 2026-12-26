@@ -93,8 +93,20 @@ const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr
 const softStreet = /^(?:court|drive|way|place|circle)$/;
 /** Places in the names of toys, watches and games ("Pop 549 Jurassic Park", "Sport Loop"). They need the start of an address. */
 const placeName = /^(?:park|square|loop|trail|pike|walk|close|plaza|alley|mews|cres|crescent|heights)$/;
-/** Rarer street endings, from the list of the US Postal Service. Many are ordinary words, so they need the start and the end of an address. */
-const rareStreet = /^(?:bayou|bend|bluffs?|brook|bypass|byway|causeway|commons?|corners?|coves?|creek|crest|crossing|dale|esplanade|estates?|expressway|expy|falls|fields?|freeway|fwy|gardens?|gateway|glen|grange|grove|harbou?r|haven|hills?|hollow|island|isle|junction|knolls?|lakes?|landing|manor|meadows?|mill|orchard|oval|overlook|pass|passage|path|pines?|pointe?|promenade|quay|ranch|ridge|rise|route|row|run|shores?|skyway|springs?|terr|trace|turnpike|tpke|valley|view|village|wharf|woods|wynd)$/;
+/**
+ * The other street endings of the US Postal Service (Publication 28, appendix C1) with their abbreviations, and British
+ * ones. Many are ordinary words, so they need the start and the end of an address. Left out, because products end in
+ * them: arcade, bridge, center, club, course, fork, green, key, light, neck, spur, station, track, well and the like.
+ */
+const rareStreet = new RegExp(`^(?:${[
+  "bayou|beach|bend|bluffs?|bottom|branch|brooks?|burg|bypass|byway|camp|canyon|cape|causeway|cliffs?|commons?|corners?|courts|coves?|creek|crest|crossing|crossroads?|dale|divide|estates?|expressway|falls|ferry|fields?",
+  "forest|forge|freeway|gardens?|gateway|glens?|grange|groves?|harbou?rs?|haven|hills?|hollow|inlet|islands?|isle|junction|knolls?|lakes?|landing|lodge|manors?|meadows?|mills?|motorway|orchard|oval|overlook|overpass",
+  "parade|pass|passage|paths?|pines?|plains?|pointe?s?|prairie|promenade|quay|ranch|rapids?|ridges?|rise|river|route|row|rue|run|shoals?|shores?|skyway|springs?|stream|summit|throughway|trace|trafficway|turnpike|underpass|valleys?|viaduct|views?|villages?|ville|vista|wharf|woods|croft|wynd",
+  "aly|anx|byu|bch|bnd|blfs?|btm|brg|brks?|byp|cyn|cpe|cswy|clfs?|cmns?|cor|cors|crse|cts|cvs?|crk|crst|xing|xrds?|curv|dl|ests?|expy|ext|fls|fry|flds?|flts?|frst|frg|frks?|fwy|gdns?|gtwy|glns?|grns?|grvs?|hbrs?|hvn|hts|hl|hls|holw|inlt|is|jct|knls?|lks?|lndg|ldg|mnrs?|mdws?|mls|msn|mtwy|mtn",
+  "nck|orch|opas|psge|pnes?|plns?|plz|pts?|prts?|rnch|rpds?|rdgs?|riv|rte|shls?|shrs?|skwy|spgs?|sta|strm|smt|terr|trwy|trce|trak|trfy|tunl|tpke|upas|vlys?|vws?|vlgs?|vis|wls",
+].join("|")})$`);
+/** Right after the house number: "450 Broadway", "77 Route 9". */
+const directStreet = /^(?:broadway|(?:highway|hwy|route|rte|interstate) \d+)/;
 /** After a rarer ending: a mark such as a comma, or a state and a ZIP code. Nothing more is enough for a plain house number only. */
 const addressEnd = /^ *[,.;!?)\]]|\b[a-z]{2} \d{5}\b/;
 /** Sizes: "22 oz Autumn Woods" is a candle. */
@@ -126,6 +138,11 @@ function hasAddress(name: string, words: string): boolean {
       || (before === "street" && tokens[i - 2]?.[0] === "davidson" && tokens[i - 3]?.[0] === "harley") // "Garmin Drive 52", "Harley-Davidson Street 750"
       || (!!before && productStreet.test(before) && productAfterStreet.test(tokens[i + 1]?.[0] ?? "")); // "Michelin Road 6 Tires"
     if (i > 1 && before && streetBefore.test(before) && house.replace(/\D/g, "").length <= 4 && !isYear && !isBrandOrCapacity) return true;
+    const atLead = addressLead.test(name.slice(0, token.index));
+    // "2024 Bronco Big Bend", "5G Home Gateway" and LEGO's "21325 Medieval Village" look like an address, so a year, a unit or
+    // a long number is no plain house number.
+    const plain = !isYear && /^\d{1,4}[a-c]?$/.test(house);
+    if (atLead && plain && directStreet.test(name.slice(token.index + house.length).trimStart())) return true;
     // A house number, one to three words (each containing a letter), then a street suffix, even
     // without a comma before the town. Keep "2 TB Portable Hard Drive",
     // "4 Wheel Drive", "Air Jordan 1 Centre Court" and "Air Jordan 13 Retro Court Purple".
@@ -140,12 +157,10 @@ function hasAddress(name: string, words: string): boolean {
       if (productStreet.test(suffix) && productAfterStreet.test(next)) return false;
       if (suffix === "drive" && (driveKind.test(prev ?? "") || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? ""))) return false;
       if (suffix === "court" && (tokens[i + 1]?.[0] === "centre" ? i > 0 && house.length === 1 : next === "purple")) return false;
-      const lead = addressLead.test(name.slice(0, token.index));
+      const lead = atLead;
       if (rare) {
         const rest = name.slice(match.index + suffix.length);
-        // "2024 Bronco Big Bend" and LEGO's "21325 Medieval Village" look the same, so a year or a long number needs more.
-        const plain = !isYear && house.replace(/\D/g, "").length <= 4;
-        return lead && !size.test(tokens[i + 1]?.[0] ?? "") && (addressEnd.test(rest) || (plain && !rest.trim()));
+        return lead && !size.test(tokens[i + 1]?.[0] ?? "") && !/^\d+[d-z]$/.test(house) && (addressEnd.test(rest) || (plain && !rest.trim()));
       }
       if (placeName.test(suffix) && !lead) return false;
       if (softStreet.test(suffix) && !lead && !/^\d\d/.test(house)) return false;
