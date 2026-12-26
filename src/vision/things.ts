@@ -124,7 +124,8 @@ export const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind 
 export function settle(rows: Row[], least = SEEN): Seen[] {
   const never: Seen[] = [];
   const rest: Seen[] = [];
-  for (const { box: [, x, y, w, h], ...row } of rows) {
+  for (const { box: [score, x, y, w, h], ...row } of rows) {
+    if (Number.isNaN(score)) continue; // a number is missing, and it may have been the one for a person
     const box = clip({ x: x - w / 2, y: y - h / 2, w, h });
     if (area(box) === 0) continue;
     const [thing, other] = [share(row.thing.score), share(row.never.score)];
