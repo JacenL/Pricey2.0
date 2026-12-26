@@ -50,7 +50,7 @@ def words_of(item):
 
 def is_numbers(value):
     return (isinstance(value, list) and len(value) == 512
-            and all(type(number) in (int, float) and math.isfinite(number) for number in value))
+            and all(type(number) in (int, float) and abs(number) <= 1e6 for number in value))  # also not a number too large to count with
 
 
 def load_model(path):
