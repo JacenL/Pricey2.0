@@ -578,7 +578,7 @@ async function runFile(whole: Whole, input: unknown, today: string, checking: bo
   const report = emptyReport();
   const refusedFile = (lines: string[]): Report => ({ ...emptyReport(), refused: lines });
   if (!Array.isArray(input)) return refusedFile([NOTHING, "File: Expected a list of items."]);
-  const entries = input.map((raw, index) => readEntry(raw, index, today, checking));
+  const entries = Array.from(input, (raw: unknown, index) => readEntry(raw, index, today, checking)); // also names a gap in the list
   const isRight = () => entries.every(({ refused }) => refused.length === 0);
   const wrong = [NOTHING];
   let ending = false;

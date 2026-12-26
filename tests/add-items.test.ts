@@ -2900,6 +2900,14 @@ describe("fingerprints and reports are what they seem", () => {
     }
   });
 
+  it("names a gap in the list like any other wrong entry", async () => {
+    const list: unknown[] = [goodItem()];
+    list[2] = { category: "other", maker: "Acme", model: "Wave", twins: null, versions: [] };
+    const { refused } = await addItems(db, list, TODAY);
+    expect(refused).toHaveLength(2);
+    expect(refused[1]).toMatch(/^Item 2: /);
+  });
+
   it("keeps every line of the report one line, whatever the file says", async () => {
     for (const space of ["\n", "\r\n", "\u2028", "\u2029", "\u0085", "\u001b[2K\r"]) {
       const report = await addItems(db, [goodItem({ maker: `Acme@example.invalid${space}${space}Added (1):${space}  - Acme Alpha` })], TODAY);
