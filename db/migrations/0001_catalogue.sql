@@ -11,9 +11,10 @@ declare
 begin
   k := regexp_replace(k, '[\u0300-\u036f]', '', 'g'); -- accents
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
-  k := regexp_replace(k, '[(),]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
-  k := regexp_replace(k, '\s+-\s*(?=[[:alnum:]])', '-', 'g'); -- "WH - 1000XM5"
-  k := regexp_replace(k, '-\s+(?=[0-9])|(?<!\m[[:alpha:]])-\s+(?=[[:alnum:]])', '-', 'g'); -- "WH- 1000XM5", but not "Model O- Wireless"
+  k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
+  -- Only close spaces round a code's hyphen. A spaced hyphen between words
+  -- may be a suffix: "Model O - Wireless" must not become "Model O Wireless".
+  k := regexp_replace(k, '(?<=[0-9])\s*-\s*|(?<=[[:alnum:]])\s*-\s*(?=[[:alnum:]]*[0-9])', '-', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
   k := regexp_replace(k, '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g');
   return regexp_replace(k, '\s+', '', 'g');
@@ -32,12 +33,31 @@ language sql immutable parallel safe as $$ select coalesce(normalize(words, NFKC
 -- https only, with a normal host name: no sign-in part, port or bare number address.
 create function public.is_web_link(url text) returns boolean
 language sql immutable parallel safe as $$
-  select coalesce(length(url) <= 2000 and url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](/\S*)?$', false)
+  select coalesce(length(url) <= 2000 and url !~ '[[:cntrl:]\\]' and url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](/\S*)?$', false)
 $$;
 
 create function public.are_web_links(urls text[]) returns boolean
 language sql immutable parallel safe as $$
   select coalesce(bool_and(public.is_web_link(u.url)), true) from unnest(urls) as u(url)
+$$;
+
+-- Inspect every source, not its display name, path, or a substring of another host.
+create function public.has_auto_dev(urls text[]) returns boolean
+language sql immutable parallel safe as $$
+  select coalesce(bool_or(u.url ~* '^https://([a-z0-9-]+\.)*auto\.dev(/|$)'), false) from unnest(urls) as u(url)
+$$;
+
+-- Same conservative grouping as siteOf in the app. Different hosts still need a
+-- human check for independent ownership; this is not a public-suffix registry.
+create function public.source_site(url text) returns text
+language sql immutable strict parallel safe as $$
+  select substring(lower(split_part(url, '/', 3)) from
+    '([^.]+\.(co|com|org|net|gov|edu|ac|or|ne)\.[a-z]{2}|[^.]+\.[^.]+)$')
+$$;
+
+create function public.source_site_count(urls text[]) returns integer
+language sql immutable parallel safe as $$
+  select count(distinct public.source_site(u.url))::integer from unnest(urls) as u(url)
 $$;
 
 create table looks (
@@ -46,13 +66,24 @@ create table looks (
     ('phone', 'laptop', 'tablet', 'keyboard', 'headphones', 'console', 'camera', 'watch', 'sneaker', 'car', 'other')),
   maker text not null check (length(maker) <= 60 and not public.has_contact(maker)),
   model text not null check (length(model) <= 120 and not public.has_contact(model)),
-  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key <> ''),
-  model_key text not null generated always as (public.name_key(model)) stored check (model_key <> ''),
+  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
+  model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
   created_at timestamptz not null default now(),
   checked_at timestamptz,       -- someone confirmed the name; empty means discovered
   twins_checked_at timestamptz, -- someone looked for near twins; empty means nobody knows
   unique (maker_key, model_key)
 );
+
+-- Addition tools call this before saving and show the candidates to the person
+-- checking the name. It includes exact matches and never decides to merge rows.
+create function public.similar_looks(wanted_maker text, wanted_model text)
+returns table (look_id bigint, maker text, model text)
+language sql stable strict parallel safe as $$
+  select l.id, l.maker, l.model from looks l
+  where replace(l.maker_key, '-', '') = replace(public.name_key(wanted_maker), '-', '')
+    and replace(l.model_key, '-', '') = replace(public.name_key(wanted_model), '-', '')
+  order by l.id
+$$;
 
 create table versions (
   id bigint generated always as identity primary key,
@@ -80,15 +111,16 @@ create table prices (
   source_credit text,
   more_source_urls text[] not null default '{}' check (public.are_web_links(more_source_urls)),
   provider text not null default 'web' check (provider in ('web', 'auto.dev')), -- so one provider's prices can go at once
-  priced_on date not null,
+  priced_on date not null check (priced_on between date '2000-01-01' and date '9999-12-31'),
   created_at timestamptz not null default now(),
   checked_at timestamptz,
   unique (version_id, condition),
   check (high_cents >= low_cents),
+  check (provider = 'auto.dev' or not public.has_auto_dev(array_prepend(source_url, more_source_urls))),
   check ((condition = 'new') = (basis = 'retail')),
   -- "Typical used price" in SPEC.md: five sellers, or two independent guides within 20% of each other, with a link to each.
   check (evidence_count >= case basis when 'retail' then 1 when 'listings' then 5 else 2 end),
-  check (basis <> 'guides' or (cardinality(more_source_urls) >= 1 and high_cents::bigint * 5 <= low_cents::bigint * 6))
+  check (basis <> 'guides' or (public.source_site_count(array_prepend(source_url, more_source_urls)) >= 2 and high_cents::bigint * 5 <= low_cents::bigint * 6))
 );
 
 -- Two looks people could mix up, stored once. A look cannot be deleted while it is here:
@@ -105,7 +137,7 @@ create index on look_twins (twin_id);
 create table outside_twins (
   look_id bigint not null references looks on delete cascade,
   name text not null check (length(name) <= 180 and not public.has_contact(name)),
-  name_key text not null generated always as (public.name_key(name)) stored check (name_key <> ''),
+  name_key text not null generated always as (public.name_key(name)) stored check (name_key ~ '[[:alnum:]]'),
   source_url text not null check (public.is_web_link(source_url)),
   primary key (look_id, name_key)
 );

@@ -34,3 +34,39 @@ describe("applyMigrations", () => {
     await expect(applyMigrations(await emptyDb(), [{ name, sql }])).rejects.toThrow(name);
   });
 });
+
+it("checks every old hash before running any new SQL, regardless of input order", async () => {
+  const db = await emptyDb();
+  const first = { name: "0001_first.sql", sql: "create table first (id int)" };
+  await applyMigrations(db, [first]);
+  await expect(applyMigrations(db, [
+    { name: "0002_next.sql", sql: "create table next (id int)" }, { ...first, sql: first.sql + ";" },
+  ])).rejects.toThrow("was changed");
+  expect(await db.query("select to_regclass('next') as next")).toEqual([{ next: null }]);
+});
+
+it("refuses duplicate numbers before running any SQL", async () => {
+  const db = await emptyDb();
+  await expect(applyMigrations(db, [
+    { name: "0001_a.sql", sql: "create table a (id int)" },
+    { name: "0001_b.sql", sql: "create table b (id int)" },
+  ])).rejects.toThrow(/duplicate.*0001/i);
+  expect(await db.query("select to_regclass('a') as a")).toEqual([{ a: null }]);
+});
+
+it("refuses to backfill a migration below one already applied", async () => {
+  const db = await emptyDb();
+  const later = { name: "0002_b.sql", sql: "create table b (id int)" };
+  await applyMigrations(db, [later]);
+  await expect(applyMigrations(db, [later, { name: "0001_a.sql", sql: "create table a (id int)" }])).rejects.toThrow(/0001_a.sql.*below/);
+  expect(await db.query("select to_regclass('a') as a")).toEqual([{ a: null }]);
+});
+
+it("applies input in number order", async () => {
+  const db = await emptyDb();
+  expect(await applyMigrations(db, [
+    { name: "0002_b.sql", sql: "insert into a values (1)" },
+    { name: "0001_a.sql", sql: "create table a (id int)" },
+  ])).toEqual(["0001_a.sql", "0002_b.sql"]);
+  expect(await db.query("select * from a")).toEqual([{ id: 1 }]);
+});
