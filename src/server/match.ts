@@ -1,3 +1,4 @@
+import { storedFingerprint } from "@/catalogue/fingerprint";
 import type { Db } from "@/db/client";
 import { decide, type Candidate } from "@/match/rule";
 import type { MatchAnswer } from "@/match/types";
@@ -29,7 +30,6 @@ select exists (select from door_open) as signed_in, coalesce((
 
 /** Null when the password changed since this phone signed in. */
 export async function match(db: Db, sessionVersion: string, fingerprint: number[]): Promise<MatchAnswer | null> {
-  const length = Math.hypot(...fingerprint);
-  const [row] = await db.query<{ signed_in: boolean; candidates: Candidate[] }>(nearest, [sessionVersion, `[${fingerprint.map((n) => n / length).join()}]`]);
+  const [row] = await db.query<{ signed_in: boolean; candidates: Candidate[] }>(nearest, [sessionVersion, storedFingerprint(fingerprint)]);
   return row?.signed_in ? decide(row.candidates) : null;
 }
