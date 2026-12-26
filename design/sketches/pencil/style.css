@@ -15,6 +15,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   background: var(--ground);
 }
 
@@ -23,6 +24,7 @@ body {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   font-family: "Klee", sans-serif;
   color: var(--ring-under);
   touch-action: none;
@@ -68,6 +70,7 @@ body {
   height: 132px;
   border-radius: 50%;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   visibility: hidden;
 }
 
@@ -90,6 +93,7 @@ body {
   font: inherit;
   color: transparent;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   white-space: nowrap;
   cursor: pointer;
   touch-action: none;
@@ -111,6 +115,7 @@ body {
   height: 1px;
   margin: 0;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   clip-path: inset(50%);
   outline: none;
 }
