@@ -132,7 +132,7 @@ begin
 end $$;
 
 -- Undoes a reservation whose reply was lost or came too late, before any call was made.
--- Leaves a mark for p_try when the request does not have it yet, so a late begin_paid_call reserves nothing.
+-- Always leaves a mark for p_try, so that very try reserves nothing any more, whether it comes late or a second time.
 create function public.undo_paid_call(p_key text, p_try uuid) returns void
 language plpgsql as $$
 declare
@@ -141,14 +141,9 @@ declare
   gave_back bigint;
 begin
   perform from budget for update;
+  insert into undone_paid_tries (request_key, try_id, undone_at) values (p_key, p_try, clock_timestamp()) on conflict do nothing;
   select * into r from paid_requests q where q.request_key = p_key and q.try_id = p_try;
-  if not found then
-    insert into undone_paid_tries (request_key, try_id, undone_at)
-    values (p_key, p_try, clock_timestamp())
-    on conflict do nothing;
-    return;
-  end if;
-  if r.failed is not null then
+  if not found or r.failed is not null then
     return;
   end if;
   select * into strict s from spending where id = r.call_id;

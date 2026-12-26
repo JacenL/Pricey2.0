@@ -18,6 +18,8 @@ type Call<T extends Json> = {
   /** After this long the call is stopped. At most 300. */
   seconds: number;
   run: (signal: AbortSignal) => Promise<{ answer: T; cost: number }>;
+  /** Keeps the server going until this is done, also after the person has their answer: `after` from next/server. */
+  later: (work: Promise<unknown>) => void;
 };
 
 /** How long a stopped call may still take to answer or fail, and how long one try to write down the end may take, in milliseconds. */
@@ -65,17 +67,17 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   try {
     answered = await within(begin, LATEST);
   } catch (error) {
-    void undo(db, requestKey, tryId);
+    await undo(db, call.later, requestKey, tryId);
     throw error;
   }
   if (!answered) {
     begin.catch(() => {});
-    void undo(db, requestKey, tryId);
+    await undo(db, call.later, requestKey, tryId);
     return { state: "failed" };
   }
   const [begun] = answered;
   if (!begun) {
-    void undo(db, requestKey, tryId);
+    await undo(db, call.later, requestKey, tryId);
     throw new Error("The database did not answer the paid call");
   }
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
@@ -83,7 +85,7 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
 
   const id = begun.call_id;
   if (waited() > LATEST) {
-    await undo(db, requestKey, tryId);
+    await undo(db, call.later, requestKey, tryId);
     return { state: "failed" };
   }
   const failed = async (error: unknown): Promise<Paid<T>> => {
@@ -117,7 +119,7 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   const outcome = (async () => call.run(signal))().then((result) => () => finished(result), (error: unknown) => () => failed(error));
   const writeDown = await within(outcome, limit + GRACE);
   if (writeDown) return writeDown();
-  void outcome.then((late) => late());
+  call.later(outcome.then((late) => late()));
   return { state: "failed" };
 }
 
@@ -142,19 +144,17 @@ async function finish(db: Db, id: string, cost: number | null, failed: boolean, 
 }
 
 /**
- * Undoes a reservation whose reply failed, timed out or came too late. The first try runs right away; two more wait
- * 1 and 5 seconds in the background. If begin_paid_call commits later, the undo mark stops it from reserving anything.
+ * Undoes a reservation whose reply failed, timed out or came too late. The first try is waited for. If it fails, two more
+ * follow after 1 and 5 seconds, when the person already knows. Should begin_paid_call still commit later, its mark stops it.
  */
-function undo(db: Db, requestKey: string, tryId: string) {
-  const first = within(db.query("select undo_paid_call($1, $2)", [requestKey, tryId]).then(() => true, () => false), WRITE);
-  void first.then(async (done) => {
-    if (done) return;
+async function undo(db: Db, later: Call<Json>["later"], requestKey: string, tryId: string) {
+  const once = async () => await within(db.query("select undo_paid_call($1, $2)", [requestKey, tryId]).then(() => true, () => false), WRITE);
+  if (await once()) return;
+  later((async () => {
     for (const pause of [1_000, 5_000]) {
       await new Promise((resolve) => setTimeout(resolve, pause));
-      const written = db.query("select undo_paid_call($1, $2)", [requestKey, tryId]).then(() => true, () => false);
-      if (await within(written, WRITE)) return;
+      if (await once()) return;
     }
     console.error(`Paid call undo for try ${tryId} could not be saved`);
-  });
-  return first;
+  })());
 }
