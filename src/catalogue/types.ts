@@ -21,11 +21,19 @@ export const categoryNames = Object.keys(categories) as Category[];
 /** Fixed bands, so the same car is not saved twice under two spellings. */
 export const mileageBands = ["under 10,000", "10,000 to 30,000", "30,000 to 60,000", "60,000 to 100,000", "over 100,000"] as const;
 
-const text = (max: number) => z.string().trim().min(1).max(max).regex(/^\P{C}*$/u, "has invisible characters");
+// S5.5: names and versions never carry someone's details. Model numbers such as 910-005620 must still pass.
+const personal = [
+  /\S@\S|:\/\/|www\./i, // email and web addresses
+  /\+\d[\d ().-]{7,}\d|(?<!\w)(\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\w)|(?<!\w)\d{10,}(?!\w)/, // phone numbers
+  /\b\d{1,5}[a-z]? (\S+ ){1,3}(street|avenue|road|boulevard|lane|(st|ave|rd|blvd|ln|dr|ct)(?=\.?(,|$)))/i, // street addresses
+];
+
+const text = (max: number) =>
+  z.string().trim().min(1).max(max).regex(/^\P{C}*$/u, "has invisible characters").refine((value) => !personal.some((rule) => rule.test(value)), "looks like a personal detail or an address");
 
 /** https with a normal host name: no sign-in part, port or bare number address. The database checks the same rule. */
 const linkRule = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](\/\S*)?$/;
-export const webLink = z.string().trim().max(2000).transform((value, context) => {
+export const webLink = z.string().trim().transform((value, context) => {
   const link = URL.canParse(value) ? new URL(value).href : "";
   if (link.length <= 2000 && linkRule.test(link)) return link;
   context.addIssue({ code: "custom", message: "must be an https link to a website" });
@@ -47,6 +55,12 @@ export function versionInput(category: Category) {
 }
 
 const cents = z.int().positive();
+
+/** The site behind a link: "m.example.com" and "example.com" are one, and so are "a.co.uk" and "www.a.co.uk". */
+function siteOf(link: string): string {
+  const parts = URL.canParse(link) ? new URL(link).hostname.split(".") : [];
+  return parts.slice(/^[a-z]{2}$/.test(parts.at(-1) ?? "") && (parts.at(-2) ?? "").length <= 3 ? -3 : -2).join(".");
+}
 
 /** S5.2 and "typical used price" in SPEC.md. `today` is a date such as 2026-12-25. */
 export function priceInput(category: Category, today: string) {
@@ -72,8 +86,9 @@ export function priceInput(category: Category, today: string) {
     if ((price.condition === "new") !== (price.basis === "retail")) problem("basis", "new prices come from shops, used prices from listings or guides");
     if (price.basis === "listings" && price.evidenceCount < 5) problem("evidenceCount", "needs five sellers");
     if (price.basis === "guides") {
-      const hosts = new Set([price.sourceUrl, ...price.moreSourceUrls].map((url) => new URL(url).hostname.replace(/^www\./, "")));
-      if (price.evidenceCount < 2 || hosts.size < 2) problem("evidenceCount", "needs two independent price guides, with a link to each");
+      const sites = new Set([price.sourceUrl, ...price.moreSourceUrls].map(siteOf));
+      if (price.evidenceCount < 2 || sites.size < 2) problem("evidenceCount", "needs two independent price guides, with a link to each");
+      if (price.highCents * 5 > price.lowCents * 6) problem("highCents", "is more than 20% above the other guide");
     }
   });
 }
