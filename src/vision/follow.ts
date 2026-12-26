@@ -89,7 +89,8 @@ export function startFollowing() {
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
     let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
     for (let steps = 0; steps <= track.missed; steps++) back = Math.max(back, compare(moved(track.last, track.pace, steps)));
-    const share = ahead >= least ? ahead : back >= least ? back : 0;
+    const best = Math.max(ahead, back);
+    const share = best >= least ? best : 0;
     const ranked = ahead >= least ? 1 + ahead : share;
     return { score: ranked && same ? 2 + ranked : ranked, share };
   }
@@ -154,25 +155,112 @@ export function startFollowing() {
   }
 
   function matchWithShift(things: Seen[], among: Track[], shift: Point): { matched: Map<Seen, Track>; value: number } {
+    const n = among.length;
+    const m = things.length;
+    const shares = new Float64Array(n * m);
+    const sames = new Uint8Array(n * m);
     const pairs: { track: number; thing: number; score: number; share: number }[] = [];
-    for (let i = 0; i < among.length; i++) {
+    for (let i = 0; i < n; i++) {
       const track = among[i]!;
-      for (let j = 0; j < things.length; j++) {
+      for (let j = 0; j < m; j++) {
         const { score, share } = fitPair(track, things[j]!, shift);
-        if (score > 0) pairs.push({ track: i, thing: j, score, share });
+        if (score > 0) {
+          pairs.push({ track: i, thing: j, score, share });
+          shares[i * m + j] = share;
+          sames[i * m + j] = score > 2 ? 1 : 0;
+        }
       }
     }
     pairs.sort((a, b) => b.score - a.score);
-    const matched = new Map<Seen, Track>();
-    const usedTrack = new Uint8Array(among.length);
-    const usedThing = new Uint8Array(things.length);
+    const matchTrack = new Int32Array(n).fill(-1);
+    const matchThing = new Int32Array(m).fill(-1);
     let value = 0;
     for (const { track, thing, share } of pairs) {
-      if (usedTrack[track] || usedThing[thing]) continue;
-      usedTrack[track] = 1;
-      usedThing[thing] = 1;
-      matched.set(things[thing]!, among[track]!);
+      if (matchTrack[track] !== -1 || matchThing[thing] !== -1) continue;
+      matchTrack[track] = thing;
+      matchThing[thing] = track;
       value += share;
+    }
+    const better = (sameDelta: number, shareDelta: number) =>
+      sameDelta > 0 || (sameDelta === 0 && shareDelta > 1e-9);
+    let changed = n > 1 && m > 1;
+    let passes = 0;
+    while (changed && passes++ < n + m) {
+      changed = false;
+      for (let t1 = 0; t1 < n; t1++) {
+        const h1 = matchTrack[t1]!;
+        if (h1 === -1) continue;
+        const c1 = t1 * m;
+        for (let t2 = t1 + 1; t2 < n; t2++) {
+          const h2 = matchTrack[t2]!;
+          if (h2 === -1) continue;
+          const c2 = t2 * m;
+          const s12 = shares[c1 + h2]!;
+          const s21 = shares[c2 + h1]!;
+          if (s12 === 0 || s21 === 0) continue;
+          const dSame = sames[c1 + h2]! + sames[c2 + h1]! - sames[c1 + h1]! - sames[c2 + h2]!;
+          const dShare = s12 + s21 - shares[c1 + h1]! - shares[c2 + h2]!;
+          if (better(dSame, dShare)) {
+            matchTrack[t1] = h2;
+            matchTrack[t2] = h1;
+            matchThing[h2] = t1;
+            matchThing[h1] = t2;
+            value += dShare;
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+        for (let h2 = 0; h2 < m; h2++) {
+          if (matchThing[h2] !== -1) continue;
+          const s12 = shares[c1 + h2]!;
+          if (s12 === 0) continue;
+          let took = false;
+          for (let t2 = 0; t2 < n; t2++) {
+            if (matchTrack[t2] !== -1 || shares[t2 * m + h1]! === 0) continue;
+            value += s12 + shares[t2 * m + h1]! - shares[c1 + h1]!;
+            matchTrack[t1] = h2;
+            matchThing[h2] = t1;
+            matchTrack[t2] = h1;
+            matchThing[h1] = t2;
+            took = true;
+            break;
+          }
+          if (took) { changed = true; break; }
+          const dSame = sames[c1 + h2]! - sames[c1 + h1]!;
+          const dShare = s12 - shares[c1 + h1]!;
+          if (better(dSame, dShare)) {
+            matchThing[h1] = -1;
+            matchTrack[t1] = h2;
+            matchThing[h2] = t1;
+            value += dShare;
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+        for (let t2 = 0; t2 < n; t2++) {
+          if (matchTrack[t2] !== -1) continue;
+          const s21 = shares[t2 * m + h1]!;
+          if (s21 === 0) continue;
+          const dSame = sames[t2 * m + h1]! - sames[c1 + h1]!;
+          const dShare = s21 - shares[c1 + h1]!;
+          if (better(dSame, dShare)) {
+            matchTrack[t1] = -1;
+            matchTrack[t2] = h1;
+            matchThing[h1] = t2;
+            value += dShare;
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+      }
+    }
+    const matched = new Map<Seen, Track>();
+    for (let i = 0; i < n; i++) {
+      const j = matchTrack[i]!;
+      if (j !== -1) matched.set(things[j]!, among[i]!);
     }
     return { matched, value };
   }
@@ -223,18 +311,21 @@ export function startFollowing() {
         const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (track.withPerson || area(other.box) > area(box) * 1.5);
         const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
           (isNever(other.kind) && isClear(other) && !held(other, box) && cover(other.box, box) >= 0.65);
-        track.hidden = never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
+        track.hidden ||= never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
         return track.missed <= GAP;
       });
       // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
       const tapped = fresh.map(({ track }) => track);
       fresh = [];
       usedByTap = [];
-      for (const [thing, track] of matchBest(things.filter((one) => !matched.has(one)), tapped)) {
+      const tappedMatched = matchBest(things.filter((one) => !matched.has(one)), tapped);
+      for (const [thing, track] of tappedMatched) {
         take(track, thing);
         track.withPerson = hasPerson(thing.box);
         matched.set(thing, track);
       }
+      const tappedFound = new Set(tappedMatched.values());
+      for (const track of tapped) if (!tappedFound.has(track)) track.missed = 1;
       tracks.push(...tapped);
       latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true, hasPerson(thing.box)) : undefined) }));
       // Whatever has a box already keeps it, unless something is clearly surer.

@@ -448,4 +448,36 @@ describe("following", () => {
       again.forEach(({ box }, i) => expect(Math.abs(box.x - before[i]!.box.x)).toBeLessThan(0.06));
     }
   });
+
+  it("keeps a hidden pet track hidden through following empty pictures", () => {
+    const { follow } = startFollowing();
+    const place = boxAt(0.5, 0.5, 0.2);
+    const numbers = [
+      [seen("Stuffed Toy", place)],
+      [seen("Dog", place)],
+      [],
+      [],
+      [],
+    ].map((picture) => ids(follow(picture)));
+    expect(numbers).toEqual([[1], [], [], [], []]);
+  });
+
+  it("keeps the numbers of two watches when one moves to where the other stopped", () => {
+    const { follow } = startFollowing();
+    const pair = (a: number, b: number) => [seen("Watch", boxAt(a, 0.5, 0.1)), seen("Watch", boxAt(b, 0.5, 0.1))];
+    const byX = (things: { id: number; box: { x: number } }[]) => [...things].sort((a, b) => a.box.x - b.box.x).map(({ id }) => id);
+    expect(byX(follow(pair(0.2, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.3, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.4, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.4, 0.501)))).toEqual([1, 2]);
+  });
+
+  it("forgets a track made by a tap after more than GAP empty looks", () => {
+    const { follow, idOf } = startFollowing();
+    const watch = seen("Watch", boxAt(0.5, 0.5, 0.1));
+    const tapped = idOf(watch);
+    for (let i = 0; i < 4; i++) expect(follow([])).toEqual([]);
+    const [later] = follow([watch]);
+    expect(later!.id).not.toBe(tapped);
+  });
 });

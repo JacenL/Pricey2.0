@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
+import { GAP, startFollowing } from "@/vision/follow";
 import { canBeHeld, categoryOf, isBig, isNever, isPortable, kinds, PERSON } from "@/vision/kinds";
 import { FAINT, holds, isClear, isShown, middle, overlap, settle, type Box, type Point, type Row, type Seen } from "@/vision/things";
-import { boxAt, row, type KindName } from "./helpers";
+import { boxAt, row, seen, type KindName } from "./helpers";
 
 type Picture = { width: number; height: number; part?: Box };
 const camera: Picture = { width: 1280, height: 720 };
@@ -429,6 +430,176 @@ describe("random scene rules", () => {
       const b = await eyesOn(shuffle(rng, whole), shuffle(rng, closer)).tap(camera, at);
       if (JSON.stringify(a) !== JSON.stringify(b)) {
         failures.push(`R6 ${fmtScene(i, whole, closer, at, { a: a.result, b: b.result })}`);
+      }
+      if (failures.length >= 10) break;
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R7: a hidden track gives no box before a thing is matched to it again", () => {
+    const rng = makeRng(7007);
+    const failures: string[] = [];
+    const boxPool: KindName[] = ["Watch", "Cell Phone", "Cup", "Stuffed Toy", "Camera", "Hat"];
+    const neverPool: KindName[] = ["Person", "Cat", "Dog", "Horse", "Notepaper"];
+
+    for (let i = 0; i < SCENES; i++) {
+      const k = pickOne(rng, boxPool);
+      const b = randomBox(rng);
+      const { follow } = startFollowing();
+      const first = follow([seen(k, b, randBetween(rng, 0.5, 0.99))]);
+      if (!first.length) continue;
+      const hiddenId = first[0]!.id;
+
+      // Hide it with a clear never in the same box.
+      const nk = pickOne(rng, neverPool);
+      const afterHide = follow([seen(nk, b, randBetween(rng, 0.35, 0.99))]);
+      if (afterHide.some((t) => t.id === hiddenId)) {
+        failures.push(`R7-hide seed=${i} id=${hiddenId} k=${k} nk=${nk}`);
+        if (failures.length >= 10) break;
+        continue;
+      }
+
+      // Follow with 1..GAP+1 frames with no matching thing (empty or only nevers).
+      const blanks = 1 + Math.floor(rng() * (GAP + 1));
+      for (let f = 0; f < blanks; f++) {
+        const frame = rng() < 0.6 ? [] : [seen(pickOne(rng, neverPool), randomBox(rng), randBetween(rng, 0.35, 0.99))];
+        const shown = follow(frame);
+        if (shown.some((t) => t.id === hiddenId)) {
+          failures.push(`R7-reappear seed=${i} frame=${f + 1}/${blanks} id=${hiddenId} k=${k} nk=${nk}`);
+          break;
+        }
+      }
+      if (failures.length >= 10) break;
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R8: things that move steadily, stop, or stand still while never touching keep their numbers", () => {
+    const rng = makeRng(8008);
+    const failures: string[] = [];
+    const pool: KindName[] = ["Watch", "Cup", "Cell Phone", "Camera"];
+    const RUNS = 1000;
+
+    for (let i = 0; i < RUNS; i++) {
+      const count = 2 + Math.floor(rng() * 4);
+      const frames = 6 + Math.floor(rng() * 5);
+      const items = Array.from({ length: count }, () => {
+        const size = randBetween(rng, 0.06, 0.1);
+        const mode = Math.floor(rng() * 3); // 0: steady, 1: move then stop, 2: stand still
+        const speed = mode === 2 ? 0 : randBetween(rng, 0.01, Math.min(0.08, size * 0.9));
+        const angle = rng() * Math.PI * 2;
+        const dx = Math.cos(angle) * speed;
+        const dy = Math.sin(angle) * speed;
+        const stopAt = mode === 1 ? 1 + Math.floor(rng() * (frames - 2)) : frames;
+        const x0 = randBetween(rng, 0.12, 0.88);
+        const y0 = randBetween(rng, 0.12, 0.88);
+        const kind = rng() < 0.6 ? pool[0]! : pickOne(rng, pool);
+        return { kind, size, x0, y0, dx, dy, stopAt, mode };
+      });
+
+      const posAt = (item: (typeof items)[number], f: number) => {
+        const steps = Math.min(f, item.stopAt);
+        return { x: item.x0 + item.dx * steps, y: item.y0 + item.dy * steps };
+      };
+
+      // Skip scenes where any item leaves the safe interior or any two boxes ever touch.
+      let valid = true;
+      for (let f = 0; f < frames && valid; f++) {
+        const boxes: Box[] = [];
+        for (const item of items) {
+          const p = posAt(item, f);
+          const half = item.size / 2;
+          if (p.x - half < 0.05 || p.x + half > 0.95 || p.y - half < 0.05 || p.y + half > 0.95) {
+            valid = false;
+            break;
+          }
+          const b = boxAt(p.x, p.y, item.size);
+          for (const o of boxes) {
+            const margin = 0.01;
+            const sepX = b.x + b.w + margin <= o.x || o.x + o.w + margin <= b.x;
+            const sepY = b.y + b.h + margin <= o.y || o.y + o.h + margin <= b.y;
+            if (!sepX && !sepY) {
+              valid = false;
+              break;
+            }
+          }
+          boxes.push(b);
+        }
+      }
+      if (!valid) continue;
+
+      const { follow } = startFollowing();
+      const firstFrame = items.map((item) => {
+        const p = posAt(item, 0);
+        return seen(item.kind, boxAt(p.x, p.y, item.size), 0.9);
+      });
+      const initial = follow(firstFrame);
+      const expectedIds = items.map((item) => {
+        const p = posAt(item, 0);
+        return [...initial].sort((a, b) => {
+          const ma = middle(a.box);
+          const mb = middle(b.box);
+          return Math.hypot(ma.x - p.x, ma.y - p.y) - Math.hypot(mb.x - p.x, mb.y - p.y);
+        })[0]!.id;
+      });
+
+      for (let f = 1; f < frames; f++) {
+        const picture = items.map((item) => {
+          const p = posAt(item, f);
+          const jitter = item.mode === 2 || f > item.stopAt ? (rng() - 0.5) * 0.002 : 0;
+          return seen(item.kind, boxAt(p.x + jitter, p.y + jitter, item.size), 0.9);
+        });
+        const shown = follow(shuffle(rng, picture));
+        if (shown.length !== items.length) {
+          failures.push(`R8-count seed=${i} f=${f} expected=${items.length} got=${shown.length}`);
+          break;
+        }
+        const bad = items.findIndex((item, idx) => {
+          const p = posAt(item, f);
+          const nearest = [...shown].sort((a, b) => {
+            const ma = middle(a.box);
+            const mb = middle(b.box);
+            return Math.hypot(ma.x - p.x, ma.y - p.y) - Math.hypot(mb.x - p.x, mb.y - p.y);
+          })[0]!;
+          return nearest.id !== expectedIds[idx];
+        });
+        if (bad !== -1) {
+          failures.push(`R8-swap seed=${i} f=${f} item=${bad} expectedIds=${JSON.stringify(expectedIds)} got=${JSON.stringify(shown.map((t) => ({ id: t.id, x: +middle(t.box).x.toFixed(3), y: +middle(t.box).y.toFixed(3) })))}`);
+          break;
+        }
+      }
+      if (failures.length >= 10) break;
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R9: nothing comes back with its old number after more than GAP pictures", () => {
+    const rng = makeRng(9009);
+    const failures: string[] = [];
+    const pool: KindName[] = ["Watch", "Cell Phone", "Cup", "Camera", "Hat", "Sneakers"];
+
+    for (let i = 0; i < SCENES; i++) {
+      const k = pickOne(rng, pool);
+      const b = randomBox(rng);
+      const s = seen(k, b, randBetween(rng, 0.5, 0.99));
+      const { follow, idOf } = startFollowing();
+      const fromTap = rng() < 0.5;
+      const oldId = fromTap ? idOf(s) : follow([s])[0]!.id;
+
+      const gap = GAP + 1 + Math.floor(rng() * 3);
+      for (let g = 0; g < gap; g++) {
+        const shown = follow([]);
+        if (g >= GAP && shown.length) {
+          failures.push(`R9-still-shown seed=${i} fromTap=${fromTap} g=${g}`);
+          break;
+        }
+      }
+      const back = follow([s]);
+      if (back.some((t) => t.id === oldId)) {
+        failures.push(`R9-reused seed=${i} fromTap=${fromTap} gap=${gap} oldId=${oldId} k=${k}`);
       }
       if (failures.length >= 10) break;
     }
