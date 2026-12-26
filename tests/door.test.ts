@@ -296,7 +296,7 @@ describe("tries (S6.2)", () => {
         expect(inside, `${addr} try at t=${started.startedAt} started inside a block`).toBe(false);
       }
     }
-  });
+  }, 30_000); // 4,000 steps take about 2 seconds on a Mac and longer on GitHub.
 
   it("deletes tries older than one day on begin_password_try and on session check", async () => {
     await begin("old-a");
