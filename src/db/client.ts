@@ -19,9 +19,10 @@ export function neonDb(url: string): Db {
       try {
         return (await sql.query(text, params)) as Row[];
       } catch (error) {
-        const message = String(error);
-        // A second net. Other errors go on as they are, because their code says what went wrong.
-        throw message === withoutAddress(message) ? error : new Error(withoutAddress(message));
+        // A new error with the cleaned message and Postgres's own code. Every other field of the old one may repeat the address.
+        const { message, code } = error as { message?: unknown; code?: unknown };
+        const clean = new Error(withoutAddress(typeof message === "string" ? message : "The database did not answer"));
+        throw typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? Object.assign(clean, { code }) : clean;
       }
     },
   };
