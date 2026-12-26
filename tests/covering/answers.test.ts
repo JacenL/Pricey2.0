@@ -49,6 +49,15 @@ describe("reading full model answers", () => {
     expect(() => faces(out, 320, 320, 160)).toThrow();
   });
 
+  it("leaves out a weak face in the black padding, and stops at a sure one", () => {
+    const out = faceOutput();
+    out.obj_32!.data[7 * 10 + 3] = 0.05; // below a picture that is 160 of 320 pixels high
+    expect(faces(out, 320, 320, 160)).toEqual([]);
+    expect(faces(out, 320, 320, 320)).toHaveLength(1);
+    out.obj_32!.data[7 * 10 + 3] = 0.5;
+    expect(() => faces(out, 320, 320, 160)).toThrow("Invalid covering result");
+  });
+
   it("decodes YuNet grid offsets, log sizes and top-left padding", () => {
     const out = faceOutput();
     const row = 2 * 10 + 3;

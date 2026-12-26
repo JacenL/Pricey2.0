@@ -1,5 +1,5 @@
 import type * as Ort from "onnxruntime-web";
-import { candidates, confirmation, confirmed, faces, fromZoom, grow, join, plates, undoTurn, type Box, type Candidate } from "./answers";
+import { candidates, confirmation, confirmed, isSure, faces, fromZoom, grow, join, plates, undoTurn, type Box, type Candidate } from "./answers";
 import type { Result } from "./worker";
 
 function canvas(width: number, height: number) {
@@ -111,7 +111,7 @@ export async function makeCover(ort: typeof Ort, sessions: Sessions) {
     }
     for (const [index, group] of candidates(hits).entries()) {
       // Bound extra work in crowds. Cover every remaining proposal.
-      if (index >= 8 || confirmed(group, await closeUp(ctx.canvas, group[0]!, 1.6), await closeUp(ctx.canvas, group[0]!, 2.5))) {
+      if (index >= 8 || isSure(group) || confirmed(group, await closeUp(ctx.canvas, group[0]!, 1.6), await closeUp(ctx.canvas, group[0]!, 2.5))) {
         people.push(...group);
       }
     }

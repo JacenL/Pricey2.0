@@ -27,7 +27,8 @@ Not measured yet: Chrome and Safari, where resampling and JPEG encoding differ, 
 
 - **Faces.** YuNet alone could never cover a face, however sure it was. Now a score of 0.6 always does. Its lowest limit went from 0.3 to 0.2 and the limit for the confirmation by SCRFD from 1 to 0.8. On 300 fresh photos: 94.4% to 96.7%. Clean crops marked: 43 to 63 of 192.
 - **Plates.** The limit went from 0.35 to 0.25. On 300 other photos: 94.5% to 96.6% in whole photos, 94.9% to 95.8% in crops. Clean crops marked: 63 to 74 of 192. A limit of 0.2 gave only 0.2 and 0.3 points more and marked 79. Allowing larger boxes gave nothing.
-- A weak plate guess (below 0.35) with an impossible box is left out. A sure one still stops the picture.
+- A weak plate guess (below 0.35) with an impossible box is left out. A sure one still stops the picture. After the final run the same was done for faces (below 0.6), for guesses in the black padding. That changes no result above, because no view was stopped.
+- Since the final run a sure face is covered without its two close-ups. The outcome is the same, only faster.
 
 ## Round 2 tuning on the Mac
 

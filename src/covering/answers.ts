@@ -79,9 +79,13 @@ export function faces(answer: Answers, size: number, width: number, height: numb
       const x = i % side + coords[4 * i]!;
       const y = Math.floor(i / side) + coords[4 * i + 1]!;
       const w = Math.exp(coords[4 * i + 2]!), h = Math.exp(coords[4 * i + 3]!);
-      check(w <= side * 2 && h <= side * 2);
       const sx = stride / width, sy = stride / height;
-      const box = validate({ left: (x - w / 2) * sx, top: (y - h / 2) * sy, right: (x + w / 2) * sx, bottom: (y + h / 2) * sy });
+      const box = { left: (x - w / 2) * sx, top: (y - h / 2) * sy, right: (x + w / 2) * sx, bottom: (y + h / 2) * sy };
+      // A weak guess in the black padding, or an impossible one, shows nothing. A sure one there means something is wrong.
+      if (!(possible(box) && w <= side * 2 && h <= side * 2)) {
+        check(score < sureFace);
+        continue;
+      }
       hits.push({ ...box, score });
     }
   }
@@ -175,9 +179,10 @@ export function candidates(hits: Candidate[]) {
 
 /** The first detector is sure enough above this. The close-ups only decide about weaker finds. */
 const sureFace = 0.6;
+export const isSure = (group: Candidate[]) => group.some(({ score }) => score >= sureFace);
 
 export function confirmed(group: Candidate[], near: number[], far: number[]) {
-  if (group.some(({ score }) => score >= sureFace)) return true;
+  if (isSure(group)) return true;
   // Dials often score well in every direction. Give extra weight to a
   // distinct peak in one direction, without requiring two turns to agree.
   const scores = near.map((value, turn) => {

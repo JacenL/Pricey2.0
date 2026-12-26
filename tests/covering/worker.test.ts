@@ -146,6 +146,16 @@ describe("worker with made-up tensors and canvas", () => {
     expect(endpoint.postMessage).toHaveBeenLastCalledWith({ kind: "covered", result: { faces: 1, plates: 0, picture: expect.any(Blob) } });
   });
 
+  it("paints a face the first detector is sure of without any close-up", async () => {
+    await ready();
+    const sure = candidate();
+    sure.obj_32!.data[5 * 20 + 5] = 0.9;
+    mocks.face.mockResolvedValueOnce(sure);
+    await endpoint.onmessage({ data: photo() });
+    expect(mocks.scrfd).not.toHaveBeenCalled();
+    expect(endpoint.postMessage).toHaveBeenLastCalledWith({ kind: "covered", result: { faces: 1, plates: 0, picture: expect.any(Blob) } });
+  });
+
   it("does not paint a weak candidate after two valid negative close-ups", async () => {
     await ready();
     mocks.face.mockResolvedValueOnce(candidate());
