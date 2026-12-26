@@ -110,6 +110,21 @@ describe("under the finger", () => {
       for (const small of ["Watch", "Cup", "Book", "Wallet/Purse"] as const) expect(name([seen(never, boxAt(0.5, 0.5, 0.8)), seen(small, boxAt(0.5, 0.5, 0.1))], at)).toBe(kindOf(small));
     }
   });
+  it("never takes a thing about as large as the animal or the paper under the finger, however near its middle is", () => {
+    const at = { x: 0.5, y: 0.5 };
+    for (const name of ["Cat", "Dog", "Notepaper"] as const) {
+      const animal = seen(name, boxAt(0.59, 0.5, 0.4));
+      for (const size of [0.35, 0.4, 0.48, 0.9]) for (const order of [0, 1]) {
+        const laptop = seen("Laptop", boxAt(0.5, 0.5, size));
+        const scene = order ? [animal, laptop] : [laptop, animal];
+        expect(decide(scene, at), `${name} ${size}`).toBe("nothing");
+        expect(decide([], at, WHOLE, scene), `${name} ${size}, closer look`).toBe("nothing");
+      }
+      // What it wears is clearly smaller.
+      expect(decide([animal, seen("Watch", boxAt(0.5, 0.5, 0.1))], at)).toMatchObject({ kind: kindOf("Watch") });
+    }
+  });
+
   it("does not let a weak guess win over a person", () => {
     expect(name([seen("Person", boxAt(0.5, 0.5, 0.36)), seen("Necklace", boxAt(0.6, 0.5, 0.35), 0.32)], at)).toBe(kindOf("Person"));
   });
@@ -170,6 +185,16 @@ describe("deciding a tap", () => {
   it("takes a thing that has a box without a closer look", () => {
     const cup = seen("Cup", boxAt(0.5, 0.5));
     expect(decide([cup], at)).toBe(cup);
+  });
+
+  it("always looks closer at something that was too weak for a box of its own", () => {
+    const at = { x: 0.5, y: 0.5 };
+    for (const sure of [0.3, 0.35, 0.39]) expect(needsCloserLook([seen("Cup", boxAt(0.5, 0.5, 0.3), sure)], at)).toBe(true);
+    expect(needsCloserLook([seen("Cup", boxAt(0.5, 0.5, 0.3), 0.4)], at)).toBe(false);
+    const cup = seen("Cup", boxAt(0.5, 0.5, 0.3), 0.35);
+    expect(decide([cup], at, look, [seen("Cat", boxAt(0.5, 0.5, 0.6))])).toBe("nothing");
+    expect(decide([cup], at, look, [])).toEqual(cup); // its kind is not believed, so the app asks first
+    expect(believed(cup)).toBeNull();
   });
 
   it("finds a thing without a box in the closer look, and gives its place in the whole picture", () => {

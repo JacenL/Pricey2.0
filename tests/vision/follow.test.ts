@@ -354,4 +354,28 @@ describe("following", () => {
     expect(new Set(numbers).size).toBe(2);
     expect(ids(follow(pair(0.01)))).toEqual(numbers);
   });
+
+  it("gives one thing one number in every tap on the same photo, and its neighbour another", () => {
+    const { follow, idOf } = startFollowing();
+    follow([]);
+    const id = idOf(seen("Watch", boxAt(0.4, 0.5, 0.1), 0.9));
+    expect(idOf(seen("Watch", boxAt(0.4, 0.5, 0.1), 0.89))).toBe(id);
+    expect(idOf(seen("Watch", boxAt(0.41, 0.5, 0.11), 0.7))).toBe(id);
+    const beside = idOf(seen("Watch", boxAt(0.5, 0.5, 0.1), 0.9));
+    expect(beside).not.toBe(id);
+    expect(idOf(seen("Watch", boxAt(0.5, 0.501, 0.1), 0.8))).toBe(beside);
+  });
+
+  it("stays fast in a crowded picture, and still follows what matters most", () => {
+    const side = 17; // 289 things. The model has 300 rows
+    const crowd = (step: number) => Array.from({ length: side * side }, (_, i) =>
+      seen("Chair", boxAt(((i % side) + 0.5 + 0.02 * step * Math.sin(i)) / side, (Math.floor(i / side) + 0.5 + 0.02 * step * Math.cos(i)) / side, 0.8 / side), 0.95));
+    const phone = (step: number) => seen("Cell Phone", boxAt(0.5 + 0.01 * step, 0.5, 0.2), 0.45);
+    const { follow } = startFollowing();
+    const start = performance.now();
+    const phones = [0, 1, 2, 3].map((step) => follow([...crowd(step), phone(step)]).find(({ box }) => box.w > 0.15)?.id);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(new Set(phones).size).toBe(1);
+    expect(phones[0]).toBeDefined();
+  });
 });

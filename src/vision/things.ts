@@ -123,26 +123,31 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
 export const isClear = ({ sure }: Seen) => sure >= SEEN;
 /** Sure enough to get a box of its own. */
 export const isShown = ({ sure, doubt }: Seen) => sure >= SHOW && !doubt;
-/** Whether the finger is on a person, an animal or a paper. A faint one counts only when nothing there is surer. */
-function neverAt(seen: Seen[], at: Point): boolean {
+/** The people, animals and papers under the finger. A faint one counts only when nothing there is surer. */
+function neversAt(seen: Seen[], at: Point): Seen[] {
   const here = seen.filter(({ box }) => holds(box, at));
   const surest = Math.max(...here.filter(({ kind }) => !isNever(kind)).map(({ sure }) => sure));
-  return here.some((one) => isNever(one.kind) && (isClear(one) || one.sure >= surest));
+  return here.filter((one) => isNever(one.kind) && (isClear(one) || one.sure >= surest));
 }
+const neverAt = (seen: Seen[], at: Point) => neversAt(seen, at).length > 0;
 /** What may win a tap on a person, an animal or a paper: something clearly there that people hold or wear. */
 const mayWin = (one: Seen) => isShown(one) && isPortable(one.kind);
 
+/** Up to this many times as large counts as about as large. */
+const ALIKE = 1.5;
 /** Two things are equally near when the finger is this much nearer to one middle than to the other, or less, in boxes. */
 const TIE = 0.1;
 
 /**
  * What is under the finger: the smallest box there, or of boxes about as small, the one whose middle is nearest.
  * What a person holds or wears comes before the person, and anything on a bed or a desk before the bed or the desk.
+ * On an animal or a paper only something clearly smaller counts, such as a collar. Anything as large is beside or behind it.
  * `tied` has all that are about as small and nearly as near, when that is more than one. Two animals are no tie: both give nothing.
  */
 function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
-  const never = neverAt(seen, at);
-  const here = seen.filter((one) => holds(one.box, at) && (!never || isNever(one.kind) || mayWin(one)));
+  const nevers = neversAt(seen, at);
+  const most = Math.min(...nevers.filter(({ kind }) => kind !== PERSON).map(({ box }) => area(box))) / ALIKE;
+  const here = seen.filter((one) => holds(one.box, at) && (!nevers.length || isNever(one.kind) || (mayWin(one) && area(one.box) < most)));
   const clear = here.filter(isShown);
   const smallestPerson = here.filter(({ kind }) => kind === PERSON).sort((a, b) => area(a.box) - area(b.box))[0]?.box;
   const fits = (one: Seen) => fitsPerson(one.kind, one.box, smallestPerson);
@@ -151,7 +156,7 @@ function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const left = here.filter((one) => !(held && one.kind === PERSON) && !(onTop && isBig(one.kind)) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
-  const small = left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
+  const small = left.filter(({ box }) => area(box) <= smallest * ALIKE).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
   const near = small.filter((one) => away(one) - away(small[0]!) < TIE);
   return { best: small[0], tied: near.length > 1 && !near.every(({ kind }) => isNever(kind)) ? near : [] };
 }
@@ -183,7 +188,7 @@ function hintAt(seen: Seen[], at: Point, look: Box): boolean {
 /** Whether the first look settles the tap. If not, `decide` needs a closer look around it. */
 export function needsCloserLook(seen: Seen[], at: Point): boolean {
   const { best: hit, tied } = pick(seen.filter(isClear), at);
-  return !hit || tied.length > 0 || hit.kind === PERSON || isBig(hit.kind);
+  return !hit || tied.length > 0 || hit.kind === PERSON || isBig(hit.kind) || (!isNever(hit.kind) && !isShown(hit));
 }
 
 /**

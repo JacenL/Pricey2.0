@@ -4,6 +4,9 @@ import { believed, clip, cover, holds, inOrder, isClear, isShown, middle, overla
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
 export const GAP = 3;
+/** More things than this in one picture are not followed, and this many tracks are asked how the whole picture moved. So a crowded picture costs no more time than a full one. */
+const FOLLOWED = 64;
+const ASKED = 8;
 const NONE: Point = { x: 0, y: 0 };
 
 function overlapGrown(a: Box, b: Box): number {
@@ -46,6 +49,13 @@ function smooth(from: Box, to: Box): Box {
 }
 
 const isThing = ({ kind, doubt }: Seen) => !isNever(kind) && !doubt;
+/** What we have a category for comes first, furniture last. */
+const rankOf = ({ kind, sure }: Pick<Seen, "kind" | "sure">) => sure + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
+/** The things worth following. Looks and taps both use it, so they compare the same things. */
+function followed(seen: Seen[]): Seen[] {
+  const things = seen.filter(isThing);
+  return things.length <= FOLLOWED ? things : things.sort((a, b) => rankOf(b) - rankOf(a) || inOrder(a, b)).slice(0, FOLLOWED);
+}
 const inView = ({ shown }: Track) => holds(WHOLE, middle(shown));
 
 /** Keeps numbers on things from picture to picture. */
@@ -88,7 +98,8 @@ export function startFollowing() {
     let best = { matched: base.matched, value: base.value, dist: 0 };
     if (tracks.length <= 1 || things.length <= 1) return best.matched;
     const seenMoves = new Set<string>();
-    for (const track of tracks) {
+    const asked = tracks.length <= ASKED ? tracks : [...tracks].sort((a, b) => Number(b.picked) - Number(a.picked) || rankOf(b) - rankOf(a) || a.id - b.id).slice(0, ASKED);
+    for (const track of asked) {
       const to = middle(moved(track.last, track.pace, track.missed + 1));
       for (const thing of things) {
         if (!alike(track.kind, thing.kind) || fitPair(track, thing).score <= 0) continue;
@@ -164,7 +175,7 @@ export function startFollowing() {
   return {
     /** What is in the next picture, at most six things. Something that is missing for a moment moves on as it did. */
     follow(seen: Seen[]): Thing[] {
-      const things = seen.filter(isThing);
+      const things = followed(seen);
       const never = seen.filter((one) => !isThing(one));
       const matched = match(things);
       for (const [thing, track] of matched) take(track, thing);
@@ -188,8 +199,8 @@ export function startFollowing() {
       }
       tracks.push(...tapped);
       latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true) : undefined) }));
-      // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
-      const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
+      // Whatever has a box already keeps it, unless something is clearly surer.
+      const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : 0);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
       const picked = new Set(tracks.filter((track) => track.boxed && inView(track)).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
       for (const track of tracks) track.picked = picked.has(track);
@@ -197,15 +208,17 @@ export function startFollowing() {
     },
     /** The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its new number. */
     idOf(tapped: Seen, seen: Seen[] = []): number {
-      const things = seen.filter(isThing);
-      // A closer look may have given it a slightly different box.
-      const same = things.filter((one) => samePlace(one, tapped)).sort((a, b) => overlap(b.box, tapped.box) - overlap(a.box, tapped.box))[0];
+      const things = followed(seen);
+      // A closer look may have given it a slightly different box, and may do so again in the next tap.
+      const samest = <T extends { thing: Seen }>(among: T[]) =>
+        among.filter(({ thing }) => samePlace(thing, tapped)).sort((a, b) => overlap(b.thing.box, tapped.box) - overlap(a.thing.box, tapped.box))[0];
+      const same = samest(things.map((thing) => ({ thing })))?.thing;
       const matched = match(things);
       const known = same && matched.get(same);
       if (known) return known.id;
       // Something new, or something that only the closer look found: it may be a track that nothing else here is.
       const one = same ?? tapped;
-      const seenBefore = fresh.find(({ thing }) => inOrder(thing, one) === 0)?.track;
+      const seenBefore = samest(fresh)?.track;
       if (seenBefore) return seenBefore.id;
       const taken = new Set(matched.values());
       const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one);
