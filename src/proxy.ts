@@ -14,8 +14,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       return (await readSession(request.cookies.get(cookieName)?.value)) ? NextResponse.next() : refused();
     }
     return (await currentSession(request)) ? NextResponse.next() : NextResponse.redirect(new URL("/password", request.url));
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable(error);
   }
 }
 
