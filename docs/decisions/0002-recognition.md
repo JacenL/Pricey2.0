@@ -29,7 +29,7 @@ Near twins are different looks that are easy to confuse: another generation or a
 - Claude Opus 5.6 at low effort decides between near twins. It gets the crop and the five nearest looks by name, with up to two reference photos each, and may answer "none" or "unsure".
 - If Claude is not sure, or paid calls are paused, the app shows up to three choices (S3.5).
 - We store no reference photos and our server does not open their links (0003). The server gives Claude the links, and Anthropic fetches the pictures. On 25 December 2026 this worked for all 44 links tried from six makers' and shops' sites, usually in about a second. Wikimedia refuses it, so its photos can be used for fingerprints but not here.
-- If a link fails, that photo is left out and the question is asked once more without it. A look with no working photo is sent by name only. If fewer than two of the five looks have a photo, Claude is not asked and the app shows the choices.
+- If a link fails, that photo is left out and the question is asked once more without it. A look with no working photo is sent by name only. A look without a photo can only become one of the choices, never the one answer. (Changed on 26 December 2026: before, Claude was not asked when fewer than two looks had a photo. But it must also name things nobody has added yet, S3.3.)
 - Record the size of every reference picture and prefer a link to a small version, about 500 pixels. Makers' full-size pictures took 350 to 3,200 tokens each, so ten of them could cost five times as much as the test below. The server leaves out pictures that would break the limit for one call.
 - A near twin counts even when it is not in the database. Whoever adds an item also records whether it has near twins.
 
