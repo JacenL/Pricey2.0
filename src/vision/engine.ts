@@ -3,6 +3,7 @@ import type { Models } from "./eyes";
 import models from "./models.json";
 import { fingerprintWorks } from "@/catalogue/fingerprint";
 import { BOX_ROWS, boxesWork, type ModelBox } from "./numbers";
+import { paint } from "./paint";
 import { inPixels, readRows, type Box, type Row } from "./things";
 
 /**
@@ -108,7 +109,7 @@ export async function startEngine(onProgress: OnProgress) {
       if (!made) throw new Error("no canvas here");
       canvases.set(size, (context = made));
     }
-    context.drawImage(frame, crop.x, crop.y, crop.w, crop.h, 0, 0, size, size);
+    paint(context, frame, crop, size);
     const from = context.getImageData(0, 0, size, size).data;
     const area = size * size;
     const to = new Float32Array(3 * area);

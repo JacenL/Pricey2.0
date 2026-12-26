@@ -333,4 +333,25 @@ describe("following", () => {
     expect(inHand([seen("Cell Phone", boxAt(0.5, 0.5, 0.2), 0.9)])).toHaveLength(1);
     expect(inHand([seen("Person", boxAt(0.5, 0.5, 0.6), 0.99)])).toHaveLength(1);
   });
+
+  it("keeps one number and one box for a thing that was tapped before it had a box, also when it then moves a little", () => {
+    for (const step of [0, 0.001, -0.001, 0.02, 0.08]) {
+      const { follow, idOf } = startFollowing();
+      const watch = (x: number) => seen("Watch", boxAt(x, 0.5, 0.1), 0.9);
+      follow([]);
+      const id = idOf(watch(0.5));
+      expect(ids(follow([watch(0.5 + step)])), `step ${step}`).toEqual([id]);
+      expect(ids(follow([watch(0.5)]))).toEqual([id]);
+      expect(ids(follow([watch(0.5 + step)]))).toEqual([id]);
+    }
+  });
+
+  it("gives two things that were tapped one after the other a number each, and keeps both", () => {
+    const { follow, idOf } = startFollowing();
+    const pair = (shift: number) => [seen("Watch", boxAt(0.3 + shift, 0.5, 0.1)), seen("Watch", boxAt(0.6 + shift, 0.5, 0.1))];
+    follow([]);
+    const numbers = pair(0).map((one) => idOf(one));
+    expect(new Set(numbers).size).toBe(2);
+    expect(ids(follow(pair(0.01)))).toEqual(numbers);
+  });
 });

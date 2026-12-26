@@ -179,20 +179,14 @@ export function startFollowing() {
           (isNever(other.kind) && isClear(other) && !held(other) && cover(other.box, box) >= 0.65);
         return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
       });
-      const pending = fresh;
+      // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
+      const tapped = fresh.map(({ track }) => track);
       fresh = [];
-      const adopted = new Set<Track>();
-      for (const thing of things) {
-        if (matched.has(thing)) continue;
-        const made = pending.find(({ thing: other, track }) => !adopted.has(track) && inOrder(other, thing) === 0)?.track;
-        if (made) {
-          adopted.add(made);
-          tracks.push(made);
-          matched.set(thing, made);
-          take(made, thing);
-        }
+      for (const [thing, track] of matchBest(things.filter((one) => !matched.has(one)), tapped)) {
+        take(track, thing);
+        matched.set(thing, track);
       }
-      for (const { track } of pending) if (!adopted.has(track)) tracks.push(track);
+      tracks.push(...tapped);
       latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true) : undefined) }));
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
       const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
