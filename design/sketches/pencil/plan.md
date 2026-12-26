@@ -66,6 +66,7 @@ All makers (Pellowick, Tambrel, Quorlet, Huxabee, Hollin), shops (Thimblemart, R
 5. **New words were written over old ones** on the strip and beside the price. The eraser now goes first.
 6. **During the turn the knot hung through the hole.** The string is now reeled in by the hole, not by its own end.
 7. **With less motion switched on, the range never came.** The page went to sleep while it was waiting. It now stays awake while something is due.
+8. **When the stub was torn off, the string ran right across the words** and the face slid over them. A string that goes down now hangs behind the tag, and the face waits until the words are rubbed out.
 
 ## How it was checked
 - **Contrast**, measured in pictures of all three themes on both photos. The lowest was 6.3 to 1 in Snow, 7.3 in Coal and 5.8 in Kraft. Every word stands on a tag, never on the photo.
@@ -80,4 +81,4 @@ All makers (Pellowick, Tambrel, Quorlet, Huxabee, Hollin), shops (Thimblemart, R
 - The price in "price arrives" is written in about 0.4 s. Someone who taps very often may want it faster.
 
 ## Looking at one moment
-Add it to the address: `index.html#price@0.5,coal,dark` is the price half a second after the tap, in Coal, on the dark photo. The moments are `first`, `tear`, `look`, `price`, `closer`, `range`, `narrow`, `details`, `fix` and `thanks`. `calm` stands for less motion. A moment without a time shows it after 3 seconds. Without a moment, `index.html#dark` is the whole sketch on the dark photo.
+Add it to the address: `index.html#price@0.5,coal,dark` is the price half a second after the tap, in Coal, on the dark photo. The moments are `first`, `tear`, `look`, `price`, `closer`, `range`, `narrow`, `details`, `fix`, `thanks` and `dress` (a change of colour). `calm` stands for less motion. A moment without a time shows it after 3 seconds. Without a moment, `index.html#dark` is the whole sketch on the dark photo.

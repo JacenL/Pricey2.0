@@ -22,6 +22,7 @@
 
   // The address can ask for the other photo, a theme, less motion and a moment: index.html#price@0.5,coal,dark,calm
   const asked = decodeURIComponent(location.hash.slice(1)).split(",").filter(Boolean);
+  const posing = asked.some((a) => a.includes("@")); // a still for a picture changes nothing that is remembered
   const calm = asked.includes("calm") ? { matches: true } : window.matchMedia("(prefers-reduced-motion: reduce)");
   const Scene = asked.includes("dark") ? window.Photo.dark : window.Photo.bright;
   const Things = Scene.things;
@@ -66,7 +67,7 @@
     themeName = name;
     themeAt = now;
     dressPage();
-    try { localStorage.setItem("pricey-pencil-theme", name); } catch { /* It lasts until the page closes. */ }
+    if (!posing) try { localStorage.setItem("pricey-pencil-theme", name); } catch { /* It lasts until the page closes. */ }
     // It spins once and is made of the other paper.
     tag.turns += from < 0 ? -2 : 2;
     tag.pitch.go += 2;
@@ -234,7 +235,7 @@
     const ink = list[list.length - 1];
     return ink && ink.gone === null ? ink : null;
   };
-  const wear = (ink) => (ink.gone === null ? 0 : clamp((now - ink.gone) / 0.26, 0, 1));
+  const wear = (ink) => (ink.gone === null ? 0 : clamp((now - ink.gone) / 0.18, 0, 1));
 
   const density = (s) => clamp(s * view.dpr * 1.05, 1.5, 3.6);
   const compose = (...rest) => write(paint, density(1), ...rest);
@@ -928,7 +929,9 @@
     eyes.round.to = round;
     eyes.wide.to = wide;
     const want = ink && ink.page.face;
-    if (want) for (const key of ["x", "y", "k"]) face[key].to = want[key];
+    // On its way home the face waits until the words are rubbed out, so it never slides across them.
+    const waits = moment === "look" && front.some((i) => i.gone !== null && wear(i) < 0.8);
+    if (want && !waits) for (const key of ["x", "y", "k"]) face[key].to = want[key];
     if (calm.matches) return;
     if (now > eyes.blink + 0.16) eyes.blink = now + 1.8 + Math.random() * 3.4;
     if (now > eyes.blink - 0.05) wake(0.1);
@@ -1134,6 +1137,11 @@
     const wide = mix(2, 3.6, clamp((pose.s - 0.2) / 0.7, 0, 1));
     const s = strands(tag, pose, wide);
     const lift = moment === "first" ? 24 : 18;
+    // A string that goes down to the line hangs behind the tag, so it never crosses the words.
+    const rope = tag.rope.map((p) => [p.x, p.y]);
+    const behind = rope[0][1] > tag.hole.y;
+    const drawRope = () => paint.twine(smooth(rope, 4), wide, colors, { drop: [4, 9] });
+    if (behind) drawRope();
     paint.shadow(pose, TAG, colors, lift, 0.36);
     if (stub.on) {
       const sp = stubPose();
@@ -1149,8 +1157,7 @@
       lookX: eyes.x.v, lookY: eyes.y.v, open: 1 - blinking(), wide: eyes.wide.v, smile: eyes.smile.v, round: eyes.round.v,
     });
     paint.twine(s.front, wide, colors, { shadow: 0.36, drop: [1.6, 3] });
-    const rope = tag.rope.map((p) => [p.x, p.y]);
-    paint.twine(smooth(rope, 4), wide, colors, { drop: [4, 9] });
+    if (!behind) drawRope();
     knot(s.up[0], s.up[1], wide, colors);
     if (tied.kind === "thing") knot(rope[0][0], rope[0][1], wide, colors);
 
@@ -1272,6 +1279,7 @@
     narrow: ["start", 2.6, `thing:${(Things.find((t) => t.unsure) || Things[0]).id}`, 4.5, "version:1"],
     details: ["start", 2.6, `thing:${(Things.find((t) => !t.unsure) || Things[0]).id}`, 2.5, "details"],
     fix: ["start", 2.6, `thing:${(Things.find((t) => !t.unsure) || Things[0]).id}`, 2.5, "details", 1.5, "fix"],
+    dress: [0.5, "theme:kraft"],
     thanks: ["start", 2.6, `thing:${(Things.find((t) => !t.unsure) || Things[0]).id}`, 2.5, "details", 1.5, "fix", 1.5, "none"],
   };
   function run(seconds) {
