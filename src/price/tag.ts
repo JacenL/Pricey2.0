@@ -1,0 +1,255 @@
+export type Price = {
+  condition: "new" | "used";
+  lowCents: number;
+  highCents: number;
+  basis: "retail" | "listings" | "guides";
+  pricedOn: string;
+  sourceUrl: string;
+  sourceName: string;
+  sourceCredit: string | null;
+};
+
+export type Version = {
+  id: string;
+  details: Record<string, string>;
+  prices: Price[];
+};
+
+export type Line = {
+  condition: "new" | "used";
+  amount: string;
+  age: string | null;
+  sources: {
+    name: string;
+    url: string;
+    credit: string | null;
+    checked: string;
+  }[];
+};
+
+export type Tag = {
+  lines: Line[];
+  dependsOn: string | null;
+  onlyFor: string | null;
+};
+
+const MS_PER_DAY = 86_400_000;
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+const DETAIL_LABELS: Record<string, string> = {
+  mobileData: "mobile data",
+  colourway: "colors",
+};
+
+const CONDITIONS: readonly ("new" | "used")[] = ["new", "used"];
+
+function parseDateParts(dateStr: string): { year: number; month: number; day: number } {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) {
+    throw new Error(`Invalid date: ${dateStr}`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    throw new Error(`Invalid date: ${dateStr}`);
+  }
+  return { year, month, day };
+}
+
+function daysOld(pricedOn: string, today: string): number {
+  const p = parseDateParts(pricedOn);
+  const t = parseDateParts(today);
+  const diff = Math.round(
+    (Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(p.year, p.month - 1, p.day)) / MS_PER_DAY,
+  );
+  return diff < 0 ? 0 : diff;
+}
+
+function formatCheckedDate(dateStr: string): string {
+  const { year, month, day } = parseDateParts(dateStr);
+  const monthName = MONTHS[month - 1];
+  return `${monthName} ${day}, ${year}`;
+}
+
+function formatAge(days: number): string | null {
+  if (days <= 30) return null;
+  if (days <= 180) return `${days} days old`;
+  return "last known price";
+}
+
+function formatDollars(cents: number): string {
+  const roundedCents = Math.round(cents);
+  if (roundedCents < 1000) {
+    if (roundedCents % 100 === 0) {
+      return `$${roundedCents / 100}`;
+    }
+    return `$${(roundedCents / 100).toFixed(2)}`;
+  }
+  const dollars = Math.round(roundedCents / 100);
+  return `$${dollars.toLocaleString("en-US")}`;
+}
+
+function formatRange(lowCents: number, highCents: number): string {
+  const low = formatDollars(lowCents);
+  const high = formatDollars(highCents);
+  return low === high ? low : `${low} to ${high}`;
+}
+
+function joinList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function detailLabel(key: string): string {
+  return DETAIL_LABELS[key] ?? key;
+}
+
+function conditionRange(prices: Price[], condition: "new" | "used"): string {
+  const matching = prices.filter((p) => p.condition === condition);
+  if (matching.length === 0) return "none";
+  let low = Infinity;
+  let high = -Infinity;
+  for (const p of matching) {
+    if (p.lowCents < low) low = p.lowCents;
+    if (p.highCents > high) high = p.highCents;
+  }
+  return `${low}-${high}`;
+}
+
+function priceSignature(version: Version): string {
+  return `${conditionRange(version.prices, "new")}|${conditionRange(version.prices, "used")}`;
+}
+
+function computeDependsOn(pricedVersions: Version[]): string | null {
+  if (pricedVersions.length <= 1) return null;
+
+  const signatures = pricedVersions.map(priceSignature);
+  const orderedKeys: string[] = [];
+  const seenKeys = new Set<string>();
+  for (const version of pricedVersions) {
+    for (const key of Object.keys(version.details)) {
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        orderedKeys.push(key);
+      }
+    }
+  }
+
+  const differingKeys = new Set<string>();
+  for (let i = 0; i < pricedVersions.length; i++) {
+    for (let j = i + 1; j < pricedVersions.length; j++) {
+      if (signatures[i] === signatures[j]) continue;
+      const a = pricedVersions[i];
+      const b = pricedVersions[j];
+      if (!a || !b) continue;
+      for (const key of orderedKeys) {
+        if (a.details[key] !== b.details[key]) {
+          differingKeys.add(key);
+        }
+      }
+    }
+  }
+
+  const labels = orderedKeys.filter((key) => differingKeys.has(key)).map(detailLabel);
+  if (labels.length === 0) return null;
+  return `Depends on ${joinList(labels)}`;
+}
+
+function describeVersion(version: Version): string {
+  const values = Object.values(version.details);
+  if (values.length === 0) return "the basic version";
+  return values.join(", ");
+}
+
+function computeOnlyFor(versions: Version[], pricedVersions: Version[]): string | null {
+  if (pricedVersions.length === 0 || pricedVersions.length === versions.length) {
+    return null;
+  }
+  if (pricedVersions.length >= 4) {
+    return `Price is for ${pricedVersions.length} of ${versions.length} versions`;
+  }
+  return `Price is for ${joinList(pricedVersions.map(describeVersion))}`;
+}
+
+function buildLine(
+  activeVersions: Version[],
+  condition: "new" | "used",
+  today: string,
+): Line | null {
+  const prices: Price[] = [];
+  for (const version of activeVersions) {
+    for (const price of version.prices) {
+      if (price.condition === condition) {
+        prices.push(price);
+      }
+    }
+  }
+  if (prices.length === 0) return null;
+
+  let lowCents = Infinity;
+  let highCents = -Infinity;
+  let maxAge = 0;
+  const seenUrls = new Set<string>();
+  const sources: Line["sources"] = [];
+
+  for (const price of prices) {
+    if (price.lowCents < lowCents) lowCents = price.lowCents;
+    if (price.highCents > highCents) highCents = price.highCents;
+    const age = daysOld(price.pricedOn, today);
+    if (age > maxAge) maxAge = age;
+    if (!seenUrls.has(price.sourceUrl)) {
+      seenUrls.add(price.sourceUrl);
+      sources.push({
+        name: price.sourceName,
+        url: price.sourceUrl,
+        credit: price.sourceCredit,
+        checked: formatCheckedDate(price.pricedOn),
+      });
+    }
+  }
+
+  return {
+    condition,
+    amount: formatRange(lowCents, highCents),
+    age: formatAge(maxAge),
+    sources,
+  };
+}
+
+export function priceTag(versions: Version[], today: string, chosen?: string): Tag {
+  const activeVersions =
+    chosen !== undefined ? versions.filter((v) => v.id === chosen) : versions;
+
+  const lines: Line[] = [];
+  for (const condition of CONDITIONS) {
+    const line = buildLine(activeVersions, condition, today);
+    if (line !== null) lines.push(line);
+  }
+
+  if (chosen !== undefined) {
+    return { lines, dependsOn: null, onlyFor: null };
+  }
+
+  const pricedVersions = versions.filter((v) => v.prices.length > 0);
+  return {
+    lines,
+    dependsOn: computeDependsOn(pricedVersions),
+    onlyFor: computeOnlyFor(versions, pricedVersions),
+  };
+}
