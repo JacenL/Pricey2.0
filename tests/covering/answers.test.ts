@@ -74,9 +74,18 @@ describe("reading full model answers", () => {
     }
   });
 
+  it("covers a plate from a score of 0.25 on", () => {
+    for (const [score, found] of [[0.26, 1], [0.24, 0]] as const) {
+      const out = plateOutput();
+      out.scores.data.set([score, 0.01, 0.01]);
+      out.boxes.data.set([0.5, 0.5, 0.2, 0.1], 0);
+      expect(plates(out).found).toHaveLength(found);
+    }
+  });
+
   it("keeps the strongest small candidate's close-up in bounds", () => {
     const out = plateOutput();
-    out.scores.data.set([0.22, 0.3, 0.15]);
+    out.scores.data.set([0.22, 0.24, 0.15]); // all below the limit of 0.25
     out.boxes.data.set([0.98, 0.05, 0.07, 0.03], 4);
     expect(plates(out).zoom).toEqual({ x: 0.5, y: 0 });
     expect(fromZoom({ left: 0.25, top: 0, right: 1, bottom: 0.5 }, plates(out).zoom!))

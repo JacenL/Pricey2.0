@@ -36,7 +36,7 @@ export function plates(answer: Answers, zoomed = false) {
   for (let i = 0; i < scores.length; i++) {
     const score = scores[i]!;
     const x = boxes[4 * i]!, y = boxes[4 * i + 1]!, w = boxes[4 * i + 2]!, h = boxes[4 * i + 3]!;
-    if (score >= 0.35) {
+    if (score >= 0.25) {
       check(w <= 2 && h <= 2);
       const box = validate({ left: x - w / 2, top: y - h / 2, right: x + w / 2, bottom: y + h / 2 });
       // Whole keyboards and screens can look like plates. Retain strong
