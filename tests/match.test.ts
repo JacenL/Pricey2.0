@@ -160,6 +160,9 @@ describe("POST /api/match", () => {
   it("says signed out after a password change, and unavailable without a database", async () => {
     expect((await send(good, {}, crypto.randomUUID())).status).toBe(401);
     state.db = undefined;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await send(good)).status).toBe(503);
+    expect(log.mock.calls.map((call) => call.join(" "))).toEqual([expect.stringContaining("DATABASE_URL is missing")]);
+    log.mockRestore();
   });
 });
