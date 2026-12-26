@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import type { Db } from "./client";
 
@@ -22,9 +22,11 @@ export async function applyMigrations(db: Db, migrations: Migration[]): Promise<
     numbers.add(number);
   }
   const files = ordered.map((migration) => ({ ...migration, sha256: createHash("sha256").update(migration.sql).digest("hex") }));
-  await db.query("create table if not exists schema_migrations (name text primary key, sha256 text not null, applied_at timestamptz not null default clock_timestamp())");
-  const names = async () => (await db.query<{ name: string }>("select name from schema_migrations")).map((row) => row.name);
-  const before = new Set(await names());
+  const run = randomUUID();
+  await db.query(`do $run$ begin
+    perform pg_advisory_xact_lock(20261225);
+    create table if not exists schema_migrations (name text primary key, sha256 text not null, run uuid not null, applied_at timestamptz not null default clock_timestamp());
+  end $run$`);
   // Names and hashes contain no SQL punctuation; migration bodies use a reserved
   // dollar quote. All preflight checks and writes share the lock and transaction,
   // including when another runner is waiting. No pending SQL runs before validation.
@@ -49,8 +51,8 @@ export async function applyMigrations(db: Db, migrations: Migration[]): Promise<
       ${files.map(({ name, sql, sha256 }) => `
         if not exists (select from schema_migrations where name = '${name}') then
           execute ${quote}${sql}${quote};
-          insert into schema_migrations (name, sha256) values ('${name}', '${sha256}');
+          insert into schema_migrations (name, sha256, run) values ('${name}', '${sha256}', '${run}');
         end if;`).join("\n")}
     end $run$`);
-  return (await names()).filter((name) => !before.has(name)).sort();
+  return (await db.query<{ name: string }>("select name from schema_migrations where run = $1 order by name", [run])).map((row) => row.name);
 }
