@@ -16,6 +16,14 @@ it.each(broken)("refuses the address %j without repeating it", async (url) => {
   expect(error).toBe("Error: The database address is not valid");
 });
 
+it("refuses a long broken address at once", () => {
+  const start = performance.now();
+  for (const end of ["?application_name=catalogue-db v2", `?${"a".repeat(5_000)} `, `?${"a=b&".repeat(2_000)}%`, `/${"a".repeat(5_000)} `]) {
+    expect(() => neonDb(`postgres://user:hidden-word@db.example.com/x${end}`)).toThrow("The database address is not valid");
+  }
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
 it("is needed, because the package repeats the address", async () => {
   expect(await (async () => neon(broken[0]!).query("select 1"))().catch(String)).toContain("hidden-word");
 });
