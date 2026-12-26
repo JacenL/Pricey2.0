@@ -243,7 +243,8 @@ export function needsCloserLook(seen: Seen[], at: Point): boolean {
   return isBig(hit.one.kind) || !isShown(hit.one);
 }
 
-const inWhole = (one: Seen, look: Box): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
+/** What a closer look at the area `look` saw, with its place in the whole picture. */
+export const inWhole = (one: Seen, look: Box): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
 
 /** Both looks as one list, with places in the whole picture. What both have is there once, as the surer one saw it. */
 function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
@@ -279,6 +280,16 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   const slack = look ? { x: SLACK * look.w, y: SLACK * look.h } : { x: 0, y: 0 };
   const reaches = ({ box: { x, y, w, h } }: Seen) => holds({ x: x - slack.x, y: y - slack.y, w: w + 2 * slack.x, h: h + 2 * slack.y }, at);
 
+  /**
+   * Somebody may be there, but too faint to be sure. What would lose to them, or may be them, is not sent. How sure
+   * something bigger behind it is says nothing about them.
+   */
+  function loses(best: Sight): boolean {
+    const faint = [seen, look ? closer.map((one) => inWhole(one, look)) : []].flatMap((all) => neversAt(all.filter(({ kind, box }) => !isBig(kind) || area(box) <= area(best.one.box)), at, ALMOST));
+    const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || overlap(one.box, best.one.box) > 0.99));
+    return itself || (faint.length > 0 && !beats(best, faint));
+  }
+
   let group = pick(clear, at);
   if (group[0] && isNever(group[0].one.kind)) {
     // Only when they are barely seen may the finger have missed something they hold. The looks may also contradict each other.
@@ -303,7 +314,7 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     if (!beside.every(isPart)) {
       if (parts) return "closer";
       group = beside;
-    }
+    } else if (beside[0] && loses(beside[0])) return "closer"; // The finger is on somebody faint, so the big thing may not be meant either.
   }
   const [best] = group;
   if (!best) return hints ? "closer" : "nothing";
@@ -311,11 +322,6 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   // When the whole picture could not tell two things apart, only something clearly smaller on top of them settles it.
   const tied = pick(clear.filter(({ close }) => !close), at);
   if (tied.length > 1 && tied.some(({ one }) => area(best.one.box) * ALIKE >= area(one.box))) return "closer";
-  // Somebody may be there, but too faint to be sure. What would lose to them, or may be them, is not sent. How sure
-  // something bigger behind it is says nothing about them.
-  const faint = [seen, look ? closer.map((one) => inWhole(one, look)) : []].flatMap((all) => neversAt(all.filter(({ kind, box }) => !isBig(kind) || area(box) <= area(best.one.box)), at, ALMOST));
-  const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || overlap(one.box, best.one.box) > 0.99));
-  const loses = itself || (faint.length > 0 && !beats(best, faint));
   // Between two animals the whole picture alone gives nothing, so something found there while one of them is faint is not sent.
   // Each may be the last one that counts: somebody still fainter does not make the two any clearer.
   const living = look ? seen.filter((one) => isNever(one.kind) && one.sure >= ALMOST) : [];
@@ -323,7 +329,7 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     const two = pick(living.filter((one) => one.sure >= Math.min(sure, SEEN)).map(ofWhole), at);
     return two.length > 1 && two.every(({ one }) => one.kind !== PERSON);
   });
-  if (loses || between) {
+  if (loses(best) || between) {
     return clear.some(({ one }) => !isNever(one.kind) && one.sure >= SHOW && reaches(one)) || hints ? "closer" : "nothing";
   }
   // Something small may be on the big thing, but we cannot tell what. The big thing is not sent without asking.

@@ -46,6 +46,8 @@ type Track = {
   withPerson: boolean;
   /** Whether a whole look has seen this track since it was made. */
   inWhole: boolean;
+  /** Whether a tap on it saw something else beside it. */
+  crowded: boolean;
   /** A person, an animal or a paper is there now. No box, but the number stays for a moment, as for anything missing. */
   hidden?: boolean;
 };
@@ -75,6 +77,17 @@ function followed(seen: Seen[]): Seen[] {
 }
 /** Where it is now, as far as we know. */
 const placeOf = ({ missed, last, shown }: Track) => (missed ? shown : last);
+/** Everywhere it may be by now: where it was seen, or further on its way, once for each picture it is missing. */
+const placesOf = ({ last, shown, pace, missed }: Track) => [last, shown, ...Array.from({ length: missed }, (_, i) => moved(last, pace, i + 1))];
+/**
+ * How far a thing is, in boxes, from the nearest place where this track may be. Undefined when it is not that track: the
+ * middle of such a place must be in it. So it may have moved by up to half its size, and nothing beside it can say the
+ * same, however close.
+ */
+function farFrom(track: Track, { box }: Seen): number | undefined {
+  const far = placesOf(track).map(middle).filter((at) => holds(box, at)).map((at) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h));
+  return far.length ? Math.min(...far) : undefined;
+}
 const inView = ({ shown }: Track) => holds(WHOLE, middle(shown));
 
 /** Keeps numbers on things from picture to picture. */
@@ -88,6 +101,8 @@ export function startFollowing() {
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
   function fitPair(track: Track, seen: Seen, shift: Point = NONE): { score: number; share: number } {
+    // Alone, it may have jumped. But where a tap saw something beside it, that is what a look finds there.
+    if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
     const same = alike(track.kind, seen.kind);
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
     const compare = (box: Box) => {
@@ -281,7 +296,7 @@ export function startFollowing() {
   /** A new number. `fresh` when a tap made it, and no look has seen it yet. */
   function add(one: Seen, fresh: boolean, withPerson = false): Track {
     const { kind, sure, box } = one;
-    const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), withPerson, inWhole: !fresh };
+    const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), withPerson, inWhole: !fresh, crowded: false };
     tracks.push(track);
     return track;
   }
@@ -362,8 +377,11 @@ export function startFollowing() {
       for (const track of tracks) track.picked = picked.includes(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: track.unsure ? null : believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },
-    /** The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its new number. */
-    idOf(tapped: Seen, seen: Seen[] = []): number {
+    /**
+     * The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its
+     * new number. `closer` is what the closer look saw, with places in the whole picture.
+     */
+    idOf(tapped: Seen, seen: Seen[] = [], closer: Seen[] = []): number {
       const things = followed(seen);
       // A closer look may have given it a slightly different box, and may do so again in the next tap.
       const samest = <T extends { thing: Seen }>(among: T[]) =>
@@ -376,9 +394,13 @@ export function startFollowing() {
       const known = same && (matched.get(same) ?? samest([...matched].map(([thing, track]) => ({ thing, track })))?.track);
       const before = samest(taps)?.track;
       const taken = new Set([...matched.values(), ...taps.map(({ track }) => track)]);
-      const free = tracks.filter((other) => !taken.has(other) && (other.inWhole || samePlace({ kind: other.kind, box: other.last }, one) || samePlace({ kind: other.kind, box: other.shown }, one)));
-      const track = known ?? before ?? matchBest([one], free).get(one) ?? add(one, true);
+      const [free] = tracks.flatMap((track) => {
+        const far = taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
+        return far === undefined ? [] : [{ track, far, same: Number(alike(track.kind, one.kind)) }];
+      }).sort((a, b) => b.same - a.same || a.far - b.far);
+      const track = known ?? before ?? free?.track ?? add(one, true);
       track.gone = 0;
+      track.crowded ||= [...seen, ...closer].some((other) => isThing(other) && !samePlace(other, one) && overlapGrown(other.box, one.box) > 0);
       if (!known && !before) taps.push({ thing: one, track });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
       if (place) place.track ??= track;

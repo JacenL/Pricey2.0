@@ -1,6 +1,6 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
-import { around, believed, decide, FAINT, isClear, needsCloserLook, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
+import { around, believed, decide, FAINT, inWhole, isClear, needsCloserLook, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 
 /** What the models do with one part of a picture, given as shares of it. */
 export type Models<Picture> = {
@@ -56,9 +56,12 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       if (!(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1)) return { result: "nothing" };
       const seen = await everything(picture);
       let tapped = decide(seen, at);
+      let closer: Seen[] = [];
       if (needsCloserLook(seen, at)) {
         const look = onPixels(around(at, picture.width, picture.height), picture);
-        tapped = decide(seen, at, look, settle(await models.find(picture, look), FAINT));
+        const found = settle(await models.find(picture, look), FAINT);
+        tapped = decide(seen, at, look, found);
+        closer = found.filter(isClear).map((one) => inWhole(one, look));
       }
       if (typeof tapped === "string") return { result: tapped };
 
@@ -66,7 +69,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const fingerprint = await models.print(picture, part);
       const crop = await models.cut(picture, part);
       const category = believed(tapped);
-      const thing = { id: following.idOf(tapped, seen.filter(isClear)), box: tapped.box };
+      const thing = { id: following.idOf(tapped, seen.filter(isClear), closer), box: tapped.box };
       return category ? { result: "item", thing: { ...thing, category }, crop, fingerprint } : { result: "ask", thing: { ...thing, category }, crop, fingerprint };
     },
   };
