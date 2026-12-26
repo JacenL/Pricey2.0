@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { categoryNames, webLink } from "@/catalogue/types";
+import { categoryNames, lookInput, webLink } from "@/catalogue/types";
 import type { Db } from "@/db/client";
 import { fingerprint, testDb } from "./test-db";
 
@@ -193,4 +193,79 @@ describe("fingerprints", () => {
     await db.query("delete from looks");
     expect(await db.query("select (select count(*)::int from prices) as prices, (select count(*)::int from fingerprints_models_1) as fingerprints")).toEqual([{ prices: 0, fingerprints: 0 }]);
   });
+});
+
+describe("round three database boundaries", () => {
+  it("preserves an ambiguous hyphen but recognises a split model code", async () => {
+    const keys = await db.query<{ plain: string; spaced: string; suffix: string; code: string; split: string }>("select name_key('Model O Wireless') as plain, name_key('Model O - Wireless') as spaced, name_key('Model O- Wireless') as suffix, name_key('X-T5') as code, name_key('X- T5') as split");
+    expect(keys[0]!.spaced).not.toBe(keys[0]!.plain);
+    expect(keys[0]!.suffix).not.toBe(keys[0]!.plain);
+    expect(keys[0]!.split).toBe(keys[0]!.code);
+  });
+
+  it("requires the Auto.dev provider for every link on inserts and updates", async () => {
+    const version = await addVersion(await addLook("Acme", "One"));
+    for (const url of ["https://auto.dev/", "https://AUTO.DEV/cars", "https://api.auto.dev/cars"]) {
+      await expect(addPrice(version, { source_url: url })).rejects.toThrow("check");
+      await expect(addPrice(version, { more_source_urls: [link, url] })).rejects.toThrow("check");
+    }
+    await addPrice(version, { source_url: "https://auto.dev/", provider: "auto.dev" });
+    await expect(db.query("update prices set provider = 'web'")).rejects.toThrow("check");
+    await db.query("delete from prices where provider = 'auto.dev'");
+    expect(await db.query("select id from prices")).toEqual([]);
+    await addPrice(version);
+    await expect(db.query("update prices set more_source_urls = array['https://auto.dev/']")).rejects.toThrow("check");
+  });
+
+  it("bounds dates to finite dates from 2000 through 9999", async () => {
+    const version = await addVersion(await addLook("Acme", "One"));
+    for (const priced_on of ["0001-01-01", "1999-12-31", "infinity", "-infinity", "10000-01-01"]) {
+      await expect(addPrice(version, { priced_on })).rejects.toThrow("check");
+    }
+    await addPrice(version, { priced_on: "2000-01-01" });
+  });
+});
+
+it("refuses punctuation-only names in the database too", async () => {
+  const look = await addLook("Acme", "One");
+  for (const name of ["-", "+", "(-)", "'", "///"]) {
+    await expect(addLook(name, "Two")).rejects.toThrow("check");
+    await expect(addLook("Acme", name)).rejects.toThrow("check");
+    await expect(db.query("insert into outside_twins (look_id, name, source_url) values ($1, $2, $3)", [look, name, link])).rejects.toThrow("check");
+  }
+});
+
+it("refuses credentials, ports, backslashes and controls before URL repair", async () => {
+  for (const url of ["https://@example.com/", "https://example.com:443/", "https://example.com/a\\b", "https://example.com/a\tb", "https://example.com/a\nb"]) {
+    expect(webLink.safeParse(url).success, url).toBe(false);
+    expect(await db.query("select is_web_link($1) as ok", [url])).toEqual([{ ok: false }]);
+  }
+});
+
+it("refuses two guide links on the same site in the database too", async () => {
+  const version = await addVersion(await addLook("Acme", "One"));
+  for (const [source_url, other] of [[link, link], [link, "https://www.example.com/"], ["https://abc.de/", "https://www.abc.de/"], ["https://a.example.co.uk/", "https://b.example.co.uk/"]]) {
+    await expect(addPrice(version, { basis: "guides", evidence_count: 2, high_cents: 12_000, source_url, more_source_urls: [other] })).rejects.toThrow("check");
+  }
+});
+
+it("returns similar names for checking without merging distinct looks", async () => {
+  const plain = await addLook("Acme", "Model O Wireless");
+  const suffix = await addLook("Acme", "Model O- Wireless");
+  const candidates = await db.query<{ look_id: number }>("select look_id from similar_looks('ACME', 'Model O - Wireless') order by look_id");
+  expect(candidates).toEqual([{ look_id: plain }, { look_id: suffix }]);
+  expect(await db.query("select look_id from similar_looks('Other', 'Model O - Wireless')")).toEqual([]);
+  expect(await db.query("select look_id from similar_looks('Acme', 'Galaxy S24+')")).toEqual([]);
+  expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 2 }]);
+});
+
+it("stores every kind of name the app accepts, and finds it again under other spellings", async () => {
+  for (const [maker, model, other] of [
+    ["be quiet!", "Dark Mount", "Be Quiet dark mount"], ["G.Skill", "Trident Z5", "g.skill trident-z5"], ["Acme", "Zelda: Tears", "ACME zelda tears"], ["Acme", "Prius (2023–2025)", "acme prius 2023-2025"],
+    ["Sony", "α7 IV", "SONY Α7 iv"], ["無印良品", "7 段", "無印良品 7段"], ["Сокол", "Zenit 3", "сокол zenit3"], ["Acme", "550", "acme 550"], ["Acme", "V4 75%", "acme v4 75%"], ["Citroën", "C3", "citroen C3"],
+  ] as const) {
+    expect(lookInput.safeParse({ category: "other", maker, model }).success, model).toBe(true);
+    const id = await addLook(maker, model);
+    expect(await db.query("select id from looks where maker_key || model_key = name_key($1)", [other]), other).toEqual([{ id }]);
+  }
 });

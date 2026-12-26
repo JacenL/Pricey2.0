@@ -9,25 +9,33 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 - **Nothing is marked "known" by hand.** The view `known_looks` works it out: checked name, a checked price on a checked version, and a fingerprint.
 - **Near twins** are products that look almost the same. A look's twins are `none` only after someone checked, `present` if any is recorded, and otherwise `unknown`. Unknown is treated like present: no instant answer.
 - A twin we have an entry for goes in `look_twins`, any other in `outside_twins`. A look with a recorded twin cannot be deleted, or the other one would seem safe. The cleanup of old discovered items must first turn the pair into an outside twin.
-- **Names** are compared by a key that ignores capitals, accents, spaces, brackets and hyphens inside words, but keeps what tells products apart: "S24+" is not "S24", and "Model O-" is not "Model O".
+- **Names** are compared by `name_key`. It ignores capitals, accents, trademark signs, brackets, commas, colons, spaces and hyphens inside words. It keeps what tells products apart: "S24+" is not "S24", "Model O-" is not "Model O", "2.5" is not "25".
+- **A hyphen with a space beside it** is closed up only in codes, where a digit comes right before it or in the next word: "WH- 1000XM5" is "WH-1000XM5". Between plain words it stays, because it may belong to the name: "Model O - Wireless" is not "Model O Wireless". When it is unclear we prefer two entries to one, because a wrongly joined product shows a wrong price.
+- `similar_looks(maker, model)` lists saved names that differ only in hyphens. Every tool that adds items must show that list to the person who confirms the name, and must never join entries by itself. It does not know that "HP" is "Hewlett-Packard".
 - **One fingerprint table for each model release** (`fingerprints_models_1`), so numbers from different models can never be compared (S5.6). A new release adds a table and changes the view.
 - **Reference pictures** are links with a check code and size. The pictures are not stored (0003).
-- Each price names its provider, so all of Auto.dev's can be deleted at once (0003).
+- **Auto.dev:** a price with any link to auto.dev must name `auto.dev` as its provider, so all of its prices can be deleted at once (0003). The app and the database both check every link. A price worked out from Auto.dev data but linked elsewhere must be tagged by whoever imports it. No link can show that.
+- **Price dates** run from 2000 to today. That is the day of the price, not the age of the item. The database only knows the lower limit.
+- **Links** are https with a normal domain: no sign-in part, port, backslash or invisible character. Two price guides must be two different sites. Both layers compare the last part of the host name and know common double endings such as `co.uk`. Whether two sites have different owners is for a person to check.
+
+## What a name may look like (S5.5)
+Every maker, model and version must pass `lookInput` and `versionInput` before it is searched or saved, also when items are added in bulk. The app promises:
+
+1. **Only known fields.** A version has only the fields of its category. Storage, memory, mobile data, layout, material, size, year and mileage come from fixed lists or have fixed units. A watch reference is one code. Something that does not fit is left out, and the version is not known.
+2. **Only the shape of a name.** Maker, model, chip, switches, edition, lens, colourway and trim are a few words of letters, digits and the marks products use. Brackets hold words or years. A maker has a letter, and several numbers without any letter are not a name.
+3. **Never these:** email and web addresses, ten or more digits in a row (also with spaces, dots, hyphens or brackets between them), a social security number, a PO box, a house number followed within three words by a street word, and sentences that start like an instruction.
+
+**What it cannot see:** a person's name, a short number, a street without a street word ("5 Example Mews"), or an instruction in unusual words. They can look exactly like a product. It also refuses a few real names. When one turns up, add it to the tests and widen the shape. Never go around the check.
+
+So this is the second line of defence. The first is in 0002: the picture step can only fill in maker, model and version, a person confirms them before anything is searched or saved (S3.3), the search treats them as data, and links come only from search results.
 
 ## What only the app checks
-Every name, version and price must pass `lookInput`, `versionInput` and `priceInput` before it is saved. The database checks again what it can, but it does not know:
-- which prices are sensible and which version fields exist for a category, that an amount was stated in dollars, or that a date is not in the future
-- whether two price guides are really two different sites
-- phone numbers, street addresses, invisible characters and sentences that read like instructions. In names it refuses only email and web addresses.
-
-**These filters catch the obvious cases of S5.5, not all of them.** No list of words can recognise a person's name or every instruction. The real protection is in the paid steps (0002): the picture step can only fill in maker, model and version, a person confirms them (S3.3), the search step treats them as data, and links come only from search results.
-
-Two spellings such as "HP" and "Hewlett-Packard" stay two names. Whoever adds items checks for that.
+The database refuses email and web addresses, names without a letter or digit, and version values that are not text. It does not know the shapes above, which prices are sensible or which version fields exist for a category, that an amount was stated in dollars, or that a date is in the future. Neither layer can tell whether the evidence behind a price is true.
 
 ## Copies
 - `production` is for the real site. `dev` is for building and trying things out.
 - `scripts/migrate.mjs` changes a copy only when it is named, `.env.local` points at it, and the database itself says it is that copy. Try a migration on `dev` first.
-- Never edit, rename or remove a migration that was applied. The script refuses to run then. Add a new one.
+- Never edit, rename or remove a migration that was applied. Add a new one with a higher number. The script checks the whole history first, then applies everything that is missing as one step, so a failure changes nothing.
 - On a Mac the tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is newer than Neon's and does one thing at a time. On GitHub the same tests run against a real server with Neon's version, where many tries can arrive at the same moment.
 
 ## Later parts
