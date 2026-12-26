@@ -88,11 +88,12 @@ export function startFollowing() {
 
   /**
    * Which thing is which track. Looks and taps both decide it here, so they give one thing the same number. In the
-   * very same picture as last time nothing has moved, so there the answer stays.
+   * very same picture as last time nothing has moved, so there the answer stays. A tap is on a picture people saw, so it
+   * never moves anything on. The next look may be a new picture that only seems the same.
    */
-  function match(things: Seen[]): Map<Seen, Track> {
+  function match(things: Seen[], next = false): Map<Seen, Track> {
     if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
-      const swapped = crossed(things);
+      const swapped = next && crossed(things);
       if (swapped) return swapped;
       return new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
     }
@@ -197,7 +198,7 @@ export function startFollowing() {
     follow(seen: Seen[]): Thing[] {
       const things = followed(seen);
       const never = seen.filter((one) => !isThing(one));
-      const matched = match(things);
+      const matched = match(things, true);
       for (const [thing, track] of matched) take(track, thing);
       const found = new Set(matched.values());
       tracks = tracks.filter((track) => {

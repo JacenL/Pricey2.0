@@ -317,6 +317,13 @@ describe("deciding a tap", () => {
     expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Oven", boxAt(0.5625, 0.5, 0.25))])).toBe(fridge);
   });
 
+  it("does not send an unsure small thing when the closer look sees two big things there", () => {
+    const watch = seen("Watch", boxAt(0.5, 0.5, 0.2), 0.35);
+    const two = [seen("Bicycle", boxAt(0.4375, 0.5, 0.25)), seen("Stroller", boxAt(0.5625, 0.5, 0.25))];
+    expect(needsCloserLook([watch], at)).toBe(true);
+    expect(decide([watch], at, look, two)).toBe("closer");
+  });
+
   it("can tell again once the finger is clearly nearer to one of them", () => {
     const [cup, bottle] = [seen("Cup", boxAt(0.4375, 0.5, 0.25)), seen("Bottle", boxAt(0.5625, 0.5, 0.25))];
     // The difference is twice the way from the middle, in boxes of 0.25 wide: 0.08 and 0.12 of a box.

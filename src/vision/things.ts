@@ -222,7 +222,7 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     return found && theirs(found) ? inWhole(found) : "nothing";
   }
   // Two parts of the big thing itself are no tie.
-  if (unclear.length && !(hit && unclear.every(({ kind }) => isBig(kind)))) return "closer";
+  if (unclear.length && !(hit && isBig(hit.kind) && unclear.every(({ kind }) => isBig(kind)))) return "closer";
   if (hit) {
     // Something small on or in front of something big. When we cannot tell what, the big thing is not sent without asking.
     const unsure = { ...hit, doubt: true };

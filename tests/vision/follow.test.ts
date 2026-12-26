@@ -390,6 +390,19 @@ describe("following", () => {
     }
   });
 
+  it("gives a tap on the last picture the number the look just gave, also when two things of one kind are about to cross", () => {
+    for (const steps of [3, 4, 5]) {
+      const { follow, idOf } = startFollowing();
+      const cups = (step: number) => [seen("Cup", boxAt(0.0625 + 0.125 * step, 0.5, 0.125)), seen("Cup", boxAt(0.9375 - 0.125 * step, 0.5, 0.125))];
+      let things = follow(cups(0));
+      for (let step = 1; step <= steps; step++) things = follow(cups(step));
+      for (const cup of cups(steps)) {
+        const near = [...things].sort((a, b) => Math.abs(middle(a.box).x - middle(cup.box).x) - Math.abs(middle(b.box).x - middle(cup.box).x))[0]!;
+        expect(idOf(cup, cups(steps))).toBe(near.id);
+      }
+    }
+  });
+
   it("keeps every number when a picture comes twice after the camera moved", () => {
     for (const pace of [0, 0.005, 0.01, 0.02]) {
       const { follow } = startFollowing();
