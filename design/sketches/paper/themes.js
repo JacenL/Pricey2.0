@@ -49,7 +49,4 @@
       wallShade: "#66776F",
     },
   ];
-
-  // The camera picture is not part of a theme: this is its own dark, below its edge.
-  globalThis.PriceyShade = "#131417";
 })();

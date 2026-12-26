@@ -378,7 +378,6 @@
         const pinch = (grip.moved ? 1 : -0.35) * cos;
         const buckle = clamp((grip.y0 - grip.y) * 0.25, 0, 60) * cos;
         bend.forEach((b, i) => (b.to = b.rest + pinch * share(i, u, v) * [26, 10, 34, 46, 46, 0][i] + (i === 0 ? -buckle : 0)));
-        if (dy > 0) hole.y += 0;
       } else {
         for (const b of bend) b.to = b.rest;
       }
@@ -489,8 +488,7 @@
       hole.x = hole.px = from.x + (width / 2 - from.x) * m;
       hole.y = hole.py = from.y + (height * 0.42 - from.y) * m;
       hole.z = hole.pz = 0;
-      const roll = (low.x - low.px) * 0;
-      low.x = low.px = hole.x + roll;
+      low.x = low.px = hole.x;
       low.y = low.py = hole.y + weightAt();
       low.z = low.pz = 0;
       yaw.v += (0 - yaw.v) * 0.05;
@@ -901,7 +899,9 @@
         if (g && !g.moved && !cancelled) act(home(slip.says).act);
       } else if (was.on === "mini") {
         if (!cancelled) wear(was.mini, x < width * 0.8 ? 1 : -1);
-      } else if (!was.moved && !cancelled) {
+      } else if (was.moved) {
+        if (mode === "looking") goTo(lookFrame());
+      } else if (!cancelled) {
         if (mode === "opening") startLooking(true);
         if (mode === "looking") {
           const id = thingAt(x, y);
@@ -981,7 +981,7 @@
         const pushed = m.x ? clamp((vx - m.vx) / dt, -9000, 9000) : 0;
         m.vx = vx;
         m.x = x;
-        m.y = top + 16 * 0;
+        m.y = top;
         const reach = Math.max(40, m.long.v + 34);
         m.speed += (-(GRAVITY * 0.55 * Math.sin(m.swing)) / reach - (pushed * 0.12) / reach - m.speed * 1.7) * dt;
         m.swing += m.speed * dt;
@@ -1128,7 +1128,7 @@
     }
 
     // ---- drawing ----
-    function drawMinis(p) {
+    function drawMinis(p, knot) {
       if (minis.every((m) => m.long.v < -MINI.high)) return;
       const y = (torn ? LONG : H - HOLE) - 16;
       minis.forEach((m, i) => {
@@ -1138,11 +1138,13 @@
         const top = add(p.o, p.Y, y * p.s);
         const colors = paints[i];
         const cy = Math.cos(m.yaw.v), sy = Math.sin(m.yaw.v);
-        const Y = [-s, c, 0], X0 = [c, s, 0];
+        const Y = [s, c, 0], X0 = [c, -s, 0];
         const X = [X0[0] * cy, X0[1] * cy, -sy], N = [X0[0] * sy, X0[1] * sy, cy];
         const rootX = hx - Math.max(0, m.long.v) * Math.sin(m.swing);
         P.shape(m.mesh, (x, yy) => risen(m.bend, x / MINI.half, yy / (MINI.high - MINI.hole)), { o: [hx, hy, 0], X, Y, N, s: 1 }, { shiftY: MINI.hole, surface: -9 });
-        P.drawTwine([[rootX, top[1]], [(rootX + hx) / 2 + s * 5, (top[1] + hy) / 2], [hx - 1, hy + 1]], 2.1, colors.twine, { shadow: 0.2, shift: [3, 5] });
+        // Every string runs up behind the tag to the one knot. That shows while the tag turns.
+        P.drawTwine([knot, [knot[0] + (rootX - knot[0]) * 0.62, knot[1] + (top[1] - knot[1]) * 0.5], [rootX, top[1]]], 2.1, colors.twine, { shadow: 0.2, shift: [3, 5] });
+        P.drawTwine([[rootX, top[1]], [hx - 1, hy + 1]], 2.1, colors.twine, { shadow: 0.2, shift: [3, 5] });
         P.drawShadow(m.mesh, miniForm, { size: 1, strength: 0.42 });
         if (!m.print) {
           const name = { x: MINI.half, y: 50, size: 12.5, bold: true, centre: true, text: themes[i].name, width: 40 };
@@ -1150,7 +1152,7 @@
         }
         const open = clamp(m.open.v, 0, 1);
         P.drawSheet(m.mesh, miniForm, colors, [m.print, null], { front: true, thick: 0.7, face: { x: 0, y: 26, size: 0.52, open, lookX: 0, lookY: 0, wide: 0, glad: 0 } });
-        P.drawTwine([[hx - 0.4, hy + 1.5], [hx + 0.6, hy - 5], [hx + 0.3, hy - MINI.hole - 3]], 2.1, colors.twine);
+        P.drawTwine([[hx - 0.4, hy + 1.5], [hx + 0.6 - s * 5, hy - c * 5], [hx + 0.3 - s * (MINI.hole + 3), hy - c * (MINI.hole + 3)]], 2.1, colors.twine);
       });
     }
 
@@ -1168,7 +1170,7 @@
       const slipping = through ? -height * 1.5 * through * through * 6 : 0;
       for (const q of line) q[1] += slipping;
       const [kx, ky] = [line[LINKS][0], line[LINKS][1]];
-      drawMinis(p);
+      drawMinis(p, [kx, ky]);
 
       const surface = mode === "hello" || mode === "opening" ? -34 : -24;
       const tearing = !torn && tear.p > 0;

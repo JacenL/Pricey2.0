@@ -134,14 +134,14 @@
         items.push(text(329, 17, thing.picked ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
         const at = end + 0.45;
         if (!range) items.push({ line: `M${LEFT + 2} 256 C${LEFT + 80} 253 ${LEFT + 184} 252.5 ${RIGHT} 253`, w: 4.6, at: end + 0.2, long: 0.15, accent: true, seed: 9 });
-        items.push({ line: `M${LEFT} 353 L${RIGHT} 352`, w: 1.6, at, long: 0.2, seed: 5 });
+        items.push({ line: `M${LEFT} 371 L${RIGHT} 370`, w: 1.6, at, long: 0.2, seed: 5 });
         thing.versions.forEach(([label], i) => {
           const x = LEFT + 36 + i * 96;
           const on = thing.picked === i;
-          items.push({ line: `M${x} ${on ? 342 : 346} L${x} ${on ? 363 : 359}`, w: on ? 6 : 2, at: on ? 0 : at + 0.05 + i * 0.07, long: 0.04, seed: i, accent: on });
-          items.push({ tag: "button", bold: true, accent: true, pressed: on, x, y: 382, size: 17, text: label, centre: true, act: `version:${i}`, reach: [90, 56], at: at + 0.08 + i * 0.07, long: 0.07 });
+          items.push({ line: `M${x} ${on ? 360 : 364} L${x} ${on ? 381 : 377}`, w: on ? 6 : 2, at: on ? 0 : at + 0.05 + i * 0.07, long: 0.04, seed: i, accent: on });
+          items.push({ tag: "button", bold: true, accent: true, pressed: on, x, y: 402, size: 17.5, text: label, centre: true, act: `version:${i}`, reach: [90, 56], at: at + 0.08 + i * 0.07, long: 0.07 });
         });
-        items.push(link(415, 17.5, "Details", "details", { at: at + 0.34, long: 0.1 }));
+        items.push(link(329, 17.5, "Details", "details", { x: RIGHT - 27, centre: true, at: at + 0.34, long: 0.1 }));
       } else {
         const wide = Math.min(264, (128 * globalThis.PriceyPencil.widthOf(thing.price)) / 100);
         items.push({ line: `M${LEFT + 2} 257 C${LEFT + wide * 0.3} 254 ${LEFT + wide * 0.7} 253.5 ${LEFT + wide} 254`, w: 4.6, at: end + 0.26, long: 0.15, accent: true, seed: 9 });

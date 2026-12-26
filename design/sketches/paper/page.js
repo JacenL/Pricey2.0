@@ -117,6 +117,8 @@
     requestAnimationFrame(frame);
   }
 
+  if (ask.has("cost")) addEventListener("error", (event) => (stage.dataset.error = `${event.message} ${event.lineno} ${event.error?.stack}`));
+
   // ---- touch ----
   const at = (event) => {
     const r = stage.getBoundingClientRect();
@@ -224,11 +226,27 @@
       narrowed: [...start, `pick:${unsure}`, 4, "version:1"],
       details: [...start, `pick:${ask.get("thing") || one}`, 3, "details"],
       wrong: [...start, `pick:${one}`, 3, "details", 2, "wrong"],
+      // A finger that holds a corner, turns the tag over, or changes the paper.
+      lifted: [...start, `pick:${one}`, 3, [260, 600], [330, 520]],
+      pushed: [...start, `pick:${one}`, 3, [200, 610], [205, 500]],
+      turning: [...start, `pick:${one}`, 3, [270, 560], [195, 560]],
+      theme: [2, "theme:1"],
       thanks: [...start, `pick:${one}`, 3, "details", 2, "wrong", 2, "none"],
     };
+    let held = null;
     for (const part of stills[still] || [2]) {
       if (typeof part === "number") wait(part);
-      else scene.act(part);
+      else if (typeof part === "string") scene.act(part);
+      else if (held) {
+        for (let i = 1; i <= 20; i++) {
+          scene.drag(held[0] + ((part[0] - held[0]) * i) / 20, held[1] + ((part[1] - held[1]) * i) / 20);
+          wait(0.02);
+        }
+      } else {
+        held = part;
+        scene.down(...part);
+        wait(0.05);
+      }
     }
     wait(Number(stillAt || 0));
     scene.moved();
