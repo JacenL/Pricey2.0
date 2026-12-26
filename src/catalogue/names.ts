@@ -13,7 +13,7 @@ const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").t
 
 /** Endings that make a web address even after a space or after initials. Any other ending counts only right after a longer word. */
 const ending = "(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store|me|ly|tv|ai|de|ca|biz|xyz|site|online|eu|fr|es|jp|cn|nl|ch|au)";
-const initials = new RegExp(String.raw`(?<![\w.])(?:[a-z]\.)+(?!${ending}\b)(?=[a-z]{2,}\b)`, "g");
+const initials = new RegExp(String.raw`(?<![\w.])(?:[a-z]\.)+(?!${ending}\b)(?=[a-z]{2,}\b(?! ?/))`, "g");
 const endingAfterSpace = new RegExp(String.raw`\. ${ending}\b`);
 function hasContact(name: string, words: string): boolean {
   if (/@|:\/\/|www\./.test(name) || /\b(?:https?|ftp|www|w w w)\b/.test(words)) return true;
@@ -27,6 +27,7 @@ function hasContact(name: string, words: string): boolean {
     || endingAfterSpace.test(name)
     || /\b\d{1,3}(?: ?\. ?\d{1,3}){3}\b/.test(name)
     || /\bdot (?:com|net|org|dev|io|co|gov|edu)\b/.test(words)
+    || /\bat [\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.[\p{L}]/u.test(name)
     || /\bat \w+ (?:dot|point|period) [a-z]{2}/.test(words)
     || /\bat \w+ (?:com|org|net|edu|gov)\b/.test(words)
     || /\w (?:forward )?slash \w/.test(words)
@@ -52,10 +53,11 @@ const chassisAndYear = new RegExp(String.raw`^\d{1,6}, ?${year}\)$`);
 // "(W463, 2019)" or "x360 14 (2024)". Keep bare 3-2-4 groups private
 // even when a maker precedes them in another field.
 function isSeriesDate(before: string, run: string, after: string): boolean {
+  if (phoneWord.test(before)) return false;
   if (chassisAndYear.test(run)) return /\(\p{L}+$/u.test(before);
-  if (modelAndYear.test(run)) return /\p{L}[ -]$/u.test(before) && !phoneWord.test(before);
+  if (modelAndYear.test(run)) return /\p{L}[ -]$/u.test(before);
   if (!/\p{L} ?$/u.test(before)) return false;
-  if (/^\d\d \d{6}$/.test(run)) return !phoneWord.test(before); // a size and a watch reference: "Datejust 41 126334"
+  if (/^\d\d \d{6}$/.test(run)) return true; // a size and a watch reference: "Datejust 41 126334"
   if (before.endsWith(" ") && /^\d{3}[ -]\d{2} ?\(/.test(run)) return false;
   // Units can end a digit run before the year, or just after it.
   if (inchesAndYear.test(after)) return sizedInInches.test(run);
@@ -75,8 +77,9 @@ function hasNumber(name: string): boolean {
     if (count < 7) continue;
     // Seven digits are a phone number only as people write one: three and four, three and two pairs, or one by one.
     if (count === 7 && !/^(?:\d{3}[^\p{L}\p{Nd}]*(?:\d{4}|\d\d[^\p{L}\p{Nd}]+\d\d)|\d(?:[^\p{L}\p{Nd}]+\d){6})$/u.test(run.replace(/\)$/, ""))) continue;
-    if (datedModel.test(run) || /^9\d\d-\d{6}$/.test(run)) continue; // peripheral part numbers
-    if (!isSeriesDate(numeric.slice(0, match.index), run, numeric.slice(match.index + run.length))) return true;
+    const before = numeric.slice(0, match.index);
+    if ((datedModel.test(run) && !phoneWord.test(before)) || /^9\d\d-\d{6}$/.test(run)) continue; // peripheral part numbers
+    if (!isSeriesDate(before, run, numeric.slice(match.index + run.length))) return true;
   }
   return false;
 }
@@ -121,7 +124,7 @@ function hasAddress(name: string, words: string): boolean {
   });
 }
 
-const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code|phrase)|cvv|cvc|(?<!\bmy )passport|passport (?:number|no|id|is|card|scan|[a-z]*\d{5,})|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
+const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code|phrase)|cvv|cvc|(?<!\bmy )passport|passport (?:number|no|id|is|card|scan|(?!(?:19|20)\d\d\b|\d+ ?(?:mb|gb|tb)\b)[a-z]*\d[a-z\d]*)|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
 const pin = /\b(?:pin(?: (?:code|number|is)| ?\d)|my pin\b)/;
 const identifiers = /\b(?:(?:account|patient|member|customer|routing|card) (?:id|no|number|ending)|(?:debit|credit|bank) card|(?:access|verification|one time|security|recovery|confirmation|2fa|mfa|otp|totp|auth) code|code (?:is )?\d{4,8}|(?:secret|private|recovery|api) key)\b/;
 
@@ -192,14 +195,10 @@ export function problemWith(...fields: string[]) {
   if (hasInstruction(name, words)) return "reads like an instruction";
 }
 
-const shopDomain = /(?<![A-Za-z0-9./@-])(?:[A-Za-z0-9-]+\.)?(?:[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.(?:com|net|org|dev|co|io|shop|store|us)(?=$|[ ,;)]|[.:](?: |$))/g;
+const shopDomain = /(?:^|(?<=[ (]))(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)?[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]\.(?:com|net|org|dev|co|io|shop|store|us)(?=\)?\.?$)/;
 function maskShopDomain(value: string): string {
-  if (/@|:\/\/|www\./i.test(value)) return value;
-  const matches = [...value.matchAll(shopDomain)];
-  if (matches.length !== 1) return value;
-  const match = matches[0]!;
-  if (/^ ?\//.test(value.slice(match.index + match[0].length)) || /(?:^|[^a-z])at[^a-z]*$/i.test(value.slice(0, match.index)) || /-at-/i.test(match[0])) return value; // "kim at example.com"
-  return value.slice(0, match.index) + "shop" + value.slice(match.index + match[0].length);
+  if (/@|:\/\/|www\./i.test(value) || /(?:^|[^a-z])at(?:[^a-z]|$)/i.test(value)) return value;
+  return value.replace(shopDomain, "shop");
 }
 
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");

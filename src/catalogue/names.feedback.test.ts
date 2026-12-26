@@ -436,3 +436,122 @@ describe("private texts close to those products", () => {
     expect(credit(80).safeParse(line).success).toBe(false);
   });
 });
+
+describe("round 6: review gaps", () => {
+  describe("shop domains in credits", () => {
+    it.each([
+      "Auto.dev",
+      "Cars.com",
+      "Listing data by Auto.dev",
+      "Photo (Auto.dev)",
+      "Photo (Auto.dev).",
+      "Prices from Auto.dev.",
+      "Catalog data by shop.cars.com",
+      "Data via m.walmart.com",
+    ])("accepts %s", (line) => {
+      expect(credit(80).safeParse(line).success).toBe(true);
+    });
+
+    it.each([
+      "kim-at.example.com",
+      "kim.at-example.com",
+      "foo at-bar.com",
+      "at.example.com",
+      "Auto.dev ?q=1",
+      "Auto.dev #top",
+      "Auto.dev: 8080",
+      "Auto.dev, /cars",
+      "example.com; /a",
+      "at-home.com",
+      "foo_at.example.com",
+      "foo.at.example.com",
+      "foo(at).example.com",
+      "Auto.dev (beta)",
+      "Auto.dev [sale]",
+      "Auto.dev info",
+      "www.auto.dev",
+      "https://auto.dev",
+      "foo@auto.dev",
+      "Auto.dev and Cars.com",
+      "a.b.cars.com",
+      "example.com?q=1",
+      "example.com#top",
+      "example.com:8080",
+    ])("refuses %s", (line) => {
+      expect(credit(80).safeParse(line).success).toBe(false);
+    });
+  });
+
+  describe("my passport", () => {
+    it.each([
+      "my passport 1234",
+      "my passport 0000",
+      "my passport A1234",
+      "my passport 5",
+      "my passport 12a",
+      "my passport 2019a",
+      "my passport 1899",
+      "my passport 2100",
+      "my passport AB12",
+      "my passport 2tbx",
+    ])("refuses %s", (line) => {
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+
+    it.each([
+      "WD My Passport 2 TB",
+      "WD My Passport 4TB",
+      "WD My Passport (2019)",
+      "WD My Passport Ultra 2 TB",
+      "WD My Passport 500 GB",
+      "WD My Passport 1999",
+      "WD My Passport 2099",
+    ])("accepts %s", (line) => {
+      expect(photo.safeParse(line).success).toBe(true);
+    });
+  });
+
+  describe("phone words before series dates", () => {
+    it.each([
+      "Phone 12 3456 (2023)",
+      "Call 12 3456 (2023)",
+      "Call 15 9530 (2023)",
+      "Text 14 7420 (2022)",
+      "Tel 13 9310 (2021)",
+      "Dial 360 14 (2024)",
+      "Fax 1234 (2020)",
+      "Reach 15 9530 (2023)",
+      "SMS 12 3456 (2023)",
+      "Mobile 12 3456 (2023)",
+    ])("refuses %s", (line) => {
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+
+    it("still accepts Dell XPS 15 9530 (2023)", () => {
+      expect(photo.safeParse("Dell XPS 15 9530 (2023)").success).toBe(true);
+    });
+  });
+
+  describe("initials and at before dotted names", () => {
+    it.each([
+      "g.skill/evil",
+      "j.crew/sale",
+      "foo at g.skill",
+      "l.l.bean/promo",
+      "j.crew / sale",
+      "g.skill / download",
+      "reach at j.crew",
+      "info at l.l.bean",
+      "user at example.invalid",
+      "contact at a.b.invalid",
+    ])("refuses %s", (line) => {
+      expect(problemWith(line)).toBeDefined();
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+
+    it.each(["G.Skill", "J.Crew", "L.L.Bean"])("still accepts %s", (line) => {
+      expect(problemWith(line)).toBeUndefined();
+      expect(photo.safeParse(line).success).toBe(true);
+    });
+  });
+});
