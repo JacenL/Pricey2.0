@@ -133,6 +133,8 @@ function hasAddress(name: string, words: string): boolean {
   return tokens.some((token, i) => {
     const house = token[0];
     if (!/^\d+[a-z]?$/.test(house)) return false;
+    // The 0 of "Elite 2.0 Commander RD-6" is no house number.
+    if (/\d[.]$/.test(name.slice(0, token.index))) return false;
     // Longer numbers are product numbers: "Sesame Street 21324". Count digits only so "1234b" is still four.
     const before = tokens[i - 1]?.[0];
     const isYear = /^(?:19|20)\d\d$/.test(house);
@@ -141,12 +143,17 @@ function hasAddress(name: string, words: string): boolean {
       || (before === "road" && tokens[i - 2]?.[0] === "pilot")
       || (before === "street" && tokens[i - 2]?.[0] === "davidson" && tokens[i - 3]?.[0] === "harley") // "Garmin Drive 52", "Harley-Davidson Street 750"
       || (!!before && productStreet.test(before) && productAfterStreet.test(tokens[i + 1]?.[0] ?? "")); // "Michelin Road 6 Tires"
-    if (i > 1 && before && streetBefore.test(before) && house.replace(/\D/g, "").length <= 4 && !isYear && !isBrandOrCapacity) return true;
+    // "RD-6" is a part number, "Sample Rd 6" an address.
+    const joined = name[token.index - 1] === "-";
+    if (i > 1 && before && !joined && streetBefore.test(before) && house.replace(/\D/g, "").length <= 4 && !isYear && !isBrandOrCapacity) return true;
     const atLead = addressLead.test(name.slice(0, token.index));
     // "2024 Bronco Big Bend", "5G Home Gateway" and LEGO's "21325 Medieval Village" look like an address, so a year, a unit or
     // a long number is no plain house number.
     const plain = !isYear && /^\d{1,4}[a-c]?$/.test(house);
-    if (atLead && plain && directStreet.test(name.slice(token.index + house.length).trimStart())) return true;
+    const behind = name.slice(token.index + house.length);
+    // A long house number needs a town or a ZIP code behind it.
+    const long = /^\d{5}[a-c]?$/.test(house) && /, *\p{L}|\b[a-z]{2} \d{5}\b/u.test(behind);
+    if (atLead && (plain || long) && directStreet.test(behind.trimStart())) return true;
     // A house number, one to three words (each containing a letter), then a street suffix, even
     // without a comma before the town. Keep "2 TB Portable Hard Drive",
     // "4 Wheel Drive", "Air Jordan 1 Centre Court" and "Air Jordan 13 Retro Court Purple".
