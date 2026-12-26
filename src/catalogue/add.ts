@@ -9,7 +9,7 @@ export type Report = { added: string[]; refreshed: string[]; checked: string[]; 
 type ParsedVersion = { label: string; details: VersionDetails; json: string; prices: PriceInput[]; wrong: boolean };
 type ParsedPicture = { url: string; credit?: string; sha256: string; width: number; height: number; vector: string };
 type ParsedName = { words: string; vector: string };
-type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
+type ParsedTwin = { maker: string; model: string; sourceUrl?: string; linkWrong?: boolean };
 type ParsedItem = {
   label: string; look: LookInput; different: string[]; versions: ParsedVersion[];
   pictures: ParsedPicture[]; hasPictures: boolean; twins: ParsedTwin[] | null; wrongPictures: string[]; name: ParsedName | null;
@@ -85,12 +85,12 @@ const isStaleError = (error: unknown) =>
 
 const stateParams = (maker: string, model: string, shas: string[], twins: ParsedTwin[]) => [maker, model, shas, JSON.stringify(twins)];
 
-/** Runs the steps only if nothing the decisions rest on has changed since \`hash\` was read. */
-async function runGuarded(db: WritingDb, state: unknown[], hash: string, steps: Step[]) {
+/** Runs the steps only if nothing the decisions rest on has changed since each \`hash\` was read. */
+async function runGuarded(db: WritingDb, checks: { state: unknown[]; hash: string }[], steps: Step[]) {
   try {
     await db.together([
       ["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]],
-      [`select 1 / count(*) as ok from (${STATE_SQL}) s where s.hash = $5`, [...state, hash]],
+      ...checks.map(({ state, hash }): Step => [`select 1 / count(*) as ok from (${STATE_SQL}) s where s.hash = $5`, [...state, hash]]),
       ...steps,
     ]);
   } catch (error) {
@@ -198,21 +198,7 @@ function printProblem(numbers: unknown): string | undefined {
 const isCategoryPriceRange = (issue: z.core.$ZodIssue) =>
   issue.path.length === 1 && issue.path[0] === "lowCents" && issue.message.startsWith("is not sensible for a ");
 
-/** Which fields a whole-price rule in `priceInput` depends on. */
-function priceRuleDeps(issue: z.core.$ZodIssue): string[] {
-  const field = issue.path[0];
-  if (field === "highCents" && issue.message === "is below the low price") return ["lowCents", "highCents"];
-  if (field === "lowCents" && issue.message.startsWith("is not sensible for a ")) return ["lowCents", "highCents"];
-  if (field === "pricedOn" && issue.message === "is in the future") return ["pricedOn"];
-  if (field === "provider" && issue.message.startsWith("Auto.dev")) return ["provider", "sourceUrl", "moreSourceUrls"];
-  if (field === "basis" && issue.message.startsWith("new prices come from shops")) return ["condition", "basis"];
-  if (field === "evidenceCount" && issue.message === "needs five sellers") return ["basis", "evidenceCount"];
-  if (field === "evidenceCount" && issue.message.startsWith("needs two independent price guides")) return ["basis", "evidenceCount", "sourceUrl", "moreSourceUrls"];
-  if (field === "highCents" && issue.message.startsWith("is more than 20% above")) return ["basis", "lowCents", "highCents"];
-  return [];
-}
-
-/** Collects every issue on a price, including whole-price rules on untouched fields when other fields are unreadable. */
+/** Collects every issue on a price, keeping only whole-price rule problems that hold for every candidate value of unreadable fields. */
 function parsePriceWithAllIssues(
   parsePrice: ReturnType<typeof priceInput>,
   rawPrice: unknown,
@@ -225,27 +211,57 @@ function parsePriceWithAllIssues(
   const allIssues = [...pRes.error.issues];
   if (typeof rawPrice === "object" && rawPrice !== null && !Array.isArray(rawPrice)) {
     const badFields = new Set(pRes.error.issues.map((i) => i.path[0]).filter((k): k is string => typeof k === "string"));
-    const patched: Record<string, unknown> = { ...(rawPrice as Record<string, unknown>) };
+    const base: Record<string, unknown> = { ...(rawPrice as Record<string, unknown>) };
     for (const issue of pRes.error.issues) {
-      if (issue.code === "unrecognized_keys") for (const key of issue.keys) delete patched[key];
+      if (issue.code === "unrecognized_keys") for (const key of issue.keys) delete base[key];
     }
-    const leastCents = categories[category].dollars[0] * 100;
-    const fallbacks: Record<string, unknown> = {
-      condition: "used", currency: "USD", lowCents: leastCents, highCents: leastCents,
-      basis: "listings", evidenceCount: 5, sourceUrl: "https://example.com/", sourceName: "Source",
-      moreSourceUrls: [], provider: "web", pricedOn: today,
+    if (badFields.has("sourceCredit")) delete base.sourceCredit;
+    if (badFields.has("currency")) base.currency = "USD";
+    if (badFields.has("sourceName")) base.sourceName = "Source";
+    const [least, most] = categories[category].dollars;
+    const leastCents = least * 100;
+    const mostCents = most * 100;
+    const positiveInt = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value > 0;
+    const candidates: Record<string, unknown[]> = {
+      condition: ["new", "used"],
+      basis: ["retail", "listings", "guides"],
+      evidenceCount: [1, 2, 5, 1000],
+      sourceUrl: ["https://site-a.example/", "https://site-b.example/", "https://api.auto.dev/"],
+      moreSourceUrls: [[], ["https://site-c.example/", "https://site-d.example/"]],
+      provider: ["web", "auto.dev"],
+      lowCents: [...new Set([leastCents, mostCents, ...(positiveInt(base.highCents) ? [base.highCents] : [])])],
+      highCents: [...new Set([leastCents, mostCents, ...(positiveInt(base.lowCents) ? [base.lowCents] : [])])],
+      pricedOn: [today],
     };
-    for (const field of badFields) {
-      if (field === "sourceCredit") delete patched[field];
-      else if (field in fallbacks) patched[field] = fallbacks[field];
-    }
-    const pRes2 = parsePrice.safeParse(patched);
-    if (!pRes2.success) {
-      const seen = new Set(allIssues.map((i) => `${i.path.join(".")}\0${i.message}`));
-      for (const issue of pRes2.error.issues) {
-        const deps = priceRuleDeps(issue);
-        const key = `${issue.path.join(".")}\0${issue.message}`;
-        if (deps.length > 0 && deps.every((d) => !badFields.has(d)) && !seen.has(key)) {
+    const varying = Object.keys(candidates).filter((field) => badFields.has(field));
+    const issueKey = (issue: z.core.$ZodIssue) => `${issue.path.join(".")}\0${issue.message}`;
+    let common: Map<string, z.core.$ZodIssue> | undefined;
+    const attempt: Record<string, unknown> = { ...base };
+    const walk = (i: number) => {
+      if (common?.size === 0) return;
+      if (i === varying.length) {
+        const res = parsePrice.safeParse(attempt);
+        const found = res.success ? [] : res.error.issues.filter((issue) => knownCategory || !isCategoryPriceRange(issue));
+        if (!common) {
+          common = new Map(found.map((issue) => [issueKey(issue), issue]));
+        } else {
+          const keys = new Set(found.map(issueKey));
+          for (const key of common.keys()) if (!keys.has(key)) common.delete(key);
+        }
+        return;
+      }
+      const field = varying[i]!;
+      for (const value of candidates[field]!) {
+        attempt[field] = value;
+        walk(i + 1);
+        if (common?.size === 0) return;
+      }
+    };
+    walk(0);
+    if (common) {
+      const seen = new Set(allIssues.map(issueKey));
+      for (const [key, issue] of common) {
+        if (!seen.has(key)) {
           allIssues.push(issue);
           seen.add(key);
         }
@@ -355,8 +371,14 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
       if (!tObj) continue;
       const tName = lookInput.safeParse({ category, maker: tObj.maker, model: tObj.model });
       if (!tName.success) { refused.push(`${label}, twin: ${issues(tName.error)}.`); continue; }
-      if (!tShape.success) continue;
-      twins.push({ maker: tName.data.maker, model: tName.data.model, ...(tShape.data.sourceUrl ? { sourceUrl: tShape.data.sourceUrl } : {}) });
+      const link = webLink.safeParse(tObj.sourceUrl);
+      const linkWrong = tObj.sourceUrl !== undefined && !link.success;
+      twins.push({
+        maker: tName.data.maker,
+        model: tName.data.model,
+        ...(link.success ? { sourceUrl: link.data } : {}),
+        ...(linkWrong ? { linkWrong: true } : {}),
+      });
     }
   }
 
@@ -542,104 +564,257 @@ async function forEachItem(
 async function change(db: WritingDb, saved: SavedState, steps: Step[], pending: Report, { label, report, whole }: ItemReport): Promise<boolean> {
   if (whole.length > 0) return false;
   if (report.refused.length > 0) { whole.push(`${label}: ${NOTHING}`); return false; }
-  await runGuarded(db, saved.state, saved.hash, steps);
+  await runGuarded(db, [{ state: saved.state, hash: saved.hash }], steps);
   for (const part of ["added", "refreshed", "checked", "unchanged", "removed"] as const) append(report[part], pending[part]);
   return true;
 }
 
 type PendingTwins = { look: LookInput; label: string; twins: ParsedTwin[]; own: ItemReport };
 
-/** Saves twins after all items of the file, because twins often stand in the same file. All twins of an item, or none. */
+/** Saves twins after all items of the file in three steps: plan, close refusals, save each connected group in one transaction. */
 async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
-  for (const { look, label, twins, own } of pending) {
+  type TwinAction =
+    | { kind: "look"; twinId: number; pair: [number, number]; twinMaker: string; twinModel: string; tLabel: string; exists: boolean }
+    | { kind: "outside"; makerKey: string; modelKey: string; maker: string; model: string; sourceUrl: string; tLabel: string; exists: boolean };
+  type TwinPlan = {
+    entry: PendingTwins;
+    state: unknown[];
+    hash: string;
+    ownKey?: string;
+    savedLookId?: number;
+    twinKeys: { key: string; label: string; refused: boolean }[];
+    actions: TwinAction[];
+    refused: string[];
+    failed?: string;
+  };
+  const forget = "delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)";
+
+  // 1. Plan every pending entry without saving anything yet.
+  const plans: TwinPlan[] = [];
+  for (const entry of pending) {
+    const { look, label, twins } = entry;
+    const plan: TwinPlan = { entry, state: [], hash: "", twinKeys: [], actions: [], refused: [] };
+    plans.push(plan);
     try {
       const state = stateParams(look.maker, look.model, [], twins);
+      plan.state = state;
       const [snap] = await db.query<{ hash: string }>(STATE_SQL, state);
+      plan.hash = snap!.hash;
+      plan.ownKey = await nameKeyOf(db, look.maker, look.model);
       const savedLook = await findLook(db, look.maker, look.model);
       if (!savedLook) throw new Error("Item is not saved");
-      const steps: Step[] = [];
-      const refused: string[] = [];
-      const [added, unchanged]: string[][] = [[], []];
-      const forget = "delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)";
+      plan.savedLookId = savedLook.id;
       for (const twin of twins) {
-        const tLabel = `${label}, twin ${lookLabel(twin.maker, twin.model)}`;
+        const name = lookLabel(twin.maker, twin.model);
+        const tLabel = `${label}, twin ${name}`;
+        plan.twinKeys.push({ key: await nameKeyOf(db, twin.maker, twin.model), label: name, refused: false });
         const savedTwin = await findLook(db, twin.maker, twin.model);
-        if (savedTwin?.id === savedLook.id) refused.push(`${tLabel}: An item cannot be its own twin.`);
+        if (savedTwin?.id === savedLook.id) plan.refused.push(`${tLabel}: An item cannot be its own twin.`);
         else if (savedTwin) {
-          const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
+          const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b) as [number, number];
           const exists = (await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length > 0;
-          if (!exists) {
-            steps.push(
-              ["insert into look_twins (look_id, twin_id) values ($1, $2) on conflict do nothing", pair],
-              ["update looks set twins_checked_at = null where id in ($1, $2)", pair],
-            );
-          }
-          steps.push([forget, [savedLook.id, twin.maker, twin.model]], [forget, [savedTwin.id, look.maker, look.model]]);
-          (exists ? unchanged : added)!.push(tLabel);
-        } else if (!twin.sourceUrl) refused.push(`${tLabel}: An outside twin needs a source link.`);
-        else {
+          plan.actions.push({ kind: "look", twinId: savedTwin.id, pair, twinMaker: twin.maker, twinModel: twin.model, tLabel, exists });
+        } else if (!twin.sourceUrl) {
+          if (!twin.linkWrong) plan.refused.push(`${tLabel}: An outside twin needs a source link.`);
+        } else {
           const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
           const [existing] = await db.query<{ source_url: string }>(
             "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
             [savedLook.id, maker_key, model_key],
           );
-          if (existing && existing.source_url !== twin.sourceUrl) refused.push(`${tLabel}: Saved outside twin has a different source link.`);
-          else if (existing) unchanged!.push(tLabel);
-          else {
+          if (existing && existing.source_url !== twin.sourceUrl) plan.refused.push(`${tLabel}: Saved outside twin has a different source link.`);
+          else plan.actions.push({ kind: "outside", makerKey: maker_key, modelKey: model_key, maker: twin.maker, model: twin.model, sourceUrl: twin.sourceUrl, tLabel, exists: !!existing });
+        }
+      }
+    } catch (error) {
+      if (!plan.ownKey) {
+        try { plan.ownKey = await nameKeyOf(db, look.maker, look.model); } catch { /* database may be gone */ }
+      }
+      plan.failed = `${label}, twins: ${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`;
+    }
+  }
+
+  // Two entries of the same item with different links for one outside twin are refused.
+  const outsideLinks = new Map<string, Set<string>>();
+  for (const plan of plans) {
+    if (plan.failed !== undefined || plan.savedLookId === undefined) continue;
+    for (const action of plan.actions) {
+      if (action.kind !== "outside") continue;
+      const key = `${plan.savedLookId}\0${action.makerKey}\0${action.modelKey}`;
+      const urls = outsideLinks.get(key) ?? new Set<string>();
+      urls.add(action.sourceUrl);
+      outsideLinks.set(key, urls);
+    }
+  }
+  for (const plan of plans) {
+    if (plan.failed !== undefined || plan.savedLookId === undefined) continue;
+    for (const action of plan.actions) {
+      if (action.kind !== "outside") continue;
+      const key = `${plan.savedLookId}\0${action.makerKey}\0${action.modelKey}`;
+      if ((outsideLinks.get(key)?.size ?? 0) > 1) {
+        plan.refused.push(`${action.tLabel}: Saved outside twin has a different source link.`);
+      }
+    }
+  }
+
+  // 2. Close: an entry that names a refused pending entry is refused too, until nothing changes.
+  const isRefused = (plan: TwinPlan) => plan.failed !== undefined || plan.refused.length > 0;
+  const badKeys = new Set<string>();
+  for (const plan of plans) {
+    if (isRefused(plan) && plan.ownKey) badKeys.add(plan.ownKey);
+  }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const plan of plans) {
+      for (const twin of plan.twinKeys) {
+        if (twin.refused || !badKeys.has(twin.key)) continue;
+        twin.refused = true;
+        plan.refused.push(`${plan.entry.label}, twin ${twin.label}: Its own twins are refused, so this pair is not saved.`);
+        if (plan.ownKey && !badKeys.has(plan.ownKey)) {
+          badKeys.add(plan.ownKey);
+          changed = true;
+        }
+      }
+    }
+  }
+  for (const plan of plans) {
+    if (!isRefused(plan)) continue;
+    if (plan.failed !== undefined) plan.entry.own.whole.push(plan.failed);
+    if (plan.refused.length > 0) {
+      plan.entry.own.whole.push(`${plan.entry.label}: None of its twins were saved. Correct what is listed here and run the file again.`);
+      append(plan.entry.own.report.refused, plan.refused);
+    }
+    await forgetTwinsCheck(db, plan.entry.look, plan.entry.twins).catch(() => {});
+  }
+
+  // 3. Save: group the remaining entries that name each other (directly or through others) into one transaction per group.
+  const live = plans.filter((plan) => !isRefused(plan));
+  const byKey = new Map<string, TwinPlan[]>();
+  for (const plan of live) {
+    if (!plan.ownKey) continue;
+    const list = byKey.get(plan.ownKey) ?? [];
+    list.push(plan);
+    byKey.set(plan.ownKey, list);
+  }
+  const adj = new Map<TwinPlan, Set<TwinPlan>>(live.map((p) => [p, new Set()]));
+  const link = (a: TwinPlan, b: TwinPlan) => {
+    if (a === b) return;
+    adj.get(a)!.add(b);
+    adj.get(b)!.add(a);
+  };
+  for (const plan of live) {
+    if (plan.ownKey) {
+      for (const peer of byKey.get(plan.ownKey) ?? []) link(plan, peer);
+    }
+    for (const twin of plan.twinKeys) {
+      for (const peer of byKey.get(twin.key) ?? []) link(plan, peer);
+    }
+  }
+  const visited = new Set<TwinPlan>();
+  for (const start of live) {
+    if (visited.has(start)) continue;
+    const component = new Set<TwinPlan>();
+    const queue = [start];
+    visited.add(start);
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      component.add(current);
+      for (const next of adj.get(current)!) {
+        if (!visited.has(next)) { visited.add(next); queue.push(next); }
+      }
+    }
+    const group = live.filter((plan) => component.has(plan));
+    const checks = group.map((plan) => ({ state: plan.state, hash: plan.hash }));
+    const steps: Step[] = [];
+    const addedByPlan: string[][] = group.map(() => []);
+    const unchangedByPlan: string[][] = group.map(() => []);
+    const plannedPairs = new Set<string>();
+    const plannedOutside = new Set<string>();
+    for (const [idx, plan] of group.entries()) {
+      for (const action of plan.actions) {
+        if (action.kind === "look") {
+          const pairKey = `${action.pair[0]}:${action.pair[1]}`;
+          if (action.exists || plannedPairs.has(pairKey)) {
+            unchangedByPlan[idx]!.push(action.tLabel);
+          } else {
+            plannedPairs.add(pairKey);
             steps.push(
-              ["insert into outside_twins (look_id, maker, model, source_url) values ($1, $2, $3, $4)", [savedLook.id, twin.maker, twin.model, twin.sourceUrl]],
-              ["update looks set twins_checked_at = null where id = $1", [savedLook.id]],
+              ["insert into look_twins (look_id, twin_id) values ($1, $2) on conflict do nothing", action.pair],
+              ["update looks set twins_checked_at = null where id in ($1, $2)", action.pair],
             );
-            added!.push(tLabel);
+            addedByPlan[idx]!.push(action.tLabel);
+          }
+          steps.push(
+            [forget, [plan.savedLookId!, action.twinMaker, action.twinModel]],
+            [forget, [action.twinId, plan.entry.look.maker, plan.entry.look.model]],
+          );
+        } else {
+          const outKey = `${plan.savedLookId!}\0${action.makerKey}\0${action.modelKey}`;
+          if (action.exists || plannedOutside.has(outKey)) {
+            unchangedByPlan[idx]!.push(action.tLabel);
+          } else {
+            plannedOutside.add(outKey);
+            steps.push(
+              ["insert into outside_twins (look_id, maker, model, source_url) values ($1, $2, $3, $4)", [plan.savedLookId!, action.maker, action.model, action.sourceUrl]],
+              ["update looks set twins_checked_at = null where id = $1", [plan.savedLookId!]],
+            );
+            addedByPlan[idx]!.push(action.tLabel);
           }
         }
       }
-      if (refused.length > 0) {
-        own.whole.push(`${label}: None of its twins were saved. Correct what is listed here and run the file again.`);
-        append(own.report.refused, refused);
-        await forgetTwinsCheck(db, look, twins);
-        continue;
+    }
+    try {
+      await runGuarded(db, checks, steps);
+      for (const [idx, plan] of group.entries()) {
+        append(plan.entry.own.report.added, addedByPlan[idx]!);
+        append(plan.entry.own.report.unchanged, unchangedByPlan[idx]!);
       }
-      await runGuarded(db, state, snap!.hash, steps);
-      append(own.report.added, added!);
-      append(own.report.unchanged, unchanged!);
     } catch (error) {
-      own.whole.push(`${label}, twins: ${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`);
-      await forgetTwinsCheck(db, look, twins).catch(() => {}); // the database may be gone, and the step before cleared it already
+      const msg = `${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`;
+      for (const plan of group) {
+        plan.entry.own.whole.push(`${plan.entry.label}, twins: ${msg}`);
+        await forgetTwinsCheck(db, plan.entry.look, plan.entry.twins).catch(() => {});
+      }
     }
   }
 }
 
 /** Twins that are not saved leave a gap. So neither side counts as "looks like nothing else", whoever checked it meanwhile. */
 async function forgetTwinsCheck(db: WritingDb, look: LookInput, twins: ParsedTwin[]) {
-  const savedLook = await findLook(db, look.maker, look.model);
-  if (!savedLook) {
-    for (const { maker, model } of [look, ...twins]) {
-      await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
-    }
-    return;
-  }
-  const unsaved: ParsedTwin[] = [];
-  for (const twin of twins) {
-    const savedTwin = await findLook(db, twin.maker, twin.model);
-    if (savedTwin) {
-      if (savedTwin.id === savedLook.id) { unsaved.push(twin); continue; }
-      const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
-      if ((await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length === 0) unsaved.push(twin);
-    } else {
-      if (!twin.sourceUrl) { unsaved.push(twin); continue; }
-      const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-      const [existing] = await db.query<{ source_url: string }>(
-        "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
-        [savedLook.id, maker_key, model_key],
-      );
-      if (!existing || existing.source_url !== twin.sourceUrl) unsaved.push(twin);
-    }
-  }
-  if (unsaved.length === 0) return;
-  for (const { maker, model } of [look, ...unsaved]) {
-    await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
-  }
+  if (twins.length === 0) return;
+  const sql = `
+    update looks l
+    set twins_checked_at = null
+    where l.twins_checked_at is not null
+      and (
+        (l.maker_key = name_key($1) and l.model_key = name_key($2))
+        or (l.maker_key = name_key($3) and l.model_key = name_key($4))
+      )
+      and not exists (
+        select 1
+        from looks me
+        join looks other on other.maker_key = name_key($3) and other.model_key = name_key($4)
+        join look_twins t on t.look_id = least(me.id, other.id) and t.twin_id = greatest(me.id, other.id)
+        where me.maker_key = name_key($1) and me.model_key = name_key($2)
+          and me.id <> other.id
+      )
+      and not (
+        not exists (select 1 from looks other where other.maker_key = name_key($3) and other.model_key = name_key($4))
+        and $5::text is not null
+        and exists (
+          select 1
+          from looks me
+          join outside_twins o on o.look_id = me.id
+          where me.maker_key = name_key($1) and me.model_key = name_key($2)
+            and o.maker_key = name_key($3) and o.model_key = name_key($4)
+            and o.source_url = $5
+        )
+      )
+  `;
+  await db.together([
+    ["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]],
+    ...twins.map((twin): Step => [sql, [look.maker, look.model, twin.maker, twin.model, twin.sourceUrl ?? null]]),
+  ]);
 }
 
 /** How many of these items the app could recognise once they are checked, and what the others lack. */
@@ -683,7 +858,7 @@ async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof
     if ((await repeats(db, item)).length > 0) return;
     const twins = [];
     // Without a link and not saved yet, a twin needs an entry in this file.
-    for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !(await findLook(db, maker, model)) });
+    for (const { maker, model, sourceUrl, linkWrong } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !linkWrong && !(await findLook(db, maker, model)) });
     if (!wrongBefore) file.bad.delete(key);
     needs.push({ key, twins });
   }
@@ -713,7 +888,7 @@ async function twinProblem(db: WritingDb, saved: SavedState, twin: ParsedTwin, f
   if (await findLook(db, twin.maker, twin.model)) return undefined;
   // Whether the item of that name in this file is saved, only the end shows. So its place in the file makes no difference.
   if (file.all.has(key)) return undefined;
-  if (!twin.sourceUrl) return "An outside twin needs a source link.";
+  if (!twin.sourceUrl) return twin.linkWrong ? undefined : "An outside twin needs a source link.";
   const link = saved.outsideTwins.get(key)?.sourceUrl;
   return link && link !== twin.sourceUrl ? "Saved outside twin has a different source link." : undefined;
 }
@@ -972,6 +1147,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       const wantedLookIds = new Set<number>();
       const wantedOutside = new Map<string, string>();
       const unlinked: string[] = [];
+      let wrongLink = false;
       const respelled: string[] = [];
       for (const twin of item.twins) {
         const found = await findLook(db, twin.maker, twin.model);
@@ -984,6 +1160,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
         if (found) wantedLookIds.add(found.id);
         else {
           if (twin.sourceUrl) wantedOutside.set(tKey, twin.sourceUrl);
+          else if (twin.linkWrong) wrongLink = true;
           else unlinked.push(tName);
         }
       }
@@ -991,6 +1168,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       const outsideMatch = saved.outsideTwins.size === wantedOutside.size &&
         [...saved.outsideTwins.entries()].every(([key, twin]) => wantedOutside.get(key) === twin.sourceUrl);
       if (unlinked.length > 0) append(report.refused, unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
+      else if (wrongLink) { /* already refused by readItem */ }
       else if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
       else if (respelled.length > 0) append(report.refused, respelled.map((name) => `${tLabel}: The twin is saved as "${name}", not as written in the file.`));
       else if (saved.exact.twins_checked_at) pending.unchanged.push(tLabel);

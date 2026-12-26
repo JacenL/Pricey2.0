@@ -2124,3 +2124,219 @@ describe("round 12", () => {
     }
   });
 });
+
+describe("round 13", () => {
+  it("1a. saves no row in look_twins when A names B and C, B names A, and C uses a picture of another item, in every order", async () => {
+    const orders = [
+      [0, 1, 2], [0, 2, 1],
+      [1, 0, 2], [1, 2, 0],
+      [2, 0, 1], [2, 1, 0],
+    ];
+    for (const order of orders) {
+      await db.query("truncate look_twins, outside_twins, fingerprints_models_1, name_fingerprints_models_1, reference_pictures, prices, versions, looks restart identity cascade");
+      const other = goodItem({ maker: "OnePlus", model: "12", pictures: [goodPicture(5)] });
+      await addItems(db, [other], TODAY);
+
+      const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }, { maker: "Sony", model: "Xperia 1" }], pictures: [goodPicture(0)] });
+      const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
+      const c = goodItem({ maker: "Sony", model: "Xperia 1", pictures: [goodPicture(5)] }); // sha already used by OnePlus 12
+      const items = [a, b, c];
+      const file = order.map((i) => items[i]!);
+
+      const report = await addItems(db, file, TODAY);
+      const tag = `order ${order.join(",")}`;
+      expect(await db.query("select * from look_twins"), tag).toEqual([]);
+      expect(report.refused.some((line) => line.includes("Apple iPhone 15: None of its twins were saved")), tag).toBe(true);
+      expect(report.refused.some((line) => line.includes("Google Pixel 9: None of its twins were saved")), tag).toBe(true);
+      expect(report.refused.some((line) => line.includes("Google Pixel 9, twin Apple iPhone 15: Its own twins are refused, so this pair is not saved.")), tag).toBe(true);
+    }
+  });
+
+  it("1b. rolls back the whole group when the group transaction fails in the middle", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Nokia", model: "3310", sourceUrl: "https://example.com/nokia" }], pictures: [goodPicture(1)] });
+
+    let failed = false;
+    const flakyDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!failed && steps.some(([sql]) => sql.includes("insert into look_twins"))) {
+          failed = true;
+          // Insert a failing step in the middle of the group transaction so Postgres rolls it back.
+          const mid = Math.max(1, Math.floor(steps.length / 2));
+          return db.together([...steps.slice(0, mid), ["select 1 / 0 as boom", []], ...steps.slice(mid)]);
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(flakyDb, [a, b], TODAY);
+    expect(failed).toBe(true);
+    expect(await db.query("select * from look_twins")).toEqual([]);
+    expect(await db.query("select * from outside_twins")).toEqual([]);
+    expect(report.refused.some((line) => line.includes("Apple iPhone 15, twins:"))).toBe(true);
+    expect(report.refused.some((line) => line.includes("Google Pixel 9, twins:"))).toBe(true);
+  });
+
+  it("2. does not erase a newer check when recovery runs after another run saved and checked the pair", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
+
+    let twinTxFailed = false;
+    let recovered = false;
+    const race = async () => {
+      if (twinTxFailed && !recovered) {
+        recovered = true;
+        expect((await addItems(db, [a, b], TODAY)).refused).toEqual([]);
+        expect((await checkItems(db, [a, b], TODAY)).refused).toEqual([]);
+      }
+    };
+    const racingDb: WritingDb = {
+      query: (async (text: string, params?: unknown[]) => {
+        // Run the concurrent save+check right before recovery clears twins_checked_at.
+        if (twinTxFailed && text.includes("set twins_checked_at = null")) await race();
+        return db.query(text, params);
+      }) as WritingDb["query"],
+      together: async (steps) => {
+        if (!twinTxFailed && steps.some(([sql]) => sql.includes("insert into look_twins"))) {
+          twinTxFailed = true;
+          throw new Error("the connection was lost");
+        }
+        if (twinTxFailed && steps.some(([sql]) => sql.includes("set twins_checked_at = null"))) await race();
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(racingDb, [a, b], TODAY);
+    expect(twinTxFailed).toBe(true);
+    expect(recovered).toBe(true);
+    expect(report.refused.some((line) => line.includes("the connection was lost"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
+      { model: "Pixel 9", ok: true },
+      { model: "iPhone 15", ok: true },
+    ]);
+  });
+
+  it("3. treats a twin with one wrong field as still a twin and omits missing-link/mismatch lines when link is wrong", async () => {
+    const existing = goodItem({
+      maker: "Apple",
+      model: "iPhone 15",
+      twins: [{ maker: "Nokia", model: "3310", sourceUrl: "https://example.com/nokia" }],
+      pictures: [goodPicture(0)],
+    });
+    expect((await addItems(db, [existing], TODAY)).refused).toEqual([]);
+
+    // add: wrong link -> reports sourceUrl error, NOT "needs a source link"
+    const addWrongLink = goodItem({
+      maker: "Google",
+      model: "Pixel 9",
+      twins: [{ maker: "Nokia", model: "3310", sourceUrl: "http://example.com/nokia" }],
+      pictures: [goodPicture(1)],
+    });
+    const r1 = await addItems(db, [addWrongLink], TODAY);
+    expect(r1.refused.join("\n")).toMatch(/sourceUrl must be an https link/);
+    expect(r1.refused.join("\n")).not.toMatch(/needs a source link/);
+
+    // add: own twin with wrong link -> sees both wrong link AND own twin
+    const addOwnWrongLink = goodItem({
+      maker: "Google",
+      model: "Pixel 9",
+      twins: [{ maker: "Google", model: "Pixel 9", sourceUrl: "http://example.com/pixel" }],
+      pictures: [goodPicture(1)],
+    });
+    const r2 = await addItems(db, [addOwnWrongLink], TODAY);
+    expect(r2.refused.join("\n")).toMatch(/sourceUrl must be an https link/);
+    expect(r2.refused.join("\n")).toMatch(/An item cannot be its own twin/);
+
+    // add: duplicate twin where one has an extra field -> sees both extra field AND Appears twice
+    const addDupExtra = goodItem({
+      maker: "Google",
+      model: "Pixel 9",
+      twins: [
+        { maker: "Nokia", model: "3310", sourceUrl: "https://example.com/nokia" },
+        { maker: "Nokia", model: "3310", sourceUrl: "https://example.com/nokia", extra: true },
+      ],
+      pictures: [goodPicture(1)],
+    });
+    const r3 = await addItems(db, [addDupExtra], TODAY);
+    expect(r3.refused.join("\n")).toMatch(/Unrecognized key.*extra/);
+    expect(r3.refused.join("\n")).toMatch(/Appears twice in this item/);
+
+    // check: wrong link -> reports sourceUrl error, NOT "The link of ... is missing" and NOT "Twins in file do not match"
+    const checkWrongLink = goodItem({
+      maker: "Apple",
+      model: "iPhone 15",
+      twins: [{ maker: "Nokia", model: "3310", sourceUrl: "http://example.com/nokia" }],
+      pictures: [goodPicture(0)],
+    });
+    const r4 = await checkItems(db, [checkWrongLink], TODAY);
+    expect(r4.refused.join("\n")).toMatch(/sourceUrl must be an https link/);
+    expect(r4.refused.join("\n")).not.toMatch(/The link of .* is missing/);
+    expect(r4.refused.join("\n")).not.toMatch(/Twins in file do not match/);
+  });
+
+  it("4. reports Codex's guides case with both lines and every pair of single price faults true for all unreadable values", async () => {
+    // Codex's case: guides, evidenceCount: 1, one more link, no sourceUrl -> both lines
+    const codexItem = goodItem({
+      versions: [{
+        details: { storage: "256 GB" },
+        prices: [{
+          condition: "used",
+          currency: "USD",
+          lowCents: 10000,
+          highCents: 11000,
+          basis: "guides",
+          evidenceCount: 1,
+          moreSourceUrls: ["https://other.example/guide"],
+          sourceName: "Guide",
+          pricedOn: TODAY,
+        }],
+      }],
+    });
+    const codexReport = await addItems(db, [codexItem], TODAY);
+    const codexText = codexReport.refused.join("\n");
+    expect(codexText).toMatch(/sourceUrl/);
+    expect(codexText).toMatch(/needs two independent price guides/);
+
+    // Pairwise table of single price faults (each combined with each other, two by two)
+    const faults: [string, Record<string, unknown>, RegExp | null][] = [
+      ["currency", { currency: "EUR" }, /currency/],
+      ["bad sourceUrl", { sourceUrl: "http://example.com/item" }, /sourceUrl/],
+      ["future pricedOn", { pricedOn: "2027-01-01" }, /pricedOn.*future/],
+      ["low evidenceCount", { evidenceCount: 1 }, /evidenceCount.*five sellers/],
+      ["too low lowCents", { lowCents: 100 }, /lowCents.*not sensible/],
+      ["inverted highCents", { highCents: 50 }, /highCents.*below the low price/],
+      ["bad provider", { provider: "unknown" }, /provider/],
+      ["bad sourceName", { sourceName: "" }, /sourceName/],
+    ];
+    const basePrice = () => goodPrice({
+      condition: "used",
+      basis: "listings",
+      evidenceCount: 5,
+      lowCents: 10000,
+      highCents: 12000,
+      sourceUrl: "https://example.com/item",
+      moreSourceUrls: [],
+      provider: "web",
+      pricedOn: TODAY,
+    });
+    // Expected rules that still hold for every candidate value of the partner field:
+    const skipped = new Set<string>([
+      "low evidenceCount+lowCents",
+      "inverted highCents+too low lowCents",
+    ]);
+    for (let i = 0; i < faults.length; i++) {
+      for (let j = i + 1; j < faults.length; j++) {
+        const [nameA, patchA, matchA] = faults[i]!;
+        const [nameB, patchB, matchB] = faults[j]!;
+        const price = { ...basePrice(), ...patchA, ...patchB };
+        const item = goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [price] }] });
+        const report = await addItems(db, [item], TODAY);
+        const text = report.refused.join("\n");
+        const pair = `${nameA} + ${nameB}`;
+        if (matchA && !skipped.has(`${nameA}+${nameB}`)) expect(text, `${pair} (first)`).toMatch(matchA);
+        if (matchB && !skipped.has(`${nameB}+${nameA}`)) expect(text, `${pair} (second)`).toMatch(matchB);
+        expect(report.added, pair).toEqual([]);
+      }
+    }
+  });
+});
