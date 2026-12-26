@@ -1,5 +1,5 @@
 import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
-import { believed, clip, cover, holds, inOrder, isClear, isShown, isUnsure, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
+import { believed, clip, cover, holds, inOrder, isClear, isShown, isUnsure, middle, ONE, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
@@ -116,6 +116,13 @@ export function startFollowing() {
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
     let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
     for (let steps = 0; steps <= track.missed; steps++) back = Math.max(back, compare(moved(track.last, track.pace, steps)));
+    // Seen in one look and then missing, nobody knows how fast it goes, and it had time for more than one jump. What only a
+    // tap found may simply not be seen by a look, so there something else is more likely.
+    if (same && track.missed && track.inWhole && !track.step) {
+      const [from, to] = [middle(track.last), middle(seen.box)];
+      const left = track.missed / (track.missed + 1);
+      back = Math.max(back, compare(moved(track.last, { x: to.x - from.x, y: to.y - from.y }, left)));
+    }
     const best = Math.max(ahead, back);
     const share = best >= least ? best : 0;
     const ranked = ahead >= least ? 1 + ahead : share;
@@ -391,8 +398,10 @@ export function startFollowing() {
       // Something new, or something that only the closer look found: it may be a track that nothing else here is.
       const one = same ?? tapped;
       // What has no number of its own, but is in one place with something that has one, is that.
-      const known = same && (matched.get(same) ?? samest([...matched].map(([thing, track]) => ({ thing, track })))?.track);
-      const before = samest(taps)?.track;
+      // But two answers of this very picture that the tap keeps apart are two things, each with its own number.
+      const apart = ({ thing }: { thing: Seen }) => !!same && overlap(thing.box, same.box) < ONE && things.some((other) => inOrder(other, thing) === 0);
+      const known = same && (matched.get(same) ?? samest([...matched].map(([thing, track]) => ({ thing, track })).filter((other) => !apart(other)))?.track);
+      const before = samest(taps.filter((other) => !apart(other)))?.track;
       const taken = new Set([...matched.values(), ...taps.map(({ track }) => track)]);
       const [free] = tracks.flatMap((track) => {
         const far = taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
