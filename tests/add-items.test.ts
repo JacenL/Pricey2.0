@@ -1935,3 +1935,87 @@ describe("Round 10 fixes", () => {
     expect(report.refused.filter((r) => r.startsWith("Item 3:"))).toHaveLength(1);
   });
 });
+
+describe("round 11", () => {
+  it("1. keeps twins_checked_at when a failed twin save has no missing twins", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
+    await addItems(db, [a, b], TODAY);
+
+    // Check both items just before the twin transaction of re-adding `a` runs.
+    let togetherCalls = 0;
+    let checkedMeanwhile = false;
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        togetherCalls += 1;
+        if (togetherCalls === 2) {
+          checkedMeanwhile = true;
+          await checkItems(db, [a, b], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(racingDb, [a], TODAY);
+    expect(checkedMeanwhile).toBe(true);
+    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model")).toEqual([
+      { model: "Pixel 9", ok: true },
+      { model: "iPhone 15", ok: true },
+    ]);
+  });
+
+  it("2. refuses an item in check when its twin's entry is refused for a missing link", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Sony", model: "Xperia 1", sourceUrl: "https://example.com/xperia-1" }], pictures: [goodPicture(1)] });
+    await addItems(db, [a, b], TODAY);
+
+    const bMissingLink = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Sony", model: "Xperia 1" }], pictures: [goodPicture(1)] });
+    const report = await checkItems(db, [a, bMissingLink], TODAY);
+    expect(report.refused.some((r) => r.includes("Apple iPhone 15") && r.includes("Google Pixel 9"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Google Pixel 9") && r.includes("Sony Xperia 1"))).toBe(true);
+    expect(report.checked).toEqual([]);
+    expect(await db.query("select checked_at, twins_checked_at from looks order by model")).toEqual([
+      { checked_at: null, twins_checked_at: null },
+      { checked_at: null, twins_checked_at: null },
+    ]);
+  });
+
+  it("3. reports http sourceUrl, future date and too few listings even with an unknown category", async () => {
+    const item = goodItem({
+      category: "toaster",
+      versions: [{
+        details: { storage: "256 GB" },
+        prices: [goodPrice({
+          sourceUrl: "http://example.com/toaster",
+          pricedOn: "2027-01-01",
+          evidenceCount: 1,
+          lowCents: 10,
+          highCents: 20,
+        })],
+      }],
+    });
+    const report = await addItems(db, [item], TODAY);
+    expect(report.refused.some((r) => r.includes("sourceUrl") && r.includes("https"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("pricedOn") && r.includes("future"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("evidenceCount") && r.includes("five sellers"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("not sensible"))).toBe(false);
+  });
+
+  it("4. lists currency, future date and too few listings together on one price", async () => {
+    const item = goodItem({
+      versions: [{
+        details: { storage: "256 GB" },
+        prices: [goodPrice({
+          currency: "EUR",
+          pricedOn: "2027-01-01",
+          evidenceCount: 1,
+        })],
+      }],
+    });
+    const report = await addItems(db, [item], TODAY);
+    expect(report.refused.some((r) => r.includes("currency"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("pricedOn") && r.includes("future"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("evidenceCount") && r.includes("five sellers"))).toBe(true);
+  });
+});

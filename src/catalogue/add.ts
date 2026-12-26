@@ -191,6 +191,67 @@ function printProblem(numbers: unknown): string | undefined {
   }
 }
 
+const isCategoryPriceRange = (issue: z.core.$ZodIssue) =>
+  issue.path.length === 1 && issue.path[0] === "lowCents" && issue.message.startsWith("is not sensible for a ");
+
+/** Which fields a whole-price rule in `priceInput` depends on. */
+function priceRuleDeps(issue: z.core.$ZodIssue): string[] {
+  const field = issue.path[0];
+  if (field === "highCents" && issue.message === "is below the low price") return ["lowCents", "highCents"];
+  if (field === "lowCents" && issue.message.startsWith("is not sensible for a ")) return ["lowCents", "highCents"];
+  if (field === "pricedOn" && issue.message === "is in the future") return ["pricedOn"];
+  if (field === "provider" && issue.message.startsWith("Auto.dev")) return ["provider", "sourceUrl", "moreSourceUrls"];
+  if (field === "basis" && issue.message.startsWith("new prices come from shops")) return ["condition", "basis"];
+  if (field === "evidenceCount" && issue.message === "needs five sellers") return ["basis", "evidenceCount"];
+  if (field === "evidenceCount" && issue.message.startsWith("needs two independent price guides")) return ["basis", "evidenceCount", "sourceUrl", "moreSourceUrls"];
+  if (field === "highCents" && issue.message.startsWith("is more than 20% above")) return ["basis", "lowCents", "highCents"];
+  return [];
+}
+
+/** Collects every issue on a price, including whole-price rules on untouched fields when other fields are unreadable. */
+function parsePriceWithAllIssues(
+  parsePrice: ReturnType<typeof priceInput>,
+  rawPrice: unknown,
+  category: keyof typeof categories,
+  today: string,
+  knownCategory: boolean,
+): { data?: PriceInput; error?: z.ZodError } {
+  const pRes = parsePrice.safeParse(rawPrice);
+  if (pRes.success) return { data: pRes.data };
+  const allIssues = [...pRes.error.issues];
+  if (typeof rawPrice === "object" && rawPrice !== null && !Array.isArray(rawPrice)) {
+    const badFields = new Set(pRes.error.issues.map((i) => i.path[0]).filter((k): k is string => typeof k === "string"));
+    const patched: Record<string, unknown> = { ...(rawPrice as Record<string, unknown>) };
+    for (const issue of pRes.error.issues) {
+      if (issue.code === "unrecognized_keys") for (const key of issue.keys) delete patched[key];
+    }
+    const leastCents = categories[category].dollars[0] * 100;
+    const fallbacks: Record<string, unknown> = {
+      condition: "used", currency: "USD", lowCents: leastCents, highCents: leastCents,
+      basis: "listings", evidenceCount: 5, sourceUrl: "https://example.com/", sourceName: "Source",
+      moreSourceUrls: [], provider: "web", pricedOn: today,
+    };
+    for (const field of badFields) {
+      if (field === "sourceCredit") delete patched[field];
+      else if (field in fallbacks) patched[field] = fallbacks[field];
+    }
+    const pRes2 = parsePrice.safeParse(patched);
+    if (!pRes2.success) {
+      const seen = new Set(allIssues.map((i) => `${i.path.join(".")}\0${i.message}`));
+      for (const issue of pRes2.error.issues) {
+        const deps = priceRuleDeps(issue);
+        const key = `${issue.path.join(".")}\0${issue.message}`;
+        if (deps.length > 0 && deps.every((d) => !badFields.has(d)) && !seen.has(key)) {
+          allIssues.push(issue);
+          seen.add(key);
+        }
+      }
+    }
+  }
+  const filtered = knownCategory ? allIssues : allIssues.filter((issue) => !isCategoryPriceRange(issue));
+  return { error: new z.ZodError(filtered) };
+}
+
 /**
  * Reads and validates one item using the shared catalogue rules, and lists everything that is wrong with it. Without
  * `item` it has no usable name or category, and `whole` says why.
@@ -243,15 +304,14 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
     const seen = new Set<string>();
     const rawPrices = vObj?.prices; // also of a version that is wrong itself
     for (const rawPrice of Array.isArray(rawPrices) ? rawPrices : []) {
-      const pRes = parsePrice.safeParse(rawPrice);
-      if (!pRes.success) {
-        const wrong = known.success ? pRes.error : new z.ZodError(pRes.error.issues.filter(({ code }) => code !== "custom" && code !== "too_big" && code !== "too_small"));
-        if (wrong.issues.length > 0) refused.push(`${vLabel}, price: ${issues(wrong)}.`);
+      const pRes = parsePriceWithAllIssues(parsePrice, rawPrice, category, today, known.success);
+      if (pRes.error) {
+        if (pRes.error.issues.length > 0) refused.push(`${vLabel}, price: ${issues(pRes.error)}.`);
         continue;
       }
-      if (seen.has(pRes.data.condition)) { refused.push(`${vLabel}, ${pRes.data.condition} price: Appears twice in this item.`); continue; }
-      seen.add(pRes.data.condition);
-      prices.push(pRes.data);
+      if (seen.has(pRes.data!.condition)) { refused.push(`${vLabel}, ${pRes.data!.condition} price: Appears twice in this item.`); continue; }
+      seen.add(pRes.data!.condition);
+      prices.push(pRes.data!);
     }
     versions.push({ label: vLabel, details, json: JSON.stringify(details), prices, wrong: !detailsRes?.success });
   }
@@ -545,6 +605,27 @@ async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
 
 /** Twins that are not saved leave a gap. So neither side counts as "looks like nothing else", whoever checked it meanwhile. */
 async function forgetTwinsCheck(db: WritingDb, look: LookInput, twins: ParsedTwin[]) {
+  const savedLook = await findLook(db, look.maker, look.model);
+  if (savedLook) {
+    let missing = false;
+    for (const twin of twins) {
+      const savedTwin = await findLook(db, twin.maker, twin.model);
+      if (savedTwin) {
+        if (savedTwin.id === savedLook.id) { missing = true; break; }
+        const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
+        if ((await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length === 0) { missing = true; break; }
+      } else {
+        if (!twin.sourceUrl) { missing = true; break; }
+        const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
+        const [existing] = await db.query<{ source_url: string }>(
+          "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
+          [savedLook.id, maker_key, model_key],
+        );
+        if (!existing || existing.source_url !== twin.sourceUrl) { missing = true; break; }
+      }
+    }
+    if (!missing) return;
+  }
   for (const { maker, model } of [look, ...twins]) {
     await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
   }
@@ -590,8 +671,8 @@ async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof
     if (!item || whole || refused.length > 0 || (item.wrongPictures.length > 0 && !checking)) return;
     if ((await repeats(db, item)).length > 0) return;
     const twins = [];
-    // Without a link and not saved yet, a twin needs an entry in this file. A check says itself what is not saved.
-    for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !checking && !sourceUrl && !(await findLook(db, maker, model)) });
+    // Without a link and not saved yet, a twin needs an entry in this file.
+    for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !(await findLook(db, maker, model)) });
     if (!wrongBefore) file.bad.delete(key);
     needs.push({ key, twins });
   }
@@ -787,6 +868,11 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
 export async function checkItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
   const reads = Array.isArray(input) ? input.map((raw, index) => readItem(raw, index, today)) : [];
   const file = await readNames(db, input, reads, true);
+  type CheckPlan = {
+    saved: SavedState; steps: Step[]; pending: Report; leftOut: string[]; own: ItemReport;
+    tLabel: string; twins: { key: string; label: string; refused: boolean }[];
+  };
+  const plans: CheckPlan[] = [];
   const items = await forEachItem(db, input, today, async (item, saved, own) => {
     const { report, whole } = own;
     if (!saved.exact) { whole.push(`${item.label}: Not found in the database.`); return; }
@@ -864,8 +950,9 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       }
     }
 
+    const tLabel = `${item.label}, twins check`;
+    const twinRefs: { key: string; label: string; refused: boolean }[] = [];
     if (item.twins !== null) {
-      const tLabel = `${item.label}, twins check`;
       const wantedLookIds = new Set<number>();
       const wantedOutside = new Map<string, string>();
       const unlinked: string[] = [];
@@ -873,13 +960,15 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       for (const twin of item.twins) {
         const found = await findLook(db, twin.maker, twin.model);
         const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-        if (file.bad.has(`${maker_key}\0${model_key}`)) report.refused.push(`${tLabel}: The entry of ${lookLabel(twin.maker, twin.model)} in this file is refused.`);
-        const stored = found ?? saved.outsideTwins.get(`${maker_key}\0${model_key}`);
+        const tKey = `${maker_key}\0${model_key}`;
+        const tName = lookLabel(twin.maker, twin.model);
+        twinRefs.push({ key: tKey, label: tName, refused: false });
+        const stored = found ?? saved.outsideTwins.get(tKey);
         if (stored && (stored.maker !== twin.maker || stored.model !== twin.model)) respelled.push(lookLabel(stored.maker, stored.model));
         if (found) wantedLookIds.add(found.id);
         else {
-          if (twin.sourceUrl) wantedOutside.set(`${maker_key}\0${model_key}`, twin.sourceUrl);
-          else unlinked.push(lookLabel(twin.maker, twin.model));
+          if (twin.sourceUrl) wantedOutside.set(tKey, twin.sourceUrl);
+          else unlinked.push(tName);
         }
       }
       const lookMatch = saved.lookTwinIds.size === wantedLookIds.size && [...saved.lookTwinIds].every((id) => wantedLookIds.has(id));
@@ -892,9 +981,47 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
     }
 
-    if (await change(db, saved, steps, pending, own)) append(report.refused, leftOut);
+    plans.push({ saved, steps, pending, leftOut, own, tLabel, twins: twinRefs });
     if (saved.savedWords === undefined) report.recognition.push(`${item.label}: The app cannot recognise it yet: no name fingerprint.`);
   }, reads);
+
+  // Two-pass refusal: know every entry refused because of the file or what is saved before confirming any item.
+  const bad = new Set(file.bad);
+  if (Array.isArray(input)) {
+    for (const [index, own] of items.entries()) {
+      if (own.whole.length === 0 && own.report.refused.length === 0) continue;
+      const raw = input[index] as { maker?: unknown; model?: unknown } | null;
+      const name = lookInput.safeParse({ category: "other", maker: raw?.maker, model: raw?.model });
+      if (name.success) {
+        try { bad.add(await nameKeyOf(db, name.data.maker, name.data.model)); } catch { /* ignore unqueryable names */ }
+      }
+    }
+  }
+  const keyOfPlan = new Map<CheckPlan, string>();
+  for (const plan of plans) keyOfPlan.set(plan, await nameKeyOf(db, plan.saved.exact!.maker, plan.saved.exact!.model));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const plan of plans) {
+      for (const twin of plan.twins) {
+        if (twin.refused || !bad.has(twin.key)) continue;
+        twin.refused = true;
+        plan.own.report.refused.push(`${plan.tLabel}: The entry of ${twin.label} in this file is refused.`);
+        const ownKey = keyOfPlan.get(plan)!;
+        if (!bad.has(ownKey)) {
+          bad.add(ownKey);
+          changed = true;
+        }
+      }
+    }
+  }
+
+  for (const plan of plans) {
+    try {
+      if (await change(db, plan.saved, plan.steps, plan.pending, plan.own)) append(plan.own.report.refused, plan.leftOut);
+    } catch (error) {
+      plan.own.whole.push(`${plan.own.label}: ${errorText(error)}${isStaleError(error) || (error instanceof Error && error.message === STALE_MSG) ? "" : "."}`);
+    }
+  }
   return combine(items);
 }
 
