@@ -58,6 +58,21 @@ describe("the spending limit (S6.3)", () => {
     expect(await spent()).toEqual({ total: 100, today: 100 });
   });
 
+  it("starts no day a second time when the clock of the database goes back over midnight", async () => {
+    await limits(100, 1_000, 2);
+    run.mockResolvedValue({ answer: "One", cost: 100 });
+    // The day in the books is one that the clock has not reached again: it was after midnight, and now it is before it.
+    await db.query("update budget set day = day + 1");
+    expect((await ask()).state).toBe("finished");
+    expect((await ask()).state).toBe("paused");
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    expect(await db.query("select (b.day = s.day and b.day > (clock_timestamp() at time zone 'utc')::date) as same from budget b, spending s")).toEqual([{ same: true }]);
+    // The phone's calls of that day count on as well.
+    await db.query("update budget set day_limit = 1000");
+    expect((await ask()).state).toBe("finished");
+    expect((await ask()).state).toBe("phone limit");
+  });
+
   it("starts a new day at midnight UTC, but never a new total", async () => {
     await limits(100, 250);
     run.mockResolvedValue({ answer: "One", cost: 100 });
@@ -353,9 +368,11 @@ describe("asking again (S3.8)", () => {
 
   it("keeps the answer unreadable in the database (S5.5)", async () => {
     const request = randomUUID();
+    // Long enough that random bytes never spell it by accident.
+    run.mockResolvedValueOnce({ answer: "Acme Rocket Skates, second edition", cost: 40 });
     await ask({ request });
     const [row] = await db.query<{ text: string }>("select row_to_json(q)::text || encode(answer, 'escape') as text from paid_requests q");
-    expect(row!.text).not.toMatch(/Acme|One/);
+    expect(row!.text).not.toMatch(/Rocket|Skates|edition/);
     expect(row!.text).not.toContain(request);
   });
 });
@@ -424,7 +441,7 @@ describe("when a call goes wrong", () => {
     expect(console.error).toHaveBeenCalledTimes(2);
   });
 
-  it.each([null, undefined, "", "5", true, [], [3], {}, -1, NaN, Infinity])("never takes %j for a cost: the whole reservation stays, and the lead can still fill it in", async (cost) => {
+  it.each([null, undefined, "", "5", true, [], [3], {}, { toString: null }, -1, -0.5, NaN, Infinity] as unknown[])("never takes %j for a cost: the whole reservation stays, and the lead can still fill it in", async (cost) => {
     await limits(100, 100);
     run.mockResolvedValueOnce({ answer: "One", cost: cost as number });
     expect(await ask()).toEqual({ state: "finished", answer: "One" });

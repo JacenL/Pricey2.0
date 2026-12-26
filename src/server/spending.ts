@@ -93,9 +93,10 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
     if (!result) return failed(new Error("no answer"));
     // The answer comes from outside, so the type proves nothing: null would round to zero, and the call would count as free.
-    const rounded = typeof result.cost === "number" ? Math.ceil(result.cost) : NaN;
-    const known = result.cost >= 0 && Number.isSafeInteger(rounded);
-    if (!known || result.cost > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
+    const cost: unknown = result.cost;
+    const rounded = typeof cost === "number" && cost >= 0 ? Math.ceil(cost) : NaN;
+    const known = Number.isSafeInteger(rounded);
+    if (!known || rounded > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
     let { answer } = result;
     let saved: string | null = null;
     try {

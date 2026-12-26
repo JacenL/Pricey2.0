@@ -60,7 +60,9 @@ declare
   today date;
 begin
   select * into strict b from budget for update;
-  at := clock_timestamp(); -- read once and after the lock, so everything here belongs to one day
+  -- Read once and after the lock, so everything here belongs to one day. Never before the day in the books: a clock that
+  -- goes back over midnight would start that day, and its limit, a second time.
+  at := greatest(clock_timestamp(), b.day::timestamp at time zone 'utc');
   today := (at at time zone 'utc')::date;
   if exists (select from undone_paid_tries u where u.request_key = p_key and u.try_id = p_try) then
     return query select 'lost', null::bigint, null::bytea;
