@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { credit, label, problemWith, text, watchCode } from "./names";
+import { credit, label, problemWith, text, watchCode } from "./names.ts";
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {

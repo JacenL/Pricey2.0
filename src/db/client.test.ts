@@ -61,4 +61,41 @@ describe("never repeats a good address either", () => {
     vi.stubGlobal("fetch", answer({ message: "duplicate key value violates unique constraint", code: "23505" }));
     await expect(neonDb(url).query("select 1")).rejects.toMatchObject({ message: expect.stringContaining("duplicate key"), code: "23505" });
   });
+
+  it("parses IDs, dates and decimals in together the same way as query", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({
+      results: [
+        {
+          command: "SELECT",
+          rowCount: 1,
+          fields: [
+            { name: "id", dataTypeID: 20 },
+            { name: "day", dataTypeID: 1082 },
+            { name: "amount", dataTypeID: 1700 },
+          ],
+          rows: [["9007199254740991", "2026-12-25", "12.50"]],
+        },
+        {
+          command: "SELECT",
+          rowCount: 1,
+          fields: [{ name: "ids", dataTypeID: 1016 }],
+          rows: [["{1,2,NULL}"]],
+        },
+      ],
+    }));
+    const rows = await neonDb(url).together([["select 1"], ["select 2"]]);
+    expect(rows).toEqual([
+      [{ id: 9007199254740991, day: "2026-12-25", amount: "12.50" }],
+      [{ ids: [1, 2, null] }],
+    ]);
+  });
+
+  it("never repeats the address when together fails, and keeps the server code", async () => {
+    vi.stubGlobal("fetch", answer({ message: `no such database: ${url}`, code: "3D000", detail: url, hint: url }));
+    const error = await neonDb(url).together([["select 1"]]).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error & { code?: string }).code).toBe("3D000");
+    expect((error as Error).message).toContain("(database address)");
+    expect(everything(error)).not.toContain("hidden-word");
+  });
 });
