@@ -1,0 +1,3 @@
+src/covering/
+docs/decisions/0008-covering.md
+tests/covering

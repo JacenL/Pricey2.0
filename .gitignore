@@ -13,3 +13,5 @@ public/models/
 public/runtime/
 .neon
 .mcp.json
+test-results/
+playwright-report/
