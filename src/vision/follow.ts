@@ -1,4 +1,5 @@
 import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
+import type { Followed } from "./outlines";
 import { ABOUT, believed, clip, cover, holds, inOrder, isClear, isShown, isUnsure, middle, ONE, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
@@ -400,6 +401,8 @@ export function startFollowing() {
       for (const track of tracks) track.picked = picked.includes(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: track.unsure ? null : believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },
+    /** The things of the last look again, with what decides about their outlines. */
+    standing: (): Followed[] => tracks.filter((track) => track.picked).map((track) => ({ id: track.id, kind: track.kind, now: track.missed ? 0 : track.now, box: clip(track.shown) })),
     /**
      * The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its
      * new number. `closer` is what the closer look saw, with places in the whole picture.

@@ -27,7 +27,7 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
       const tap = await eyes.tap(data.frame, data.at);
       say({ id: data.id, result: tap }, "crop" in tap ? [tap.crop] : []);
     } else if (data.job === "look" || data.job === "choose") {
-      say({ id: data.id, result: await eyes[data.job](data.frame) });
+      say({ id: data.id, result: await eyes[data.job === "look" ? "watch" : "choose"](data.frame) });
     } else {
       say({ id: data.id, result: data.job === "boxes" ? await engine.findBoxes(data.frame) : await engine.tap(data.frame) });
     }
