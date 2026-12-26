@@ -7,7 +7,8 @@ create table cleanups (
 );
 insert into cleanups default values;
 
--- Index-friendly lookups for cleanup (spending.started_at and password_tries.tried_at are already indexed).
+-- Index-friendly lookups for cleanup (spending.started_at, undone_paid_tries.undone_at and
+-- password_tries.tried_at are already indexed).
 create index on looks (created_at) where checked_at is null;
 create index on paid_requests (asked_at);
 
@@ -56,17 +57,28 @@ begin
     where id = any(expiring_looks);
   end if;
 
+  -- Lock budget first, matching begin_paid_call, finish_paid_call and undo_paid_call,
+  -- so cleanup can never deadlock with a paid call being started, settled or undone.
+  perform from budget for update;
+
   -- Paid lookup answers older than 1 day that are no longer busy.
   delete from paid_requests
   where asked_at < now_at - interval '1 day'
     and busy_until <= now_at;
 
   -- Spending records older than 1 year, including unknown-cost (null) calls that never ended.
-  -- Only a call whose request is still busy stays. Totals in budget are never changed here,
-  -- because an unknown cost already counts in full as its reservation.
+  -- Any call still referenced by a remaining paid_requests row (young or busy) stays so
+  -- the foreign key ON DELETE CASCADE never removes it. Totals in budget are never changed
+  -- here, because an unknown cost already counts in full as its reservation.
   delete from spending s
   where s.started_at < now_at - interval '1 year'
-    and not exists (select from paid_requests q where q.call_id = s.id and q.busy_until > now_at);
+    and not exists (select from paid_requests q where q.call_id = s.id);
+
+  -- Undone try marks older than 1 day go whether or not a request with that key exists,
+  -- except for requests that are still busy.
+  delete from undone_paid_tries u
+  where u.undone_at < now_at - interval '1 day'
+    and not exists (select from paid_requests q where q.request_key = u.request_key and q.busy_until > now_at);
 
   -- Password attempts older than 1 day (skips locked rows).
   perform public.forget_old_tries(now_at);
