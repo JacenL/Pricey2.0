@@ -53,7 +53,11 @@ const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-character 
 
 const STATE_SQL = `
   select md5(jsonb_build_object(
-    'similar', coalesce((select jsonb_agg(jsonb_build_array(l.id, l.category, l.maker, l.model, l.checked_at, l.twins_checked_at) order by l.id)
+    'similar', coalesce((select jsonb_agg(jsonb_build_array(
+        l.id, l.category, l.maker, l.model,
+        case when l.maker_key = name_key($1) and l.model_key = name_key($2) then l.checked_at end,
+        case when l.maker_key = name_key($1) and l.model_key = name_key($2) then l.twins_checked_at end
+      ) order by l.id)
       from similar_looks($1, $2) s join looks l on l.id = s.look_id), '[]'::jsonb),
     'versions', coalesce((select jsonb_agg(jsonb_build_array(v.id, v.details_key, v.checked_at) order by v.id)
       from versions v join looks l on l.id = v.look_id where l.maker_key = name_key($1) and l.model_key = name_key($2)), '[]'::jsonb),
@@ -510,16 +514,18 @@ async function forEachItem(
     try {
       own.label = rawName(raw, index);
       const read = reads[index]!;
+      if (read.whole) whole.push(read.whole);
       append(report.refused, read.refused);
-      if (read.item) append(report.refused, await repeats(db, read.item));
-      if (read.whole || !read.item) { whole.push(read.whole ?? `${own.label}: ${NOTHING}`); continue; }
+      if (!read.item) {
+        if (whole.length === 0) whole.push(`${own.label}: ${NOTHING}`);
+        continue;
+      }
       own.label = read.item.label;
+      append(report.refused, await repeats(db, read.item));
       const shas = read.item.pictures.map((p) => p.sha256);
-      if (report.refused.length > 0) { whole.push(`${own.label}: ${NOTHING}`); continue; }
       const saved = await loadSaved(db, read.item.look, shas, read.item.twins ?? []);
       if (saved.exact && saved.exact.category !== read.item.look.category) {
         whole.push(`${read.item.label}: Saved under category ${saved.exact.category}, not ${read.item.look.category}.`);
-        continue;
       }
       await work(read.item, saved, own);
     } catch (error) {
@@ -534,6 +540,7 @@ async function forEachItem(
  * confirmed or removed. False when nothing was changed.
  */
 async function change(db: WritingDb, saved: SavedState, steps: Step[], pending: Report, { label, report, whole }: ItemReport): Promise<boolean> {
+  if (whole.length > 0) return false;
   if (report.refused.length > 0) { whole.push(`${label}: ${NOTHING}`); return false; }
   await runGuarded(db, saved.state, saved.hash, steps);
   for (const part of ["added", "refreshed", "checked", "unchanged", "removed"] as const) append(report[part], pending[part]);
@@ -606,27 +613,31 @@ async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
 /** Twins that are not saved leave a gap. So neither side counts as "looks like nothing else", whoever checked it meanwhile. */
 async function forgetTwinsCheck(db: WritingDb, look: LookInput, twins: ParsedTwin[]) {
   const savedLook = await findLook(db, look.maker, look.model);
-  if (savedLook) {
-    let missing = false;
-    for (const twin of twins) {
-      const savedTwin = await findLook(db, twin.maker, twin.model);
-      if (savedTwin) {
-        if (savedTwin.id === savedLook.id) { missing = true; break; }
-        const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
-        if ((await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length === 0) { missing = true; break; }
-      } else {
-        if (!twin.sourceUrl) { missing = true; break; }
-        const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-        const [existing] = await db.query<{ source_url: string }>(
-          "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
-          [savedLook.id, maker_key, model_key],
-        );
-        if (!existing || existing.source_url !== twin.sourceUrl) { missing = true; break; }
-      }
+  if (!savedLook) {
+    for (const { maker, model } of [look, ...twins]) {
+      await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
     }
-    if (!missing) return;
+    return;
   }
-  for (const { maker, model } of [look, ...twins]) {
+  const unsaved: ParsedTwin[] = [];
+  for (const twin of twins) {
+    const savedTwin = await findLook(db, twin.maker, twin.model);
+    if (savedTwin) {
+      if (savedTwin.id === savedLook.id) { unsaved.push(twin); continue; }
+      const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
+      if ((await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length === 0) unsaved.push(twin);
+    } else {
+      if (!twin.sourceUrl) { unsaved.push(twin); continue; }
+      const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
+      const [existing] = await db.query<{ source_url: string }>(
+        "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
+        [savedLook.id, maker_key, model_key],
+      );
+      if (!existing || existing.source_url !== twin.sourceUrl) unsaved.push(twin);
+    }
+  }
+  if (unsaved.length === 0) return;
+  for (const { maker, model } of [look, ...unsaved]) {
     await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
   }
 }
@@ -719,8 +730,9 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
     const allowed = new Set(item.different.map(normName));
     const unlisted = saved.exact ? [] : saved.similar.filter((c) => !allowed.has(normName(`${c.maker} ${c.model}`)));
     if (unlisted.length > 0) {
-      whole.push(`${item.label}: Similar items already exist: ${unlisted.map((c) => `${c.maker} ${c.model}`).join(", ")}.`);
-      return;
+      const msg = `${item.label}: Similar items already exist: ${unlisted.map((c) => `${c.maker} ${c.model}`).join(", ")}.`;
+      if (report.refused.length > 0) report.refused.push(msg);
+      else whole.push(msg);
     }
 
     const steps: Step[] = [];
@@ -869,13 +881,17 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
   const reads = Array.isArray(input) ? input.map((raw, index) => readItem(raw, index, today)) : [];
   const file = await readNames(db, input, reads, true);
   type CheckPlan = {
-    saved: SavedState; steps: Step[]; pending: Report; leftOut: string[]; own: ItemReport;
+    saved: SavedState; ownKey: string; steps: Step[]; pending: Report; leftOut: string[]; own: ItemReport;
     tLabel: string; twins: { key: string; label: string; refused: boolean }[];
   };
   const plans: CheckPlan[] = [];
   const items = await forEachItem(db, input, today, async (item, saved, own) => {
     const { report, whole } = own;
-    if (!saved.exact) { whole.push(`${item.label}: Not found in the database.`); return; }
+    if (!saved.exact) {
+      if (report.refused.length > 0) { if (whole.length === 0) whole.push(`${item.label}: ${NOTHING}`); }
+      else whole.push(`${item.label}: Not found in the database.`);
+      return;
+    }
 
     const steps: Step[] = [];
     const pending = emptyReport();
@@ -981,7 +997,8 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
     }
 
-    plans.push({ saved, steps, pending, leftOut, own, tLabel, twins: twinRefs });
+    const ownKey = await nameKeyOf(db, saved.exact.maker, saved.exact.model);
+    plans.push({ saved, ownKey, steps, pending, leftOut, own, tLabel, twins: twinRefs });
     if (saved.savedWords === undefined) report.recognition.push(`${item.label}: The app cannot recognise it yet: no name fingerprint.`);
   }, reads);
 
@@ -997,8 +1014,6 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       }
     }
   }
-  const keyOfPlan = new Map<CheckPlan, string>();
-  for (const plan of plans) keyOfPlan.set(plan, await nameKeyOf(db, plan.saved.exact!.maker, plan.saved.exact!.model));
   for (let changed = true; changed;) {
     changed = false;
     for (const plan of plans) {
@@ -1006,9 +1021,8 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
         if (twin.refused || !bad.has(twin.key)) continue;
         twin.refused = true;
         plan.own.report.refused.push(`${plan.tLabel}: The entry of ${twin.label} in this file is refused.`);
-        const ownKey = keyOfPlan.get(plan)!;
-        if (!bad.has(ownKey)) {
-          bad.add(ownKey);
+        if (!bad.has(plan.ownKey)) {
+          bad.add(plan.ownKey);
           changed = true;
         }
       }

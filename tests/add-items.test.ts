@@ -123,12 +123,13 @@ describe("addItems", () => {
       ],
     });
     const report = await addItems(db, [item], TODAY);
-    expect(report.refused).toHaveLength(5);
+    expect(report.refused).toHaveLength(6);
     expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused.some((r) => r.includes("version") && r.includes("memory"))).toBe(true);
     expect(report.refused.some((r) => r.includes("price") && r.includes("pricedOn") && r.includes("future"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("url") && r.includes("https"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("fingerprint"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("Galaxy S24 Ultra") && r.includes("source link"))).toBe(true);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
@@ -1353,7 +1354,7 @@ describe("Round 7 fixes", () => {
     expect(report.refused).toHaveLength(22);
     expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused[1]).toContain("version");
-    expect(report.refused[21]).toBe("Apple iPhone 15 Pro: And 149980 more refusals.");
+    expect(report.refused[21]).toBe("Apple iPhone 15 Pro: And 149981 more refusals.");
     expect(report.added).toContain("Google Pixel 9");
   }, 60_000);
 
@@ -2017,5 +2018,109 @@ describe("round 11", () => {
     expect(report.refused.some((r) => r.includes("currency"))).toBe(true);
     expect(report.refused.some((r) => r.includes("pricedOn") && r.includes("future"))).toBe(true);
     expect(report.refused.some((r) => r.includes("evidenceCount") && r.includes("five sellers"))).toBe(true);
+  });
+});
+
+describe("round 12", () => {
+  it("1. refuses only the item at which the database fails during check, whichever question it was, and always gives a report", async () => {
+    const file = [
+      goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(0)] }),
+      goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] }),
+    ];
+    await addItems(db, file, TODAY);
+    let asked = 0;
+    const counting: WritingDb = {
+      query: ((text: string, params?: unknown[]) => { asked += 1; return db.query(text, params); }) as WritingDb["query"],
+      together: db.together,
+    };
+    await checkItems(counting, file, TODAY);
+    expect(asked).toBeGreaterThan(0);
+    for (let failing = 1; failing <= asked; failing++) {
+      await db.query("update looks set checked_at = null, twins_checked_at = null");
+      await db.query("update versions set checked_at = null");
+      await db.query("update prices set checked_at = null");
+      let count = 0;
+      const flaky: WritingDb = {
+        query: ((text: string, params?: unknown[]) => {
+          count += 1;
+          return count === failing ? Promise.reject(new Error("the connection was lost")) : db.query(text, params);
+        }) as WritingDb["query"],
+        together: db.together,
+      };
+      const report = await checkItems(flaky, file, TODAY);
+      expect(report.refused.join(" "), `question ${failing}`).toContain("the connection was lost");
+      expect(report.checked.length, `question ${failing}`).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("2. checks two similar products saved with different in one file without blocking each other", async () => {
+    const plain = goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] });
+    const minus = goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: ["Glorious Model O Wireless"], versions: [], pictures: [] });
+    expect((await addItems(db, [plain, minus], TODAY)).refused).toEqual([]);
+
+    const report = await checkItems(db, [plain, minus], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.checked).toEqual(expect.arrayContaining(["Glorious Model O Wireless", "Glorious Model O- Wireless"]));
+    expect(await db.query("select model, checked_at is not null as c, twins_checked_at is not null as t from looks order by model collate \"C\"")).toEqual([
+      { model: "Model O Wireless", c: true, t: true },
+      { model: "Model O- Wireless", c: true, t: true },
+    ]);
+  });
+
+  it("3. keeps B's twins check when adding A with B and a refused new twin C", async () => {
+    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
+    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
+    const other = goodItem({ maker: "OnePlus", model: "12", pictures: [goodPicture(5)] });
+    await addItems(db, [a, b, other], TODAY);
+    await checkItems(db, [a, b], TODAY);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks where model in ('iPhone 15', 'Pixel 9') order by model collate \"C\"")).toEqual([
+      { model: "Pixel 9", ok: true },
+      { model: "iPhone 15", ok: true },
+    ]);
+
+    const c = goodItem({ maker: "Sony", model: "Xperia 1", pictures: [goodPicture(5)] }); // sha already used by OnePlus 12
+    const aWithBC = goodItem({
+      maker: "Apple",
+      model: "iPhone 15",
+      twins: [{ maker: "Google", model: "Pixel 9" }, { maker: "Sony", model: "Xperia 1" }],
+      pictures: [goodPicture(0)],
+    });
+    const report = await addItems(db, [aWithBC, c], TODAY);
+    expect(report.refused.some((line) => line.includes("Apple iPhone 15: None of its twins were saved"))).toBe(true);
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks where model in ('iPhone 15', 'Pixel 9') order by model collate \"C\"")).toEqual([
+      { model: "Pixel 9", ok: true },
+      { model: "iPhone 15", ok: false },
+    ]);
+  });
+
+  it("4. reports every pair of faults together, including an unknown field with a missing twin link", async () => {
+    const similar = goodItem({ maker: "Apple", model: "iPhone 15", category: "phone", versions: [], pictures: [goodPicture(9)] });
+    const wrongCat = goodItem({ maker: "Samsung", model: "Galaxy S24", category: "tablet", versions: [], pictures: [goodPicture(8)] });
+    await addItems(db, [similar, wrongCat], TODAY);
+
+    const faults: [string, Record<string, unknown>, RegExp][] = [
+      ["unknown field", { extraField: true }, /Unrecognized key.*extraField/],
+      ["wrong picture", { pictures: [goodPicture(0, { width: 0 })] }, /picture 00000000: width/],
+      ["duplicate version", { versions: [{ details: { storage: "256 GB" }, prices: [] }, { details: { storage: "256GB" }, prices: [] }] }, /256 GB: Appears twice/],
+      ["missing twin link", { twins: [{ maker: "Nokia", model: "3310" }] }, /Nokia 3310: An outside twin needs a source link/],
+      ["similar item", { model: "iPhone 15-", different: undefined }, /Similar items already exist/],
+      ["wrong category", { maker: "Samsung", model: "Galaxy S24", category: "phone" }, /Saved under category tablet, not phone/],
+      ["wrongPictures in add", { wrongPictures: ["a".repeat(64)] }, /wrongPictures: Only used with check/],
+    ];
+
+    for (let i = 0; i < faults.length; i++) {
+      for (let j = i + 1; j < faults.length; j++) {
+        const [nameA, patchA, matchA] = faults[i]!;
+        const [nameB, patchB, matchB] = faults[j]!;
+        // Skip impossible pairs that fight over the exact same field name (maker/model/category).
+        if (nameA === "similar item" && nameB === "wrong category") continue;
+        const item = goodItem({ ...patchA, ...patchB });
+        const report = await addItems(db, [item], TODAY);
+        const text = report.refused.join("\n");
+        expect(text, `${nameA} + ${nameB} (first)`).toMatch(matchA);
+        expect(text, `${nameA} + ${nameB} (second)`).toMatch(matchB);
+        expect(report.added, `${nameA} + ${nameB}`).toEqual([]);
+      }
+    }
   });
 });
