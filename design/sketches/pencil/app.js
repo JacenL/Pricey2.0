@@ -12,7 +12,6 @@
   const stage = find("stage"), canvas = find("paper"), photo = find("photo"), lens = find("lens");
   const lensPhoto = lens.firstElementChild;
   const targets = find("targets"), words = find("words"), said = find("said");
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const STEP = 1 / 240;
   const TAG = { size: [150, -32, 388, 44], hole: [0, 0, 9, 1] };
@@ -21,8 +20,9 @@
   const LENS = 66;
   const WIDTHS = { outline: 3.5, chosen: 5.2 };
 
-  // The address can ask for the other photo, a theme and a moment: index.html#price@0.5,coal,dark
+  // The address can ask for the other photo, a theme, less motion and a moment: index.html#price@0.5,coal,dark,calm
   const asked = decodeURIComponent(location.hash.slice(1)).split(",").filter(Boolean);
+  const calm = asked.includes("calm") ? { matches: true } : window.matchMedia("(prefers-reduced-motion: reduce)");
   const Scene = asked.includes("dark") ? window.Photo.dark : window.Photo.bright;
   const Things = Scene.things;
 
@@ -47,6 +47,16 @@
   let themeAt = -9;
   const theme = () => Themes.blend(themeFrom, Themes.all[themeName], calm.matches ? 1 : clamp((now - themeAt) / 0.34, 0, 1));
 
+  /** The few colours the page itself needs: its ground, and the ring around what the keyboard is on. */
+  function dressPage() {
+    const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
+    const t = Themes.all[themeName], root = document.documentElement.style;
+    root.setProperty("--ground", css(t.veil));
+    root.setProperty("--ring", css(t.pencil));
+    root.setProperty("--ring-under", css(t.paper));
+    document.querySelector("meta[name=theme-color]").content = css(t.wall);
+  }
+
   function dress(name, from) {
     if (name === themeName) {
       tag.hit(from * 60, 200, 0.8);
@@ -55,6 +65,7 @@
     themeFrom = theme();
     themeName = name;
     themeAt = now;
+    dressPage();
     try { localStorage.setItem("pricey-pencil-theme", name); } catch { /* It lasts until the page closes. */ }
     // It spins once and is made of the other paper.
     tag.turns += from < 0 ? -2 : 2;
@@ -167,7 +178,7 @@
   const inView = () => Things.filter((t) => {
     const b = boxOf(t);
     const w = Math.min(b.right, view.W) - Math.max(b.left, 0), h = Math.min(b.bottom, view.line - 10) - Math.max(b.top, 0);
-    return w > 44 && h > 24 && w > (b.right - b.left) * 0.2;
+    return w > 44 && h > 24;
   });
 
   function thingAt(x, y) {
@@ -358,7 +369,7 @@
       if (name === "price" && !found) found = { ...t };
       if (name === "closer") put(front, page || compose("closer"));
       else if (before !== "details") put(front, (fresh && page) || compose("price", found, { fast: fresh, corrected: found.corrected }));
-      even2(from);
+      frontUp(from);
       const spec = frame(t, name);
       if (fresh) {
         retie();
@@ -386,7 +397,7 @@
 
     if (name === "details" || name === "fix") {
       put(back, compose(name, thing));
-      odd(from);
+      backUp(from);
       settle(name, frame(thing, name), { speed: 14, time: 0.55 });
       hint("Keep looking", "look");
       showMinis(name === "details");
@@ -395,23 +406,23 @@
     if (name === "thanks") {
       found = null;
       put(front, compose("thanks"));
-      even2(from);
+      frontUp(from);
       settle(name, frame(thing, name), { speed: 14, time: 0.4 });
       hint("Keep looking", "look");
       showMinis(false);
     }
 
-    const list = facing() > 0 ? front : back;
-    tell(top(list));
-    buildTargets();
     if (calm.matches) still();
+    tell(top(facing() > 0 ? front : back));
+    buildTargets();
+    if (name === "look" && !calm.matches) later(0.9, buildTargets); // when the picture is back in its place
   }
 
   const facing = () => (tag.turns % 2 ? -1 : 1);
-  function even2(from) {
+  function frontUp(from) {
     if (tag.turns % 2) tag.turns += from < 0 ? -1 : 1;
   }
-  function odd(from) {
+  function backUp(from) {
     if (!(tag.turns % 2)) tag.turns += from < 0 ? -1 : 1;
   }
 
@@ -702,7 +713,7 @@
       if (t.what === "picture" && moment === "look") {
         home = keepInside({ k: view.least, x: cam.x.to - (vx * 0.16) / view.least, y: cam.y.to }).x;
         cam.x.to = home;
-        later(0.35, () => {
+        later(calm.matches ? 0 : 0.35, () => {
           buildTargets();
           prepare();
         });
@@ -818,7 +829,7 @@
   function move(dt) {
     leant += (leaning - leant) * Math.min(1, dt * 9);
     const wasX = cam.x.v * cam.k.v;
-    for (const s of [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear]) pull(s, dt);
+    for (const s of [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, pencil.near, pencil.lean, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear]) pull(s, dt);
     for (const o of outlines.values()) pull(o.wide, dt);
     const looking = moment === "look" && !calm.matches;
     if (looking) {
@@ -869,13 +880,18 @@
 
   const written = (ink) => (calm.matches ? 99 : now - ink.at);
 
+  /** Why the next frame has to be drawn, or nothing when all is still. */
   function restless() {
-    if (now < awake || touch) return true;
-    if (moment === "look" && !calm.matches) return true;
-    if (tag.speed() > 1.2 || line.speed() > 1.2 || (strip.on && strip.speed() > 1.5)) return true;
-    if (minis.some((m) => (shown(m) && m.tag.speed() > 1.5) || Math.abs(m.x.to - m.x.v) > 0.5)) return true;
-    if ([cam.x, cam.y, cam.k, veil, glass.r].some((s) => Math.abs(s.to - s.v) > 0.004)) return true;
-    return [...front, ...back, ...onStrip].some((i) => i.gone !== null || written(i) < i.page.end + 0.3);
+    if (now < awake || touch) return "touched";
+    if (queue.length) return "something due soon";
+    if (moment === "look" && !calm.matches) return "the camera";
+    if (tag.speed() > 1.2) return "the tag";
+    if (line.speed() > 1.2) return "the line";
+    if (strip.on && strip.speed() > 1.5) return "the strip";
+    if (minis.some((m) => (shown(m) && m.tag.speed() > 1.5) || Math.abs(m.x.to - m.x.v) > 0.5)) return "the colour tags";
+    if ([cam.x, cam.y, veil, glass.r].some((s) => Math.abs(s.to - s.v) > 0.02) || Math.abs(cam.k.to - cam.k.v) > 0.0002) return "the picture";
+    if ([...front, ...back, ...onStrip].some((i) => i.gone !== null || written(i) < i.page.end + 0.3)) return "the pencil";
+    return "";
   }
 
   // ------------------------------------------------------------------- mood
@@ -1157,7 +1173,8 @@
     }
   }
 
-  function think(dt) {
+  /** Once for every picture: where to look, where the circle and the pencil go. */
+  function think() {
     if (moment === "closer") {
       // The circle wanders over the thing, as you would with a magnifier.
       const b = boxOf(thing);
@@ -1168,8 +1185,6 @@
     }
     feel();
     guidePencil();
-    pull(pencil.near, dt);
-    pull(pencil.lean, dt);
   }
 
   let past = 0;
@@ -1193,8 +1208,8 @@
     while (extra >= STEP && n++ < 14) {
       extra -= STEP;
       step(STEP);
-      think(STEP);
     }
+    think();
     tidy();
     draw();
     if ((frames = (frames + 1) % 6) === 0) placeTargets();
@@ -1205,7 +1220,6 @@
 
   function fit() {
     const r = stage.getBoundingClientRect();
-    const was = view.W;
     view.W = r.width || 402;
     view.H = r.height || 874;
     view.safe = find("inset").offsetHeight;
@@ -1215,7 +1229,7 @@
     canvas.width = Math.round(view.W * view.dpr);
     canvas.height = Math.round(view.H * view.dpr);
     line.fit(view.W, view.line);
-    if (was !== view.W || true) place();
+    place();
   }
 
   /** Puts everything where it belongs at once: at the start, and when the screen changes. */
@@ -1263,16 +1277,16 @@
   function run(seconds) {
     for (let i = 0; i < Math.round(seconds / STEP); i++) {
       step(STEP);
-      think(STEP);
+      if (i % 4 === 3) think();
     }
     tidy();
   }
 
   function begin() {
+    dressPage();
     paint = makePainter(canvas);
     if (!paint) {
       stage.textContent = "This sketch needs a browser with WebGL.";
-      stage.style.color = "#fff";
       return;
     }
     // A phone may take the drawing surface away while the page is in the background.
@@ -1299,7 +1313,7 @@
       draw();
       placeTargets();
     } else requestAnimationFrame(tick);
-    window.pricey = { run, draw, act, state: () => ({ moment, now, tag: tag.pose() }), finish: () => paint.gl.readPixels(0, 0, 1, 1, paint.gl.RGBA, paint.gl.UNSIGNED_BYTE, new Uint8Array(4)) };
+    window.pricey = { run, draw, act, state: () => ({ moment, now, thing: thing && thing.id, found: found && found.price, theme: themeName, tag: tag.pose(), stub: stub.on, busy: restless(), hint: hinted, targets: built.map((b) => [b.node.dataset.act, ...b.key.split(" ").map(Number)]) }), finish: () => paint.gl.readPixels(0, 0, 1, 1, paint.gl.RGBA, paint.gl.UNSIGNED_BYTE, new Uint8Array(4)) };
     document.documentElement.dataset.ready = "yes";
   }
 

@@ -15,7 +15,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0a1830;
+  background: var(--ground);
 }
 
 #stage {
@@ -24,6 +24,7 @@ body {
   height: 100dvh;
   overflow: hidden;
   font-family: "Klee", sans-serif;
+  color: var(--ring-under);
   touch-action: none;
   cursor: default;
   user-select: none;
@@ -99,9 +100,9 @@ body {
 }
 
 #targets > :focus-visible {
-  outline: 3px dashed #17294a;
+  outline: 3px dashed var(--ring);
   outline-offset: 1px;
-  box-shadow: 0 0 0 5px #fff;
+  box-shadow: 0 0 0 5px var(--ring-under);
 }
 
 .unseen {

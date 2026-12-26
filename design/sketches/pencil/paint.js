@@ -200,7 +200,7 @@
         vec3 c = mix(uPencil, uAccent, vHow.w);
         c *= 1.0 + clamp(vLight, -0.5, 0.2) * 0.8;
         float strand = texture(uGrain, vec2(vRun.x / 700.0 + seed, vRun.y / 21.0 + seed * 3.1)).g;
-        a *= 1.0 - uWorn * clamp(0.22 * (tooth - 0.35) + 0.40 * (strand - 0.44) + 0.05 * edge, 0.0, 0.20);
+        a *= 1.0 - uWorn * clamp(0.14 * (tooth - 0.35) + 0.20 * (strand - 0.44) + 0.05 * edge, 0.0, 0.09);
         color = vec4(c * a, a);
       }`],
 
