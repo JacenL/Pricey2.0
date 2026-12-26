@@ -2,23 +2,20 @@ import { z } from "zod";
 import { withoutAddress, type Step, type WritingDb } from "../db/client.ts";
 import { storedFingerprint } from "./fingerprint.ts";
 import { credit, label as catalogueLabel } from "./names.ts";
-import { lookInput, priceInput, versionInput, webLink, type LookInput, type PriceInput, type VersionDetails } from "./types.ts";
+import { categories, lookInput, priceInput, versionInput, webLink, type LookInput, type PriceInput, type VersionDetails } from "./types.ts";
 
 export type Report = { added: string[]; refreshed: string[]; checked: string[]; unchanged: string[]; removed: string[]; refused: string[]; recognition: string[] };
 
-type ParsedVersion = { label: string; json: string; prices: PriceInput[] };
+type ParsedVersion = { label: string; details: VersionDetails; json: string; prices: PriceInput[] };
 type ParsedPicture = { url: string; credit?: string; sha256: string; width: number; height: number; vector: string };
 type ParsedName = { words: string; vector: string };
 type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
 type ParsedItem = {
   label: string; look: LookInput; different: string[]; versions: ParsedVersion[];
-  pictures: ParsedPicture[]; hasPictures: boolean; picturesValid: boolean; twins: ParsedTwin[] | null; twinsValid: boolean; wrongPictures: string[];
-  name: ParsedName | null; nameValid: boolean;
-  /** Read from the raw entries, malformed ones too, in lower case. */
-  pictureShas: Set<string>; wrongShas: Set<string>; entriesValid: boolean;
+  pictures: ParsedPicture[]; hasPictures: boolean; twins: ParsedTwin[] | null; wrongPictures: string[]; name: ParsedName | null;
 };
 type ExistingLook = { id: number; category: string; maker: string; model: string; checked_at: string | null; twins_checked_at: string | null };
-type ExistingVersion = { id: number; details_key: string; checked_at: string | null };
+type ExistingVersion = { id: number; details: VersionDetails; details_key: string; checked_at: string | null };
 type ExistingPrice = {
   id: number; version_id: number; condition: string; low_cents: number; high_cents: number; basis: string;
   evidence_count: number; source_url: string; source_name: string; source_credit: string | null;
@@ -34,7 +31,7 @@ type SavedState = {
   pricesByKey: Map<string, ExistingPrice>;
   picturesBySha: Map<string, ExistingPicture>;
   lookTwinIds: Set<number>;
-  outsideTwins: Map<string, string>;
+  outsideTwins: Map<string, ParsedTwin & { sourceUrl: string }>;
   savedWords?: string;
 };
 
@@ -138,9 +135,39 @@ function rawName(raw: unknown, index: number): string {
   return `Item ${index + 1}`;
 }
 
-/** The sha256 an entry seems to name, however broken the rest of it is. */
-function readableSha(value: unknown): string[] {
-  return typeof value === "string" ? [value.trim().toLowerCase()] : [];
+/** Enough to find a picture in the file again. */
+const pictureName = (sha256: string) => `picture ${sha256.slice(0, 8)}`;
+
+/** Fingerprints count as the same up to this cosine distance. */
+const SAME_PRINT = 0.001;
+
+/** The saved picture with this sha256, and how far its numbers are from those in the file. */
+async function findPicture(db: WritingDb, pic: ParsedPicture) {
+  const [found] = await db.query<{ look_id: number; url: string; credit: string | null; width: number; height: number; has_fp: boolean; distance: number | null }>(
+    `select r.look_id, r.url, r.credit, r.width, r.height,
+            exists(select from fingerprints_models_1 f where f.picture_id = r.id) as has_fp,
+            (select f.numbers <=> $2::vector from fingerprints_models_1 f where f.picture_id = r.id) as distance
+     from reference_pictures r where r.sha256 = $1`,
+    [pic.sha256, pic.vector],
+  );
+  return found;
+}
+type FoundPicture = NonNullable<Awaited<ReturnType<typeof findPicture>>>;
+
+/** How far the saved numbers of the words are from those in the file. */
+async function nameDistance(db: WritingDb, lookId: number, name: ParsedName): Promise<number> {
+  const [row] = await db.query<{ distance: number }>("select numbers <=> $2::vector as distance from name_fingerprints_models_1 where look_id = $1", [lookId, name.vector]);
+  return row?.distance ?? 1;
+}
+
+/** What the file says differently about a saved picture. */
+function pictureDifferences(saved: FoundPicture, pic: ParsedPicture): string[] {
+  const differences: [string, boolean][] = [
+    ["url", saved.url !== pic.url], ["credit", saved.credit !== (pic.credit ?? null)],
+    ["width", saved.width !== pic.width], ["height", saved.height !== pic.height],
+    ["fingerprint", saved.distance === null || saved.distance > SAME_PRINT],
+  ];
+  return differences.filter(([, differs]) => differs).map(([field]) => field);
 }
 
 function samePrice(saved: ExistingPrice, incoming: PriceInput): boolean {
@@ -185,35 +212,33 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
       seen.add(pRes.data.condition);
       prices.push(pRes.data);
     }
-    versions.push({ label: vLabel, json: JSON.stringify(details), prices });
+    versions.push({ label: vLabel, details, json: JSON.stringify(details), prices });
   }
 
   const pictures: ParsedPicture[] = [];
-  let picturesValid = true;
   const seenShas = new Set<string>();
-  for (const rawPic of shape.data.pictures ?? []) {
+  for (const [index, rawPic] of (shape.data.pictures ?? []).entries()) {
     const pShape = pictureShape.safeParse(rawPic);
-    if (!pShape.success) { picturesValid = false; refused.push(`${label}, picture: ${firstIssue(pShape.error)}.`); continue; }
-    if (seenShas.has(pShape.data.sha256)) { picturesValid = false; refused.push(`${label}, picture: Appears twice in this item.`); continue; }
-    seenShas.add(pShape.data.sha256);
+    if (!pShape.success) { refused.push(`${label}, picture ${index + 1} of the file: ${firstIssue(pShape.error)}.`); continue; }
+    const { fingerprint, credit: from, ...picture } = pShape.data;
+    const pLabel = `${label}, ${pictureName(picture.sha256)}`;
+    if (seenShas.has(picture.sha256)) { refused.push(`${pLabel}: Appears twice in this item.`); continue; }
+    seenShas.add(picture.sha256);
     try {
-      const vector = storedFingerprint(pShape.data.fingerprint);
-      pictures.push({ url: pShape.data.url, ...(pShape.data.credit !== undefined ? { credit: pShape.data.credit } : {}), sha256: pShape.data.sha256, width: pShape.data.width, height: pShape.data.height, vector });
+      pictures.push({ ...picture, ...(from !== undefined ? { credit: from } : {}), vector: storedFingerprint(fingerprint) });
     } catch (error) {
-      picturesValid = false;
-      refused.push(`${label}, picture: fingerprint ${errorText(error)}.`);
+      refused.push(`${pLabel}: fingerprint ${errorText(error)}.`);
     }
   }
 
   let twins: ParsedTwin[] | null = null;
-  let twinsValid = true;
   if (shape.data.twins !== null) {
     twins = [];
     for (const rawTwin of shape.data.twins) {
       const tShape = twinShape.safeParse(rawTwin);
-      if (!tShape.success) { twinsValid = false; refused.push(`${label}, twin: ${firstIssue(tShape.error)}.`); continue; }
+      if (!tShape.success) { refused.push(`${label}, twin: ${firstIssue(tShape.error)}.`); continue; }
       const tName = lookInput.safeParse({ category: look.category, maker: tShape.data.maker, model: tShape.data.model });
-      if (!tName.success) { twinsValid = false; refused.push(`${label}, twin: ${firstIssue(tName.error)}.`); continue; }
+      if (!tName.success) { refused.push(`${label}, twin: ${firstIssue(tName.error)}.`); continue; }
       twins.push({ maker: tName.data.maker, model: tName.data.model, ...(tShape.data.sourceUrl ? { sourceUrl: tShape.data.sourceUrl } : {}) });
     }
   }
@@ -228,34 +253,28 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
   const wrongPictures: string[] = [];
   for (const entry of shape.data.wrongPictures ?? []) {
     const res = sha256Schema.safeParse(entry);
-    if (!res.success) { picturesValid = false; refused.push(`${label}, wrongPictures: ${firstIssue(res.error)}.`); }
+    if (!res.success) refused.push(`${label}, wrongPictures: ${firstIssue(res.error)}.`);
+    else if (seenShas.has(res.data)) refused.push(`${label}, ${pictureName(res.data)}: Listed in both pictures and wrongPictures.`);
     else wrongPictures.push(res.data);
   }
 
   let name: ParsedName | null = null;
-  let nameValid = true;
   const { words, nameFingerprint } = shape.data;
   if (words !== undefined || nameFingerprint !== undefined) {
     const nLabel = `${label}, name fingerprint`;
     const res = nameShape.safeParse({ words, nameFingerprint });
-    nameValid = false;
     if (words === undefined || nameFingerprint === undefined) refused.push(`${nLabel}: words and nameFingerprint go together.`);
     else if (!res.success) refused.push(`${nLabel}: ${firstIssue(res.error)}.`);
     else {
       try {
         name = { words: res.data.words, vector: storedFingerprint(res.data.nameFingerprint) };
-        nameValid = true;
       } catch (error) {
         refused.push(`${nLabel}: ${errorText(error)}.`);
       }
     }
   }
 
-  const pictureShas = new Set((shape.data.pictures ?? []).flatMap((entry) => readableSha((entry as { sha256?: unknown } | null)?.sha256)));
-  const wrongShas = new Set((shape.data.wrongPictures ?? []).flatMap(readableSha));
-
-  // So far only refused entries have made picturesValid false.
-  return { ok: true, item: { name, nameValid, label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, picturesValid, twins, twinsValid, wrongPictures, pictureShas, wrongShas, entriesValid: picturesValid }, refused };
+  return { ok: true, refused, item: { name, label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, twins, wrongPictures } };
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
@@ -274,7 +293,7 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[], twins: 
   if (!exact) {
     return { hash, state, similar, versionsByKey: new Map(), pricesByKey: new Map(), picturesBySha: new Map(), lookTwinIds: new Set(), outsideTwins: new Map() };
   }
-  const versions = await db.query<ExistingVersion>("select id, details_key, checked_at from versions where look_id = $1", [exact.id]);
+  const versions = await db.query<ExistingVersion>("select id, details, details_key, checked_at from versions where look_id = $1", [exact.id]);
   const prices = versions.length
     ? await db.query<ExistingPrice>(
         `select id, version_id, condition, low_cents, high_cents, basis, evidence_count, source_url, source_name,
@@ -290,8 +309,8 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[], twins: 
     "select case when look_id = $1 then twin_id else look_id end as other_id from look_twins where look_id = $1 or twin_id = $1",
     [exact.id],
   );
-  const outsideRows = await db.query<{ maker_key: string; model_key: string; source_url: string }>(
-    "select maker_key, model_key, source_url from outside_twins where look_id = $1",
+  const outsideRows = await db.query<{ maker_key: string; model_key: string; maker: string; model: string; source_url: string }>(
+    "select maker_key, model_key, maker, model, source_url from outside_twins where look_id = $1",
     [exact.id],
   );
   const [savedName] = await db.query<{ words: string }>("select words from name_fingerprints_models_1 where look_id = $1", [exact.id]);
@@ -302,18 +321,18 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[], twins: 
     pricesByKey: new Map(prices.map((p) => [`${p.version_id}:${p.condition}`, p])),
     picturesBySha: new Map(pics.map((p) => [p.sha256, p])),
     lookTwinIds: new Set(lookTwins.map((r) => r.other_id)),
-    outsideTwins: new Map(outsideRows.map((r) => [`${r.maker_key}\0${r.model_key}`, r.source_url])),
+    outsideTwins: new Map(outsideRows.map((r) => [`${r.maker_key}\0${r.model_key}`, { maker: r.maker, model: r.model, sourceUrl: r.source_url }])),
   };
 }
 
 const findLook = async (db: WritingDb, maker: string, model: string) =>
-  (await db.query<{ id: number }>("select id from looks where maker_key = name_key($1) and model_key = name_key($2)", [maker, model]))[0];
+  (await db.query<{ id: number; maker: string; model: string }>("select id, maker, model from looks where maker_key = name_key($1) and model_key = name_key($2)", [maker, model]))[0];
 const versionKeyOf = async (db: WritingDb, json: string) =>
   (await db.query<{ key: string }>("select version_key($1::text::jsonb) as key", [json]))[0]!.key;
 const nameKeysOf = async (db: WritingDb, maker: string, model: string) =>
   (await db.query<{ maker_key: string; model_key: string }>("select name_key($1) as maker_key, name_key($2) as model_key", [maker, model]))[0]!;
 
-/** Refuses a twin that stands twice in one item, however it is spelled. The list is then not checked. */
+/** Refuses a twin that stands twice in one item, however it is spelled. */
 async function dropRepeatedTwins(db: WritingDb, item: ParsedItem, report: Report) {
   if (!item.twins) return;
   const seen = new Set<string>();
@@ -322,7 +341,6 @@ async function dropRepeatedTwins(db: WritingDb, item: ParsedItem, report: Report
     const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
     const key = `${maker_key}\0${model_key}`;
     if (seen.has(key)) {
-      item.twinsValid = false;
       report.refused.push(`${item.label}, twin ${lookLabel(twin.maker, twin.model)}: Appears twice in this item.`);
       continue;
     }
@@ -337,13 +355,15 @@ function append(target: string[], entries: Iterable<string>) {
   for (const entry of entries) target.push(entry);
 }
 
-type ItemReport = { label: string; report: Report };
+/** `whole` holds what concerns the item as a whole, such as a failed save. It comes first and is never cut. */
+type ItemReport = { label: string; report: Report; whole: string[] };
 
 /** One report from those of the items, with a very long list of refusals cut short. */
 function combine(items: ItemReport[]): Report {
   const all = emptyReport();
-  for (const { label, report } of items) {
+  for (const { label, report, whole } of items) {
     for (const part of ["added", "refreshed", "checked", "unchanged", "removed", "recognition"] as const) append(all[part], report[part]);
+    append(all.refused, whole);
     append(all.refused, report.refused.slice(0, SHOWN_REFUSALS));
     const more = report.refused.length - SHOWN_REFUSALS;
     if (more > 0) all.refused.push(`${label}: And ${more} more refusals.`);
@@ -351,96 +371,113 @@ function combine(items: ItemReport[]): Report {
   return all;
 }
 
+const NOTHING = "Nothing about this item was changed. Correct what is listed here and run the file again.";
+
 /** Shared loop for addItems and checkItems: validates each item, loads saved state, isolates failures. */
 async function forEachItem(
   db: WritingDb,
   input: unknown,
   today: string,
-  work: (item: ParsedItem, saved: SavedState, report: Report) => Promise<void>,
+  work: (item: ParsedItem, saved: SavedState, own: ItemReport) => Promise<void>,
 ): Promise<ItemReport[]> {
   if (!Array.isArray(input)) {
-    return [{ label: "File", report: { ...emptyReport(), refused: ["File: Expected a list of items."] } }];
+    return [{ label: "File", report: emptyReport(), whole: ["File: Expected a list of items."] }];
   }
   const items: ItemReport[] = [];
   for (const [index, raw] of input.entries()) {
-    const own: ItemReport = { label: `Item ${index + 1}`, report: emptyReport() };
-    const { report } = own;
+    const own: ItemReport = { label: `Item ${index + 1}`, report: emptyReport(), whole: [] };
+    const { report, whole } = own;
     items.push(own);
     try {
       own.label = rawName(raw, index);
       const read = readItem(raw, index, today);
-      if (!read.ok) { report.refused.push(read.refused); continue; }
+      if (!read.ok) { whole.push(read.refused); continue; }
       own.label = read.item.label;
       append(report.refused, read.refused);
       const shas = read.item.pictures.map((p) => p.sha256);
       await dropRepeatedTwins(db, read.item, report);
+      if (report.refused.length > 0) { whole.push(`${own.label}: ${NOTHING}`); continue; }
       const saved = await loadSaved(db, read.item.look, shas, read.item.twins ?? []);
       if (saved.exact && saved.exact.category !== read.item.look.category) {
-        report.refused.push(`${read.item.label}: Saved under category ${saved.exact.category}, not ${read.item.look.category}.`);
+        whole.push(`${read.item.label}: Saved under category ${saved.exact.category}, not ${read.item.look.category}.`);
         continue;
       }
-      await work(read.item, saved, report);
+      await work(read.item, saved, own);
     } catch (error) {
-      report.refused.push(`${own.label}: ${errorText(error)}${isStaleError(error) || (error instanceof Error && error.message === STALE_MSG) ? "" : "."}`);
+      whole.push(`${own.label}: ${errorText(error)}${isStaleError(error) || (error instanceof Error && error.message === STALE_MSG) ? "" : "."}`);
     }
   }
   return items;
 }
 
-type PendingTwins = { look: LookInput; label: string; twins: ParsedTwin[]; report: Report };
+/**
+ * The only way to change an item. One wrong part refuses the whole item, so no odd mix of old and new can be saved,
+ * confirmed or removed. False when nothing was changed.
+ */
+async function change(db: WritingDb, saved: SavedState, steps: Step[], pending: Report, { label, report, whole }: ItemReport): Promise<boolean> {
+  if (report.refused.length > 0) { whole.push(`${label}: ${NOTHING}`); return false; }
+  await runGuarded(db, saved.state, saved.hash, steps);
+  for (const part of ["added", "refreshed", "checked", "unchanged", "removed"] as const) append(report[part], pending[part]);
+  return true;
+}
 
-/** Saves twins after all items in the file are saved, re-reading the snapshot for each twin. */
+type PendingTwins = { look: LookInput; label: string; twins: ParsedTwin[]; own: ItemReport };
+
+/** Saves twins after all items of the file, because twins often stand in the same file. All twins of an item, or none. */
 async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
-  for (const entry of pending) {
-    const { report } = entry;
-    for (const twin of entry.twins) {
-      const tLabel = `${entry.label}, twin ${lookLabel(twin.maker, twin.model)}`;
-      try {
-        const state = stateParams(entry.look.maker, entry.look.model, [], [twin]);
-        const [snap] = await db.query<{ hash: string }>(STATE_SQL, state);
-        const savedLook = await findLook(db, entry.look.maker, entry.look.model);
-        if (!savedLook) { report.refused.push(`${tLabel}: Item is not saved.`); continue; }
+  for (const { look, label, twins, own } of pending) {
+    try {
+      const state = stateParams(look.maker, look.model, [], twins);
+      const [snap] = await db.query<{ hash: string }>(STATE_SQL, state);
+      const savedLook = await findLook(db, look.maker, look.model);
+      if (!savedLook) throw new Error("Item is not saved");
+      const steps: Step[] = [];
+      const refused: string[] = [];
+      const [added, unchanged]: string[][] = [[], []];
+      const forget = "delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)";
+      for (const twin of twins) {
+        const tLabel = `${label}, twin ${lookLabel(twin.maker, twin.model)}`;
         const savedTwin = await findLook(db, twin.maker, twin.model);
-        if (savedTwin) {
-          if (savedTwin.id === savedLook.id) { report.refused.push(`${tLabel}: An item cannot be its own twin.`); continue; }
-          const [low, high] = savedLook.id < savedTwin.id ? [savedLook.id, savedTwin.id] : [savedTwin.id, savedLook.id];
-          const exists = (await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", [low, high])).length > 0;
-          const forget = "delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3)";
-          const steps: Step[] = [
-            [forget, [savedLook.id, twin.maker, twin.model]],
-            [forget, [savedTwin.id, entry.look.maker, entry.look.model]],
-          ];
+        if (savedTwin?.id === savedLook.id) refused.push(`${tLabel}: An item cannot be its own twin.`);
+        else if (savedTwin) {
+          const pair = [savedLook.id, savedTwin.id].sort((a, b) => a - b);
+          const exists = (await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", pair)).length > 0;
           if (!exists) {
-            steps.unshift(
-              ["insert into look_twins (look_id, twin_id) values ($1, $2) on conflict do nothing", [low, high]],
-              ["update looks set twins_checked_at = null where id in ($1, $2)", [low, high]],
+            steps.push(
+              ["insert into look_twins (look_id, twin_id) values ($1, $2) on conflict do nothing", pair],
+              ["update looks set twins_checked_at = null where id in ($1, $2)", pair],
             );
           }
-          await runGuarded(db, state, snap!.hash, steps);
-          if (exists) report.unchanged.push(tLabel);
-          else report.added.push(tLabel);
-        } else {
-          if (!twin.sourceUrl) { report.refused.push(`${tLabel}: An outside twin needs a source link.`); continue; }
+          steps.push([forget, [savedLook.id, twin.maker, twin.model]], [forget, [savedTwin.id, look.maker, look.model]]);
+          (exists ? unchanged : added)!.push(tLabel);
+        } else if (!twin.sourceUrl) refused.push(`${tLabel}: An outside twin needs a source link.`);
+        else {
           const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
           const [existing] = await db.query<{ source_url: string }>(
             "select source_url from outside_twins where look_id = $1 and maker_key = $2 and model_key = $3",
             [savedLook.id, maker_key, model_key],
           );
-          if (existing) {
-            await runGuarded(db, state, snap!.hash, []);
-            if (existing.source_url === twin.sourceUrl) report.unchanged.push(tLabel);
-            else report.refused.push(`${tLabel}: Saved outside twin has a different source link.`);
-          } else {
-            await runGuarded(db, state, snap!.hash, [
+          if (existing && existing.source_url !== twin.sourceUrl) refused.push(`${tLabel}: Saved outside twin has a different source link.`);
+          else if (existing) unchanged!.push(tLabel);
+          else {
+            steps.push(
               ["insert into outside_twins (look_id, maker, model, source_url) values ($1, $2, $3, $4)", [savedLook.id, twin.maker, twin.model, twin.sourceUrl]],
               ["update looks set twins_checked_at = null where id = $1", [savedLook.id]],
-            ]);
-            report.added.push(tLabel);
+            );
+            added!.push(tLabel);
           }
         }
-      } catch (error) {
-        report.refused.push(`${tLabel}: ${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`);
       }
+      if (refused.length > 0) {
+        own.whole.push(`${label}: None of its twins were saved. Correct what is listed here and run the file again.`);
+        append(own.report.refused, refused);
+        continue;
+      }
+      await runGuarded(db, state, snap!.hash, steps);
+      append(own.report.added, added!);
+      append(own.report.unchanged, unchanged!);
+    } catch (error) {
+      own.whole.push(`${label}, twins: ${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`);
     }
   }
 }
@@ -471,12 +508,13 @@ async function recognition(db: WritingDb, items: { look: LookInput; label: strin
 export async function addItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
   const pendingTwins: PendingTwins[] = [];
   const savedItems: { look: LookInput; label: string }[] = [];
-  const items = await forEachItem(db, input, today, async (item, saved, report) => {
+  const items = await forEachItem(db, input, today, async (item, saved, own) => {
+    const { report, whole } = own;
     if (item.wrongPictures.length > 0) report.refused.push(`${item.label}, wrongPictures: Only used with check.`);
     const allowed = new Set(item.different.map(normName));
     const unlisted = saved.exact ? [] : saved.similar.filter((c) => !allowed.has(normName(`${c.maker} ${c.model}`)));
     if (unlisted.length > 0) {
-      report.refused.push(`${item.label}: Similar items already exist: ${unlisted.map((c) => `${c.maker} ${c.model}`).join(", ")}.`);
+      whole.push(`${item.label}: Similar items already exist: ${unlisted.map((c) => `${c.maker} ${c.model}`).join(", ")}.`);
       return;
     }
 
@@ -527,19 +565,13 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
 
     let touchedPicture = false;
     for (const pic of item.pictures) {
-      const pLabel = `${item.label}, picture`;
-      const [savedPic] = await db.query<{ look_id: number; url: string; credit: string | null; width: number; height: number; has_fp: boolean; distance: number | null }>(
-        `select r.look_id, r.url, r.credit, r.width, r.height,
-                exists(select from fingerprints_models_1 f where f.picture_id = r.id) as has_fp,
-                (select f.numbers <=> $2::vector from fingerprints_models_1 f where f.picture_id = r.id) as distance
-         from reference_pictures r where r.sha256 = $1`,
-        [pic.sha256, pic.vector],
-      );
+      const pLabel = `${item.label}, ${pictureName(pic.sha256)}`;
+      const savedPic = await findPicture(db, pic);
       if (savedPic && (!saved.exact || savedPic.look_id !== saved.exact.id)) {
         report.refused.push(`${pLabel}: This picture is already used by another item.`);
         continue;
       }
-      if (savedPic && savedPic.has_fp && (savedPic.width !== pic.width || savedPic.height !== pic.height || (savedPic.distance ?? 1) > 0.001)) {
+      if (savedPic?.has_fp && pictureDifferences(savedPic, pic).some((field) => field !== "url" && field !== "credit")) {
         report.refused.push(`${pLabel}: Different size or fingerprint for the same picture. Name it in wrongPictures with check first, then add it again.`);
         continue;
       }
@@ -584,8 +616,7 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
       } else if (saved.savedWords !== item.name.words) {
         report.refused.push(`${nLabel}: Other words are saved for this item, and what is saved never changes.`);
       } else {
-        const [row] = await db.query<{ distance: number }>("select numbers <=> $2::vector as distance from name_fingerprints_models_1 where look_id = $1", [saved.exact!.id, item.name.vector]);
-        if ((row?.distance ?? 1) > 0.001) report.refused.push(`${nLabel}: Other numbers are saved for these words, and what is saved never changes.`);
+        if ((await nameDistance(db, saved.exact!.id, item.name)) > SAME_PRINT) report.refused.push(`${nLabel}: Other numbers are saved for these words, and what is saved never changes.`);
         else pending.unchanged.push(nLabel);
       }
     }
@@ -593,13 +624,10 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
     if (touchedPicture || addedName) {
       steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
-    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
-    append(report.added, pending.added);
-    append(report.refreshed, pending.refreshed);
-    append(report.unchanged, pending.unchanged);
+    if (!(await change(db, saved, steps, pending, own))) return;
     savedItems.push({ look: item.look, label: item.label });
 
-    if (item.twins !== null && item.twins.length > 0) pendingTwins.push({ look: item.look, label: item.label, twins: item.twins, report });
+    if (item.twins !== null && item.twins.length > 0) pendingTwins.push({ look: item.look, label: item.label, twins: item.twins, own });
   });
   await saveTwins(db, pendingTwins);
   const report = combine(items); // first, so that the lines about the whole run are never cut
@@ -613,60 +641,59 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
 
 /** Marks items, versions, prices and twins as checked when the file matches what is saved. Adds nothing. */
 export async function checkItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
-  const items = await forEachItem(db, input, today, async (item, saved, report) => {
-    if (!saved.exact) { report.refused.push(`${item.label}: Not found in the database.`); return; }
+  const items = await forEachItem(db, input, today, async (item, saved, own) => {
+    const { report, whole } = own;
+    if (!saved.exact) { whole.push(`${item.label}: Not found in the database.`); return; }
 
     const steps: Step[] = [];
     const pending = emptyReport();
-    const filePics = new Map(item.pictures.map((p) => [p.sha256, p.url]));
-    const toDelete = new Set<string>();
-    let picturesValid = item.picturesValid;
-    const wellFormed = new Set(item.wrongPictures);
-    for (const sha of item.wrongShas) {
-      const pLabel = `${item.label}, picture ${sha.slice(0, 8)}`;
-      if (item.pictureShas.has(sha)) {
-        picturesValid = false;
-        report.refused.push(`${pLabel}: Listed in both pictures and wrongPictures.`);
-      } else if (!wellFormed.has(sha)) {
-        continue; // already refused as malformed
-      } else if (!saved.picturesBySha.has(sha)) {
-        picturesValid = false;
-        report.refused.push(`${pLabel}: Is not saved for this item.`);
-      } else if (!item.entriesValid) {
-        report.refused.push(`${pLabel}: Not removed, because a picture entry is invalid.`);
-      } else {
-        toDelete.add(sha);
-        pending.removed.push(pLabel);
+    for (const sha of item.wrongPictures) {
+      const pLabel = `${item.label}, ${pictureName(sha)}`;
+      if (saved.picturesBySha.has(sha)) pending.removed.push(pLabel);
+      else report.refused.push(`${pLabel}: Is not saved for this item.`);
+    }
+    if (item.wrongPictures.length > 0) {
+      steps.push(["delete from reference_pictures where look_id = $1 and sha256 = any($2::text[])", [saved.exact.id, item.wrongPictures]]);
+    }
+
+    // The check of the look also confirms its name and its words, so the spelling counts.
+    for (const field of ["maker", "model"] as const) {
+      if (item.look[field] !== saved.exact[field]) report.refused.push(`${item.label}: The ${field} is saved as "${saved.exact[field]}", not as written in the file.`);
+    }
+    if (item.name ? item.name.words !== saved.savedWords : saved.savedWords !== undefined && !saved.exact.checked_at) {
+      report.refused.push(`${item.label}, words: The words in the file are not the saved ones.`);
+    } else if (item.name && (await nameDistance(db, saved.exact.id, item.name)) > SAME_PRINT) {
+      report.refused.push(`${item.label}, name fingerprint: Other numbers are saved for these words.`);
+    }
+    // A checked look needs no pictures in the file. Otherwise every picture and every fact about it must match.
+    if (!saved.exact.checked_at || item.hasPictures) {
+      const inTheFile = new Set(item.pictures.map(({ sha256 }) => sha256));
+      for (const sha of saved.picturesBySha.keys()) {
+        if (!inTheFile.has(sha) && !item.wrongPictures.includes(sha)) report.refused.push(`${item.label}, ${pictureName(sha)}: Saved, but not in the file.`);
+      }
+      for (const pic of item.pictures) {
+        const pLabel = `${item.label}, ${pictureName(pic.sha256)}`;
+        const savedPic = saved.picturesBySha.has(pic.sha256) ? await findPicture(db, pic) : undefined;
+        if (!savedPic) report.refused.push(`${pLabel}: Not found in the database.`);
+        else for (const field of pictureDifferences(savedPic, pic)) report.refused.push(`${pLabel}: Another ${field} is saved.`);
       }
     }
-    if (toDelete.size > 0) {
-      steps.push(["delete from reference_pictures where look_id = $1 and sha256 = any($2::text[])", [saved.exact.id, [...toDelete]]]);
-    }
+    if (saved.exact.checked_at) pending.unchanged.push(item.label);
+    else { steps.push(["update looks set checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(item.label); }
 
-    // The look is confirmed only with exactly the saved words. A checked look needs none in the file.
-    const wordsMatch = item.nameValid && (item.name ? item.name.words === saved.savedWords : saved.savedWords === undefined || !!saved.exact.checked_at);
-    if (!picturesValid) {
-      report.refused.push(`${item.label}, pictures: Some picture entries are invalid or contradictory.`);
-    } else if (!wordsMatch) {
-      report.refused.push(`${item.label}, words: The words in the file are not the saved ones.`);
-    } else if (saved.exact.checked_at && !item.hasPictures) {
-      pending.unchanged.push(item.label);
-    } else {
-      const remaining = [...saved.picturesBySha.values()].filter((p) => !toDelete.has(p.sha256));
-      const picturesMatch = remaining.length === filePics.size && remaining.every((pic) => filePics.get(pic.sha256) === pic.url);
-      if (!picturesMatch) report.refused.push(`${item.label}, pictures: Saved pictures do not match the file.`);
-      else if (saved.exact.checked_at) pending.unchanged.push(item.label);
-      else { steps.push(["update looks set checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(item.label); }
-    }
-
-    const seenKeys = new Set<string>();
+    const fields: readonly string[] = categories[item.look.category].versionBy;
+    const notInFile = "Saved, but not in the file, so it stays unchecked.";
+    const inFile = new Map<string, Set<string>>();
     for (const version of item.versions) {
       const vKey = await versionKeyOf(db, version.json);
-      if (seenKeys.has(vKey)) { report.refused.push(`${version.label}: Appears twice in this item.`); continue; }
-      seenKeys.add(vKey);
+      if (inFile.has(vKey)) { report.refused.push(`${version.label}: Appears twice in this item.`); continue; }
+      inFile.set(vKey, new Set(version.prices.map((price) => price.condition)));
       const existingVersion = saved.versionsByKey.get(vKey);
       if (!existingVersion) { report.refused.push(`${version.label}: Not found in the database.`); continue; }
-      if (existingVersion.checked_at) pending.unchanged.push(version.label);
+      const differs = fields.filter((field) => existingVersion.details[field] !== version.details[field]);
+      if (differs.length > 0) {
+        for (const field of differs) report.refused.push(`${version.label}: The ${field} is saved as "${existingVersion.details[field]}", not as written in the file.`);
+      } else if (existingVersion.checked_at) pending.unchanged.push(version.label);
       else { steps.push(["update versions set checked_at = now() where id = $1", [existingVersion.id]]); pending.checked.push(version.label); }
       for (const price of version.prices) {
         const pLabel = `${version.label}, ${price.condition} price`;
@@ -678,36 +705,48 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       }
     }
 
-    if (item.twins !== null) {
-      const tLabel = `${item.label}, twins check`;
-      if (!item.twinsValid) report.refused.push(`${tLabel}: Some twin entries are invalid.`);
-      else {
-        const wantedLookIds = new Set<number>();
-        const wantedOutside = new Map<string, string>();
-        const unlinked: string[] = [];
-        for (const twin of item.twins) {
-          const found = await findLook(db, twin.maker, twin.model);
-          if (found) wantedLookIds.add(found.id);
-          else {
-            const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-            if (twin.sourceUrl) wantedOutside.set(`${maker_key}\0${model_key}`, twin.sourceUrl);
-            else unlinked.push(lookLabel(twin.maker, twin.model));
-          }
+    // A checker takes out what they could not confirm. That stays unchecked, the report says so, and it stops nothing.
+    const leftOut: string[] = [];
+    for (const [vKey, version] of saved.versionsByKey) {
+      const parts = fields.flatMap((field) => version.details[field] ?? []);
+      const vLabel = `${item.label}, ${parts.length ? parts.join(" ") : "unknown version"}`;
+      const conditions = inFile.get(vKey);
+      if (!conditions && !version.checked_at) leftOut.push(`${vLabel}: ${notInFile}`);
+      for (const price of saved.pricesByKey.values()) {
+        if (price.version_id === version.id && !price.checked_at && !conditions?.has(price.condition)) {
+          leftOut.push(`${vLabel}, ${price.condition} price: ${notInFile}`);
         }
-        const lookMatch = saved.lookTwinIds.size === wantedLookIds.size && [...saved.lookTwinIds].every((id) => wantedLookIds.has(id));
-        const outsideMatch = saved.outsideTwins.size === wantedOutside.size &&
-          [...saved.outsideTwins.entries()].every(([key, url]) => wantedOutside.get(key) === url);
-        if (unlinked.length > 0) append(report.refused, unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
-        else if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
-        else if (saved.exact.twins_checked_at) pending.unchanged.push(tLabel);
-        else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
       }
     }
 
-    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
-    append(report.checked, pending.checked);
-    append(report.unchanged, pending.unchanged);
-    append(report.removed, pending.removed);
+    if (item.twins !== null) {
+      const tLabel = `${item.label}, twins check`;
+      const wantedLookIds = new Set<number>();
+      const wantedOutside = new Map<string, string>();
+      const unlinked: string[] = [];
+      const respelled: string[] = [];
+      for (const twin of item.twins) {
+        const found = await findLook(db, twin.maker, twin.model);
+        const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
+        const stored = found ?? saved.outsideTwins.get(`${maker_key}\0${model_key}`);
+        if (stored && (stored.maker !== twin.maker || stored.model !== twin.model)) respelled.push(lookLabel(stored.maker, stored.model));
+        if (found) wantedLookIds.add(found.id);
+        else {
+          if (twin.sourceUrl) wantedOutside.set(`${maker_key}\0${model_key}`, twin.sourceUrl);
+          else unlinked.push(lookLabel(twin.maker, twin.model));
+        }
+      }
+      const lookMatch = saved.lookTwinIds.size === wantedLookIds.size && [...saved.lookTwinIds].every((id) => wantedLookIds.has(id));
+      const outsideMatch = saved.outsideTwins.size === wantedOutside.size &&
+        [...saved.outsideTwins.entries()].every(([key, twin]) => wantedOutside.get(key) === twin.sourceUrl);
+      if (unlinked.length > 0) append(report.refused, unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
+      else if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
+      else if (respelled.length > 0) append(report.refused, respelled.map((name) => `${tLabel}: The twin is saved as "${name}", not as written in the file.`));
+      else if (saved.exact.twins_checked_at) pending.unchanged.push(tLabel);
+      else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
+    }
+
+    if (await change(db, saved, steps, pending, own)) append(report.refused, leftOut);
     if (saved.savedWords === undefined) report.recognition.push(`${item.label}: The app cannot recognise it yet: no name fingerprint.`);
   });
   return combine(items);

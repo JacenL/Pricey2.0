@@ -955,13 +955,40 @@ describe("Round 5 fixes", () => {
     }
   });
 
-  it("4. script fails with code 1 and plain message when called with add/check items.json without a copy name", async () => {
-    for (const cmd of ["add", "check"]) {
-      const res = await run(process.execPath, ["scripts/add-items.mjs", cmd, "items.json"]).catch((e: { code: number; stderr: string }) => e);
-      expect((res as { code: number }).code, cmd).toBe(1);
-      expect((res as { stderr: string }).stderr.trim().length, cmd).toBeGreaterThan(5);
+  it("4. script names exactly what is missing or wrong", async () => {
+    const usage = "Usage: node scripts/add-items.mjs <add|check> <copy> <items.json>";
+    const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
+    const good = join(dir, "items.json");
+    const broken = join(dir, "broken.json");
+    const absent = join(dir, "absent.json");
+    writeFileSync(good, "[]");
+    writeFileSync(broken, "[");
+    const cases: [string[], string][] = [
+      [[], `Say what to do: add or check. ${usage}`],
+      [["remove", "dev", good], `"remove" is not a command: use add or check. ${usage}`],
+      ...["add", "check"].flatMap((cmd): [string[], string][] => [
+        [[cmd], `The database copy and the items file are missing. ${usage}`],
+        [[cmd, "items.json"], `The database copy is missing, such as dev. ${usage}`],
+        [[cmd, good], `The database copy is missing, such as dev. ${usage}`],
+        [[cmd, "dev"], `The items file is missing. ${usage}`],
+        [[cmd, good, "dev"], `The database copy comes before the items file. ${usage}`],
+        [[cmd, "dev", good, "more"], `There is more than a copy and an items file. ${usage}`],
+        [[cmd, "dev", absent], `The items file cannot be read: ${absent}`],
+        [[cmd, "dev", broken], `The items file is not valid JSON: ${broken}`],
+        // Refused by name, before any address is used.
+        [[cmd, "nosuchcopy", good], "Name the database copy to change: dev"],
+      ]),
+    ];
+    try {
+      for (const [args, sentence] of cases) {
+        const res = await run(process.execPath, ["scripts/add-items.mjs", ...args]).catch((e: { code: number; stderr: string }) => e);
+        expect((res as { code: number }).code, args.join(" ")).toBe(1);
+        expect((res as { stderr: string }).stderr.trim(), args.join(" ")).toBe(sentence);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("Round 6 fixes", () => {
@@ -1307,4 +1334,202 @@ describe("name fingerprints in a merged report and with odd input (T-022)", () =
     const checked = await checkItems(db, [named(odd)], TODAY);
     expect(checked.checked).not.toContain("Apple iPhone 15 Pro");
   }, 60_000);
+});
+
+describe("Round 8 fixes", () => {
+  const price = (overrides: Record<string, unknown> = {}) =>
+    goodPrice({ lowCents: 50_000, sourceCredit: "Demo Guide", moreSourceUrls: ["https://other.example.org/guide"], ...overrides });
+  const version = (overrides: Record<string, unknown> = {}, prices: unknown[] = [price()]) => ({ details: { storage: "256 GB" }, prices, ...overrides });
+  const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+  const entry = { maker: "Apple", model: "iPhone 14 Pro" };
+  const complete = (overrides: Record<string, unknown> = {}) => goodItem({ twins: [outside, entry], versions: [version()], ...overrides });
+  const withPrice = (overrides: Record<string, unknown>) => complete({ versions: [version({}, [price(overrides)])] });
+  const withPicture = (overrides: Record<string, unknown>) => complete({ pictures: [goodPicture(0, overrides)] });
+  const withTwins = (...twins: unknown[]) => complete({ twins });
+  const { sourceCredit: _c, ...noSourceCredit } = price() as Record<string, unknown>;
+  const { credit: _p, ...noPictureCredit } = goodPicture(0);
+  void _c; void _p;
+
+  async function setUp() {
+    const other = goodItem({ model: "iPhone 14 Pro", twins: [], versions: [], pictures: [goodPicture(1)] });
+    expect((await addItems(db, [other, complete()], TODAY)).refused).toEqual([]);
+  }
+  const unchecked = {
+    look: "select checked_at as at from looks where model = 'iPhone 15 Pro'",
+    version: "select checked_at as at from versions",
+    price: "select checked_at as at from prices",
+    twins: "select twins_checked_at as at from looks where model = 'iPhone 15 Pro'",
+  };
+  type Part = keyof typeof unchecked;
+
+  const changes: [string, Record<string, unknown>, Part[]][] = [
+    ["category", complete({ category: "tablet" }), ["look", "version", "price", "twins"]],
+    ["maker", complete({ maker: "Appel" }), ["look", "version", "price", "twins"]],
+    ["model", complete({ model: "iPhone 15 Max" }), ["look", "version", "price", "twins"]],
+    ["maker spelling", complete({ maker: "APPLE" }), ["look"]],
+    ["model spelling", complete({ model: "iPhone 15  PRO" }), ["look"]],
+    ["version details", complete({ versions: [version({ details: { storage: "512 GB" } })] }), ["version", "price"]],
+    ["version left out", complete({ versions: [] }), ["version", "price"]],
+    ["version added", complete({ versions: [version(), version({ details: { storage: "1 TB" } })] }), []],
+    ["price condition", withPrice({ condition: "new" }), ["price"]],
+    ["price currency", withPrice({ currency: "EUR" }), ["price"]],
+    ["lowCents", withPrice({ lowCents: 49_000 }), ["price"]],
+    ["highCents", withPrice({ highCents: 56_000 }), ["price"]],
+    ["basis", withPrice({ basis: "guides" }), ["price"]],
+    ["evidenceCount", withPrice({ evidenceCount: 6 }), ["price"]],
+    ["sourceUrl", withPrice({ sourceUrl: "https://example.com/else" }), ["price"]],
+    ["sourceName", withPrice({ sourceName: "Another Market" }), ["price"]],
+    ["sourceCredit", withPrice({ sourceCredit: "Someone Else" }), ["price"]],
+    ["sourceCredit left out", complete({ versions: [version({}, [noSourceCredit])] }), ["price"]],
+    ["moreSourceUrls", withPrice({ moreSourceUrls: [] }), ["price"]],
+    ["provider", withPrice({ provider: "auto.dev" }), ["price"]],
+    ["pricedOn", withPrice({ pricedOn: "2026-12-19" }), ["price"]],
+    ["price left out", complete({ versions: [version({}, [])] }), ["price"]],
+    ["price added", complete({ versions: [version({}, [price(), price({ condition: "new", basis: "retail" })])] }), []],
+    ["picture url", withPicture({ url: "https://example.com/else.jpg" }), ["look"]],
+    ["picture credit", withPicture({ credit: "Someone Else" }), ["look"]],
+    ["picture credit left out", complete({ pictures: [noPictureCredit] }), ["look"]],
+    ["picture sha256", withPicture({ sha256: "e".repeat(64) }), ["look"]],
+    ["width", withPicture({ width: 801 }), ["look"]],
+    ["height", withPicture({ height: 601 }), ["look"]],
+    ["fingerprint", withPicture({ fingerprint: unitVector(3) }), ["look"]],
+    ["picture left out", complete({ pictures: [] }), ["look"]],
+    ["picture added", complete({ pictures: [goodPicture(0), goodPicture(2)] }), ["look"]],
+    ["twin maker", withTwins({ ...outside, maker: "Sony" }, entry), ["twins"]],
+    ["twin model", withTwins(outside, { ...entry, model: "iPhone 13 Pro" }), ["twins"]],
+    ["outside twin spelling", withTwins({ ...outside, model: "GALAXY S24" }, entry), ["twins"]],
+    ["entry twin spelling", withTwins(outside, { ...entry, maker: "APPLE" }), ["twins"]],
+    ["twin sourceUrl", withTwins({ ...outside, sourceUrl: "https://example.com/else" }, entry), ["twins"]],
+    ["twin left out", withTwins(entry), ["twins"]],
+    ["twin added", withTwins(outside, entry, { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/p9" }), ["twins"]],
+  ];
+
+  it.each(changes)("1. check refuses a change of %s and leaves that part unchecked", async (_, changed, parts) => {
+    await setUp();
+    const report = await checkItems(db, [changed], TODAY);
+    expect(report.refused.length).toBeGreaterThan(0);
+    for (const part of parts) expect(await db.query(unchecked[part]), part).toEqual([{ at: null }]);
+  });
+
+  it("1. check passes the unchanged item, also with numbers within a cosine distance of 0.001", async () => {
+    await setUp();
+    const near = unitVector(0).map((value, i) => (i === 1 ? 0.02 : value));
+    const report = await checkItems(db, [withPicture({ fingerprint: near })], TODAY);
+    expect(report.refused).toEqual([]);
+    for (const part of Object.keys(unchecked) as Part[]) expect(await db.query(unchecked[part]), part).not.toEqual([{ at: null }]);
+  });
+
+  it("1. check refuses a version detail spelled in another way", async () => {
+    const item = (edition: string) => goodItem({ category: "console", maker: "Sony", model: "PlayStation 5", versions: [version({ details: { edition } })] });
+    await addItems(db, [item("Slim")], TODAY);
+    const report = await checkItems(db, [item("SLIM")], TODAY);
+    expect(report.refused.some((r) => r.includes("edition"))).toBe(true);
+    expect(await db.query("select checked_at from versions")).toEqual([{ checked_at: null }]);
+  });
+
+  const manyBad = Array(30).fill(0);
+
+  it.each([1, 2])("2. keeps the message of a failed save ahead of the limit of 20 (transaction %i)", async (failing) => {
+    let calls = 0;
+    const failingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (++calls === failing) throw new Error("connection lost");
+        return db.together(steps);
+      },
+    };
+    const report = await addItems(failingDb, [goodItem({ versions: manyBad, twins: [outside] })], TODAY);
+    expect(report.refused[0]).toContain("connection lost");
+    expect(report.refused.at(-1)).toContain("And 10 more refusals.");
+  });
+
+  it("2. keeps the message that something changed meanwhile ahead of the limit of 20", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    const racingDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        await db.query("update looks set checked_at = now()");
+        return db.together(steps);
+      },
+    };
+    const report = await checkItems(racingDb, [goodItem({ versions: manyBad })], TODAY);
+    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: Something else changed this item meanwhile. Run the file again.");
+  });
+});
+
+describe("one wrong part refuses the whole item", () => {
+  const picture = (n: number, overrides: Record<string, unknown> = {}) => goodPicture(n, overrides);
+  const everything = () => Promise.all(["looks", "versions", "prices", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1", "look_twins", "outside_twins"]
+    .map(async (table) => [table, await db.query(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`)] as const));
+  const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+
+  it.each<[string, Record<string, unknown>]>([
+    ["a version", { versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }, { details: { nonsense: "x" }, prices: [] }] }],
+    ["a price", { versions: [{ details: { storage: "256 GB" }, prices: [goodPrice(), { condition: "new" }] }] }],
+    ["the same version twice", { versions: [{ details: { storage: "256 GB" }, prices: [] }, { details: { storage: "256 gb" }, prices: [] }] }],
+    ["a picture", { pictures: [picture(0), picture(1, { width: 0 })] }],
+    ["the numbers of a picture", { pictures: [picture(0), picture(1, { fingerprint: [] })] }],
+    ["a twin", { twins: [outside, { maker: "Samsung" }] }],
+    ["the same twin twice", { twins: [outside, { ...outside, model: "GALAXY  S24" }] }],
+    ["an entry in different", { different: ["Apple iPhone 14 Pro", 5] }],
+    ["the words", { words: "phone" }],
+    ["wrongPictures in add", { wrongPictures: ["a".repeat(64)] }],
+  ])("add saves nothing of an item when %s is wrong, and goes on with the next one", async (_, wrong) => {
+    const report = await addItems(db, [goodItem(wrong), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(5)] })], TODAY);
+    expect(await db.query("select model from looks")).toEqual([{ model: "Pixel 9" }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: Nothing about this item was changed. Correct what is listed here and run the file again.");
+    expect(report.refused.length).toBeGreaterThan(1);
+    expect(report.added.every((line) => line.startsWith("Google Pixel 9"))).toBe(true);
+  });
+
+  it("add changes nothing about a saved and checked item when one part of the file is wrong", async () => {
+    const item = goodItem({ pictures: [picture(0)], twins: [outside] });
+    await addItems(db, [item], TODAY);
+    await checkItems(db, [item], TODAY);
+    const before = await everything();
+    await addItems(db, [goodItem({ twins: [outside], pictures: [picture(0, { credit: "New Credit" }), picture(1), picture(2, { height: -1 })] })], TODAY);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("saves all twins of an item or none", async () => {
+    const report = await addItems(db, [goodItem({ twins: [outside, { maker: "Google", model: "Pixel 9" }] })], TODAY);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+    expect(report.refused.some((line) => line.includes("Google Pixel 9") && line.includes("source link"))).toBe(true);
+    expect(report.refused.some((line) => line.includes("None of its twins were saved"))).toBe(true);
+  });
+
+  it("check never confirms the price of a version that is spelled in another way", async () => {
+    const item = (edition: string, prices: unknown[]) => goodItem({ category: "console", maker: "Sony", model: "PlayStation 5", twins: null, pictures: [picture(0)], versions: [{ details: { edition }, prices }] });
+    await addItems(db, [item("Slim", [goodPrice()])], TODAY);
+    await checkItems(db, [item("Slim", [])], TODAY);
+    const before = await everything();
+    await checkItems(db, [item("SLIM", [goodPrice()])], TODAY);
+    expect(await everything()).toEqual(before);
+    expect(await db.query("select checked_at from prices")).toEqual([{ checked_at: null }]);
+  });
+
+  it("check removes no picture when another entry contradicts itself", async () => {
+    await addItems(db, [goodItem({ pictures: [picture(0), picture(1)] })], TODAY);
+    const before = await everything();
+    const shas = [picture(0), picture(1)].map(({ sha256 }) => sha256);
+    const report = await checkItems(db, [goodItem({ pictures: [picture(0)], wrongPictures: shas })], TODAY);
+    expect(await everything()).toEqual(before);
+    expect(report.removed).toEqual([]);
+  });
+
+  it("check confirms what is in the file, although the file leaves out a price nobody could confirm", async () => {
+    await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice(), goodPrice({ condition: "new", basis: "retail" })] }] })], TODAY);
+    const report = await checkItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }] })], TODAY);
+    expect(report.checked).toContain("Apple iPhone 15 Pro");
+    expect(await db.query("select condition, checked_at is not null as checked from prices order by condition")).toEqual([{ condition: "new", checked: false }, { condition: "used", checked: true }]);
+    expect(report.refused).toEqual([expect.stringContaining("new price: Saved, but not in the file")]);
+  });
+
+  it("names each picture by the start of its sha256", async () => {
+    const sha256 = "ab12cd34".padEnd(64, "0");
+    await addItems(db, [goodItem({ pictures: [picture(0), picture(1, { sha256 })] })], TODAY);
+    const report = await addItems(db, [goodItem({ pictures: [picture(0), picture(1, { sha256, width: 801 })] })], TODAY);
+    expect(report.refused.slice(1)).toEqual([expect.stringMatching(/^Apple iPhone 15 Pro, picture ab12cd34: Different size/)]);
+  });
 });
