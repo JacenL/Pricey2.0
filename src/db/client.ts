@@ -1,0 +1,42 @@
+import { neon, types } from "@neondatabase/serverless";
+
+/** The one way the app talks to Postgres, so tests can use a small database in memory. */
+export type Db = { query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Row[]> };
+
+const wholeNumber = (text: string) => {
+  const number = Number(text);
+  if (!Number.isSafeInteger(number)) throw new Error("A number in the database is too large to read exactly");
+  return number;
+};
+const each = (read: (text: string) => unknown) => function inside(value: unknown): unknown {
+  return Array.isArray(value) ? value.map(inside) : value === null ? null : read(value as string);
+};
+const listOf = (read: (text: string) => unknown) => (text: string) => each(read)(types.getTypeParser(1009)(text));
+/** How some values come back, by the number of their type. The tests' database uses these too, so both give the same: an ID or a count is a number, and a day ("2026-12-25") or an exact decimal ("0.50") is text, also in a list. */
+export const parsers: Record<number, (text: string) => unknown> = { 20: wholeNumber, 1016: listOf(wholeNumber), 1082: String, 1182: listOf(String), 1700: String, 1231: listOf(String) };
+const reading = { types: { getTypeParser: (id: number, format?: "text" | "binary") => parsers[id] ?? types.getTypeParser(id, format) } };
+
+/** The address holds the password, so it never goes into a message or a log. */
+export const withoutAddress = (message: string) => message.replace(/postgres(ql)?:\/\/\S+/gi, "(database address)");
+
+/** Only plain characters, because the package and fetch repeat the whole address when they cannot read it. */
+const part = String.raw`(?:[\w.~-]|%[0-9a-f]{2})+`;
+const address = new RegExp(String.raw`^postgres(?:ql)?://${part}:${part}@(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*(?::\d{1,5})?/${part}(?:\?(?:[\w.~=&-]|%[0-9a-f]{2})*)?$`, "i");
+const isAddress = (url: string) => address.test(url) && !/\s/.test(url) && URL.canParse(url) && URL.canParse(url.replace(/^\w+:/, "https:"));
+
+export function neonDb(url: string): Db {
+  if (!isAddress(url)) throw new Error("The database address is not valid");
+  const sql = neon(url);
+  return {
+    query: async <Row>(text: string, params: unknown[] = []) => {
+      try {
+        return (await sql.query(text, params, reading)) as Row[]; // the package ignores "types" given to neon() itself
+      } catch (error) {
+        // A new error with the cleaned message and Postgres's own code. Every other field of the old one may repeat the address.
+        const { message, code } = error as { message?: unknown; code?: unknown };
+        const clean = new Error(withoutAddress(typeof message === "string" ? message : "The database did not answer"));
+        throw typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? Object.assign(clean, { code }) : clean;
+      }
+    },
+  };
+}

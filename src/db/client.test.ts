@@ -1,0 +1,64 @@
+import { neon } from "@neondatabase/serverless";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { neonDb, withoutAddress } from "./client";
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+const broken = [
+  "postgres://user:hidden-word@db.example.com:99999/x", "postgres://user:hidden-word@", "postgres://user:hidden-word@db.example.com", "postgres://hidden-word@db.example.com/x",
+  "https://user:hidden-word@db.example.com/x", "hidden-word", "", "postgres://a user:hidden-word@db.example.123/x", "postgres://user:hidden-word@db.example.123/x", "postgres://user:hidden-word @db.example.com/x",
+  "postgres://user:hidden-word@db.example.com/x\n", "\u0001postgres://user:hidden-word@db.example.com/x", "postgres://user:hidden-word@db.example.com/x\u0001", "postgres://user:hidden-word\u00e9@db.example.com/x",
+  "postgres://user:hidden-word%zz@db.example.com/x", "postgres://user:hidden-word@db.example.com/x#y", "postgres://user:hidden-word@db.example.com/x?a=\u200b", "postgres://user:hidden@word@db.example.com/x",
+];
+
+it.each(broken)("refuses the address %j without repeating it", async (url) => {
+  const error = await (async () => neonDb(url).query("select 1"))().catch(String);
+  expect(error).toBe("Error: The database address is not valid");
+});
+
+it("refuses a long broken address at once", () => {
+  const start = performance.now();
+  for (const end of ["?application_name=catalogue-db v2", `?${"a".repeat(5_000)} `, `?${"a=b&".repeat(2_000)}%`, `/${"a".repeat(5_000)} `]) {
+    expect(() => neonDb(`postgres://user:hidden-word@db.example.com/x${end}`)).toThrow("The database address is not valid");
+  }
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+it("is needed, because the package repeats the address", async () => {
+  expect(await (async () => neon(broken[0]!).query("select 1"))().catch(String)).toContain("hidden-word");
+});
+
+it("takes addresses out of messages", () => {
+  expect(withoutAddress("cannot reach postgresql://u:p@h/x now")).toBe("cannot reach (database address) now");
+});
+
+describe("never repeats a good address either", () => {
+  const url = "postgresql://us%40er:hidden-word@ep-a-1.us-east-1.aws.example.com:5432/x?sslmode=require&channel_binding=require";
+  /** Everything a log could show of an error. */
+  const everything = (value: unknown, seen = new Set<unknown>()): string => {
+    if (typeof value !== "object" || value === null) return String(value);
+    if (seen.has(value)) return "";
+    seen.add(value);
+    return [String(value), ...Reflect.ownKeys(value).map((key) => everything(Reflect.get(value, key), seen))].join("\n");
+  };
+  const answer = (body: object) => async () => new Response(JSON.stringify(body), { status: 400 });
+
+  it.each([
+    ["the message of fetch", async () => { throw new TypeError(`"${url}" is an invalid header value`); }],
+    ["the cause of fetch", async () => { throw new TypeError("fetch failed", { cause: new Error(url) }); }],
+    ["the message of the server", answer({ message: `no such database: ${url}`, code: "3D000" })],
+    ["another field of the server", answer({ message: "no such database", code: "3D000", detail: url, hint: url, where: url })],
+    ["the code of the server", answer({ message: "no such database", code: url })],
+  ])("when it is in %s", async (_, fetch) => {
+    vi.stubGlobal("fetch", fetch);
+    const error = await neonDb(url).query("select 1").catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message.length).toBeGreaterThan(5);
+    expect(everything(error)).not.toContain("hidden-word");
+  });
+
+  it("but still says what went wrong", async () => {
+    vi.stubGlobal("fetch", answer({ message: "duplicate key value violates unique constraint", code: "23505" }));
+    await expect(neonDb(url).query("select 1")).rejects.toMatchObject({ message: expect.stringContaining("duplicate key"), code: "23505" });
+  });
+});
