@@ -2865,3 +2865,47 @@ describe("the file and the database are read exactly", () => {
     }
   });
 });
+
+describe("fingerprints and reports are what they seem", () => {
+  it("compares fingerprints as the database does, also when the saved one is not exactly of length 1", async () => {
+    const saved = [1.0008, ...Array<number>(511).fill(0)];
+    const at = (first: number) => [first, Math.sqrt(1 - first * first), ...Array<number>(510).fill(0)];
+    for (const [first, same] of [[0.9985, false], [0.99899, false], [0.999, true], [0.99901, true], [1, true]] as const) {
+      await db.query("truncate looks, look_twins cascade");
+      expect((await addItems(db, [named({ versions: [] })], TODAY)).refused).toEqual([]);
+      await db.query("alter table name_fingerprints_models_1 disable trigger user");
+      await db.query("update name_fingerprints_models_1 set numbers = $1", [`[${saved.join()}]`]);
+      await db.query("alter table name_fingerprints_models_1 enable trigger user");
+      const report = await checkItems(db, [named({ versions: [], nameFingerprint: at(first) })], TODAY);
+      expect(report.refused.length === 0, `${first}: ${report.refused.join()}`).toBe(same);
+    }
+  });
+
+  it("makes words from a name in the spelling that is saved", async () => {
+    const names = ["Gamma™", "Gamma ® 2", " Gamma\u00a0 Two ", "Gamma‑X", "Gamma’s", "Gamma , black", "Ｇamma ２", "Gamma: X", "Gamma\u3000X", "Gamma−3"];
+    const script = [
+      "import importlib.util, json, sys",
+      "sys.dont_write_bytecode = True",
+      "spec = importlib.util.spec_from_file_location('fp', 'scripts/fingerprint-names.py')",
+      "fp = importlib.util.module_from_spec(spec)",
+      "spec.loader.exec_module(fp)",
+      "print(json.dumps([fp.words_of({'maker': 'Acme®', 'model': model, 'category': 'phone'}) for model in json.loads(sys.argv[1])]))",
+    ].join("\n");
+    const { stdout } = await promisify(execFile)("/bin/sh", ["-c", `python3 -c "$1" "$2"`, "--", script, JSON.stringify(names)]);
+    for (const [i, words] of (JSON.parse(stdout) as string[]).entries()) {
+      await db.query("truncate looks, look_twins cascade");
+      const { refused } = await addItems(db, [{ category: "phone", maker: "Acme®", model: names[i], twins: null, versions: [], words, nameFingerprint: unitVector(i) }], TODAY);
+      expect(refused, names[i]).toEqual([]);
+      expect(await db.query("select words from name_fingerprints_models_1")).toEqual([{ words }]);
+    }
+  });
+
+  it("keeps every line of the report one line, whatever the file says", async () => {
+    for (const space of ["\n", "\r\n", "\u2028", "\u2029", "\u0085", "\u001b[2K\r"]) {
+      const report = await addItems(db, [goodItem({ maker: `Acme@example.invalid${space}${space}Added (1):${space}  - Acme Alpha` })], TODAY);
+      const lines = formatReport(report).split(/[\n\r\u0085\u2028\u2029\u001b]/);
+      expect(lines, JSON.stringify(space)).toHaveLength(1 + report.refused.length);
+      expect(lines.filter((line) => !line.startsWith("  - "))).toEqual([`Refused (${report.refused.length}):`]);
+    }
+  });
+});

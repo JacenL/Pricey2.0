@@ -11,8 +11,10 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 import tempfile
+import unicodedata
 
 WEIGHTS_SHA256 = "440da04ea6f08f5ce07b2e7118735660c7a71f981bdf3edde8e8b15f28d660b0"
 MODEL = "PE-Core-S-16-384"
@@ -26,6 +28,8 @@ CATEGORIES = {
     "phone": "phone", "laptop": "laptop", "tablet": "tablet", "keyboard": "keyboard", "headphones": "headphones",
     "console": "game console", "camera": "camera", "watch": "watch", "sneaker": "sneaker", "car": "car", "other": "product",
 }
+# What counts as a space in JavaScript, which reads these names later.
+SPACES = "\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 
 class Refused(Exception):
@@ -37,6 +41,13 @@ def cosine(a, b):
     return sum(x * y for x, y in zip(a, b)) / lengths if lengths else 0.0
 
 
+def tidy(name):
+    """The spelling that is saved, as `tidy` in src/catalogue/names.ts makes it."""
+    name = unicodedata.normalize("NFKC", re.sub("[™®©]", "", name))
+    name = re.sub("[‘’]", "'", re.sub("[‐-―−]", "-", name))
+    return re.sub(" ?([,:])(?= )", r"\1", re.sub(f"[{SPACES}]+", " ", name)).strip(" ")
+
+
 def words_of(item):
     if "words" in item:
         words = item["words"]
@@ -46,7 +57,7 @@ def words_of(item):
     maker, model, category = item.get("maker"), item.get("model"), item.get("category")
     if not all(isinstance(value, str) for value in (maker, model, category)) or category not in CATEGORIES:
         raise Refused("needs words, or a maker, a model and a known category")
-    return f"{maker} {model}, {CATEGORIES[category]}"
+    return f"{tidy(maker)} {tidy(model)}, {CATEGORIES[category]}"
 
 
 def is_numbers(value):

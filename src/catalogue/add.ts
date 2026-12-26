@@ -379,10 +379,11 @@ const priceRow = (price: PriceInput) => ({
 });
 const samePrice = (saved: SavedPrice, price: PriceInput) => Object.entries(priceRow(price)).every(([field, value]) => JSON.stringify(saved[field]) === JSON.stringify(value));
 
-/** Whether two fingerprints, both of length 1, are of different things. */
+/** Whether two fingerprints are of different things. What is saved may be up to 0.001 longer or shorter than 1, so the lengths count too. */
 function printsDiffer(saved: string, vector: string): boolean {
   const [a, b] = [JSON.parse(saved), JSON.parse(vector)] as [number[], number[]];
-  return 1 - a.reduce((sum, number, i) => sum + number * b[i]!, 0) > SAME_PRINT;
+  const distance = 1 - a.reduce((sum, number, i) => sum + number * b[i]!, 0) / (Math.hypot(...a) * Math.hypot(...b));
+  return distance > SAME_PRINT + 1e-7; // the database keeps about seven digits of each number
 }
 
 /** The saved look, unless it is another kind of thing than the file says. */
@@ -617,6 +618,9 @@ export const checkItems = (whole: Whole, input: unknown, today: string): Promise
   for (const entry of entries) await attempt(db, entry, () => checkItem(db, entry, report));
 });
 
+/** One line of the report stays one line, whatever the file says, so nothing in it can look like a part of the report. */
+const oneLine = (text: string) => withoutAddress(text.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, " "));
+
 export function formatReport(report: Report): string {
   const sections: [string, string[]][] = [
     ["Added", report.added], ["Refreshed", report.refreshed], ["Checked", report.checked], ["Unchanged", report.unchanged],
@@ -624,6 +628,6 @@ export function formatReport(report: Report): string {
   ];
   return sections
     .filter(([, entries]) => entries.length > 0)
-    .map(([title, entries]) => `${title} (${entries.length}):\n${entries.map((entry) => `  - ${withoutAddress(entry)}`).join("\n")}`)
+    .map(([title, entries]) => `${title} (${entries.length}):\n${entries.map((entry) => `  - ${oneLine(entry)}`).join("\n")}`)
     .join("\n\n");
 }
