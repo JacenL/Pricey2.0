@@ -71,7 +71,7 @@ export function faces(answer: Answers, size: number, width: number, height: numb
     for (let i = 0; i < count; i++) {
       const score = Math.sqrt(scores[i]! * objects[i]!);
       if (score > 0) alive = true;
-      if (score < 0.3) continue;
+      if (score < 0.2) continue;
       const x = i % side + coords[4 * i]!;
       const y = Math.floor(i / side) + coords[4 * i + 1]!;
       const w = Math.exp(coords[4 * i + 2]!), h = Math.exp(coords[4 * i + 3]!);
@@ -183,5 +183,5 @@ export function confirmed(group: Candidate[], near: number[], far: number[]) {
   });
   const peak = Math.max(...scores);
   const mean = scores.reduce((a, b) => a + b, 0) / 4;
-  return peak + (peak - mean) >= 1;
+  return peak + (peak - mean) >= 0.8;
 }
