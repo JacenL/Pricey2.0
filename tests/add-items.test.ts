@@ -1278,12 +1278,13 @@ describe("name fingerprints (T-022)", () => {
   it("ends the add report with what the app could recognise, and why not the others", async () => {
     const bare = named({ model: "iPhone 14 Pro", versions: [], pictures: [] });
     const nameless = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
-    const report = await addItems(db, [named(), bare, nameless, named()], TODAY);
-    expect(report.recognition).toEqual([
-      "The app could recognise 1 of 3 items once they are checked.",
-      "Apple iPhone 14 Pro: no picture, no price.",
-      "Google Pixel 9: no name fingerprint.",
-    ]);
+    const lacking = ["Apple iPhone 14 Pro: no picture, no price.", "Google Pixel 9: no name fingerprint."];
+    // One entry for each item (round 14): an item that stands twice is refused, so it does not count.
+    const twice = await addItems(db, [named(), bare, nameless, named()], TODAY);
+    expect(twice.refused).toEqual(Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 4)."));
+    expect(twice.recognition).toEqual(["The app could recognise 0 of 2 items once they are checked.", ...lacking]);
+    const report = await addItems(db, [named(), bare, nameless], TODAY);
+    expect(report.recognition).toEqual(["The app could recognise 1 of 3 items once they are checked.", ...lacking]);
     expect(formatReport(report).split("\n\n").at(-1)).toContain("Recognition (3):");
   });
 
@@ -2339,4 +2340,503 @@ describe("round 13", () => {
       }
     }
   });
+});
+
+describe("round 14", () => {
+  const p = (storage: string, overrides: Record<string, unknown> = {}) => ({ details: { storage }, prices: [goodPrice(overrides)] });
+  /** Counts the questions, so a wrong part that reaches the database shows. */
+  const counting = () => {
+    const seen = { questions: 0, db: { query: ((text: string, params?: unknown[]) => { seen.questions += 1; return db.query(text, params); }) as WritingDb["query"], together: db.together } as WritingDb };
+    return seen;
+  };
+
+  it("1. refuses every entry of an item that stands twice in a file, before anything is saved, and a checked price stays", async () => {
+    const nokia = (link: string) => [{ maker: "Nokia", model: "3310", sourceUrl: `https://example.com/${link}` }];
+    await addItems(db, [goodItem()], TODAY);
+    await checkItems(db, [goodItem()], TODAY);
+    const before = await everything();
+    const newer = { lowCents: 46_000, pricedOn: "2026-12-24" };
+    const file = [
+      goodItem({ twins: nokia("one"), versions: [p("256 GB", newer)] }),
+      goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] }),
+      goodItem({ maker: "APPLE", model: "iPhone-15 Pro", twins: nokia("two"), versions: [] }),
+    ];
+    for (const run of [addItems, checkItems]) {
+      const { refused, refreshed } = await run(db, [file[0], file[2]], TODAY);
+      expect(refreshed).toEqual([]);
+      expect(refused.filter((line) => line.includes("stands twice in this file (entries 1 and 2)"))).toHaveLength(2);
+      expect(await everything()).toEqual(before);
+    }
+    const report = await addItems(db, file, TODAY);
+    expect(report.refused).toEqual([
+      "Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 3).",
+      "APPLE iPhone-15 Pro: This item stands twice in this file (entries 1 and 3).",
+    ]);
+    expect(report.added.every((line) => line.startsWith("Google Pixel 9"))).toBe(true);
+    expect(await db.query("select low_cents, checked_at is not null as checked from prices order by id limit 1")).toEqual([{ low_cents: 45_000, checked: true }]);
+  });
+
+  it("1. counts an entry with another fault too, and one at which the database fails", async () => {
+    const wrong = await addItems(db, [goodItem(), { ...goodItem(), extra: 1 }, goodItem({ category: "house" })], TODAY);
+    expect(wrong.refused.filter((line) => line.includes("stands twice in this file (entries 1, 2 and 3)"))).toHaveLength(3);
+    let asked = 0;
+    const flaky: WritingDb = { query: ((text: string, params?: unknown[]) => (++asked === 1 ? Promise.reject(new Error("the connection was lost")) : db.query(text, params))) as WritingDb["query"], together: db.together };
+    expect((await addItems(flaky, [goodItem(), goodItem()], TODAY)).added).toEqual([]);
+    expect(await db.query("select model from looks")).toEqual([]);
+  });
+
+  it("2. check confirms neither of two entries for one phone, and blames nothing else", async () => {
+    await addItems(db, [goodItem({ versions: [p("128 GB"), p("256 GB")] })], TODAY);
+    const before = await everything();
+    const report = await checkItems(db, [goodItem({ versions: [p("128 GB")] }), goodItem({ versions: [p("256 GB")] })], TODAY);
+    expect(report.refused).toEqual(Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 2)."));
+    expect(report.checked).toEqual([]);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("3. a version with invalid details is not a version without details, and asks the database nothing", async () => {
+    await addItems(db, [goodItem({ versions: [{ details: {}, prices: [goodPrice()] }] })], TODAY);
+    const older = goodPrice({ lowCents: 46_000, pricedOn: "2026-12-01" });
+    const wrong = { details: { storage: "bad" }, prices: [older] };
+    for (const run of [addItems, checkItems]) {
+      const { refused } = await run(db, [goodItem({ versions: [wrong] })], TODAY);
+      expect(refused).toEqual([`Apple iPhone 15 Pro: ${NOTHING}`, expect.stringContaining("version 1 of the file: storage must be a capacity")]);
+      const [one, many] = [counting(), counting()];
+      await run(one.db, [goodItem({ versions: [wrong] })], TODAY);
+      await run(many.db, [goodItem({ versions: Array(100).fill(wrong) })], TODAY);
+      expect(many.questions).toBe(one.questions);
+    }
+  });
+
+  const linesOf = async (overrides: Record<string, unknown>) => (await addItems(db, [goodItem(overrides)], TODAY)).refused.join("\n");
+  const linesOfPrice = (overrides: Record<string, unknown>) => linesOf({ versions: [p("256 GB", overrides)] });
+
+  it("4. judges the readable links of a price next to a wrong one", async () => {
+    const text = await linesOfPrice({ moreSourceUrls: ["https://auto.dev/p", "http://example.com/bad"] });
+    expect(text).toContain("moreSourceUrls.1 must be an https link");
+    expect(text).toContain("Auto.dev sources must use the auto.dev provider");
+    const many = Array.from({ length: 19 }, (_, i) => `https://example.com/${i}`);
+    expect(await linesOfPrice({ moreSourceUrls: [...many, "https://auto.dev/p", "https://example.com/last"] })).toMatch(/moreSourceUrls Too big.*Auto\.dev sources must/);
+    expect(await linesOfPrice({ moreSourceUrls: [...many, "http://example.com/bad"] })).not.toContain("Too big");
+  });
+
+  it("4. sees what stands twice, whatever else is wrong with it", async () => {
+    const twice = await linesOf({ pictures: [goodPicture(0), { ...goodPicture(0), extra: 1 }] });
+    expect(twice).toContain('Unrecognized key: "extra"');
+    expect(twice).toContain("picture 00000000: Appears twice in this item.");
+    expect(await linesOf({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice(), goodPrice({ currency: "EUR" })] }] })).toContain("used price: Appears twice in this item.");
+    const both = await checkItems(db, [goodItem({ pictures: [goodPicture(0, { width: 0 })], wrongPictures: [goodPicture(0).sha256] })], TODAY);
+    expect(both.refused.join("\n")).toContain("Listed in both pictures and wrongPictures");
+  });
+
+  it("4. an unknown category hides no rule about names, and a wrong number in wrongPictures not that add takes none", async () => {
+    const text = await linesOf({ category: "house", twins: [{ maker: "APPLE", model: "iPhone 15 Pro" }] });
+    expect(text).toContain("category");
+    expect(text).toContain("An item cannot be its own twin.");
+    expect(await linesOf({ category: "house", maker: "Sony 555", model: "0109999" })).toContain("looks like a phone or card number");
+    expect(await linesOf({ wrongPictures: ["not-a-sha"] })).toContain("wrongPictures: Only used with check.");
+  });
+
+  it("4. a price that no value of an unreadable field could save is refused for it too", async () => {
+    expect(await linesOfPrice({ lowCents: 9_000_000, highCents: "x" })).toContain("lowCents is not sensible for a phone");
+    expect(await linesOfPrice({ lowCents: "x", highCents: 50 })).toContain("lowCents is not sensible for a phone");
+    // What another value could still make right is not blamed.
+    expect(await linesOfPrice({ evidenceCount: 0 })).not.toContain("five sellers");
+    expect(await linesOfPrice({ basis: "x", evidenceCount: 2 })).not.toMatch(/five sellers|two independent/);
+  });
+
+  it("check blames only what is wrong when a picture, twin or list cannot be read", async () => {
+    const outside = { maker: "Nokia", model: "3310", sourceUrl: "https://example.com/3310" };
+    await addItems(db, [named({ twins: [outside] })], TODAY);
+    for (const wrong of [
+      { pictures: [goodPicture(0, { sha256: "A" })] }, { pictures: "none" }, { twins: [{ ...outside, maker: "" }] },
+      { twins: [{ ...outside, sourceUrl: "http://example.com" }] }, { words: 5 }, { nameFingerprint: [1] },
+    ]) {
+      const { refused } = await checkItems(db, [named({ twins: [outside], ...wrong })], TODAY);
+      expect(refused.filter((line) => !line.endsWith(NOTHING)), JSON.stringify(wrong).slice(0, 80)).toHaveLength(1);
+    }
+  });
+});
+
+/**
+ * Files made at random, from a table of all faults this tool knows. Each fault says what it touches, so two faults in one
+ * entry never hide each other by their nature, and what the report should then say is known exactly.
+ */
+describe("random files", () => {
+  type Obj = Record<string, unknown>;
+  type Item = Obj & { category: string; maker: string; model: string; twins: Obj[]; versions: { details: Record<string, string>; prices: Obj[] }[]; pictures: Obj[]; words?: string };
+  type Made = {
+    label: string; pristine: Item; item: Item; variant: string;
+    lines: { part: () => string; reason: RegExp }[];
+    named: boolean; early: boolean; late: boolean; badDetails: Set<number>; badShas: Set<number>; faults: string[];
+  };
+  type Mode = "add" | "check";
+  /** `at` is the version or picture that the fault goes into. `touches` are paths: "v0.p0" touches everything inside it. */
+  type Fault = {
+    name: string; only?: Mode; late?: true; touches: (at: number) => string[];
+    fits?: (item: Item, at: number, saved: boolean) => boolean;
+    put: (item: Item, at: number, made: Made) => void;
+  };
+
+  /** Mulberry32, so every run makes the same files. */
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  const link = (path: string) => `https://example.com/${path}`;
+  const retail = (overrides: Obj = {}) => goodPrice({ condition: "new", basis: "retail", evidenceCount: 1, ...overrides });
+  const guides = (overrides: Obj = {}) => goodPrice({ basis: "guides", lowCents: 50_000, evidenceCount: 2, moreSourceUrls: ["https://other.example.org/guide"], sourceCredit: "Demo Guide", ...overrides });
+  const make = (n: number, model: string, overrides: Obj = {}): Item => ({
+    category: "phone", maker: "Acme", model, twins: [], words: `Acme ${model}, blue thing`, nameFingerprint: unitVector(100 + n),
+    versions: [{ details: { storage: "128 GB" }, prices: [goodPrice(), retail()] }, { details: { storage: "256 GB" }, prices: [guides()] }],
+    pictures: [2 * n, 2 * n + 1].map((k) => goodPicture(k, { sha256: String(10_000_000 + k).repeat(8) })), ...overrides,
+  });
+  const twin = (model: string, sourceUrl?: string) => ({ maker: "Acme", model, ...(sourceUrl ? { sourceUrl } : {}) });
+  const outside = (name: string) => ({ maker: "Zeta", model: name, sourceUrl: link(name) });
+
+  const savedItems = [
+    make(1, "One", { twins: [outside("Zed"), twin("Two")] }), make(2, "Two", { twins: [twin("One")] }),
+    make(3, "Three", { versions: [{ details: {}, prices: [goodPrice()] }] }),
+    make(4, "Four", { category: "laptop", versions: [{ details: { chip: "M4", memory: "16 GB", storage: "1 TB" }, prices: [goodPrice(), retail()] }] }),
+  ];
+  const keeper = make(9, "Keeper");
+  const mouse = make(10, "Mouse O", { category: "other", versions: [] });
+  const newItems = [
+    make(11, "Eleven", { twins: [twin("Twelve"), outside("Eleven")] }), make(12, "Twelve", { twins: [twin("Eleven")] }),
+    make(13, "Thirteen", { twins: [twin("Three")], category: "car", versions: [{ details: { year: "2020", trim: "Sport" }, prices: [goodPrice({ lowCents: 2_000_000, highCents: 2_100_000 })] }] }),
+    make(14, "Mouse O-", { category: "other", different: ["Acme Mouse O"], versions: [{ details: {}, prices: [guides(), retail()] }] }),
+  ];
+  const labelOf = ({ maker, model }: { maker: string; model: string }) => `${maker} ${model}`;
+  const savedNames = new Set([...savedItems, keeper, mouse].map(labelOf));
+
+  const price = (item: Item, at: number) => item.versions[at]!.prices[0]!;
+  const field = (name: string, value: unknown, reason: RegExp): Fault => ({
+    name: `price ${name} ${JSON.stringify(value)}`, touches: (at) => [`v${at}.p0.${name}`],
+    fits: (item, at) => !!item.versions[at]?.prices.length,
+    put: (item, at, made) => { price(item, at)[name] = value; made.lines.push({ part: priceOf(made, at), reason }); },
+  });
+  const rule = (name: string, inside: string[], reason: RegExp, change: (price: Obj, item: Item) => void, basis: RegExp = /./, touches: string[] = []): Fault => ({
+    name: `price rule ${name}`, touches: (at) => [...inside.map((part) => `v${at}.p0.${part}`), ...touches],
+    fits: (item, at) => basis.test(String(item.versions[at]?.prices[0]?.basis ?? "")),
+    put: (item, at, made) => { change(price(item, at), item); made.lines.push({ part: priceOf(made, at), reason }); },
+  });
+  const pictureField = (name: string, value: unknown, reason: RegExp): Fault => ({
+    name: `picture ${name}`, touches: (at) => [`pics.${at}.${name}`], fits: (item, at) => at < item.pictures.length,
+    put: (item, at, made) => { item.pictures[at]![name] = value; if (name === "sha256") made.badShas.add(at); made.lines.push({ part: pictureOf(made, at), reason }); },
+  });
+  const itemField = (name: string, value: unknown, touches: string[], reason: RegExp): Fault => ({
+    name: `item ${name} ${String(value)}`, touches: () => touches,
+    put: (item, _, made) => { if (value === undefined) delete item[name]; else (item as Obj)[name] = value; made.lines.push({ part: () => "", reason }); },
+  });
+  const extraTwin = (name: string, entry: unknown, part: (place: number) => string, reason?: RegExp): Fault => ({
+    name: `twin ${name}`, touches: () => [`twins.${name}`],
+    put: (item, _, made) => { const place = item.twins.push(entry as Obj); if (reason) made.lines.push({ part: () => `, ${part(place)}`, reason }); },
+  });
+  const wordsFault = (name: string, touches: string[], change: Obj, reason: RegExp, part = "name fingerprint"): Fault => ({
+    name: `words ${name}`, touches: () => [...touches, "name"],
+    put: (item, _, made) => { for (const [key, value] of Object.entries(change)) if (value === undefined) delete item[key]; else item[key] = value; made.lines.push({ part: () => `, ${part}`, reason }); },
+  });
+  const versionOf = (made: Made, at: number) => () =>
+    `, ${made.badDetails.has(at) || made.item.category === "house" ? `version ${at + 1} of the file` : Object.values(made.pristine.versions[at]!.details).join(" ") || "unknown version"}`;
+  const priceOf = (made: Made, at: number) => () => `${versionOf(made, at)()}, price`;
+  const pictureOf = (made: Made, at: number) => () => `, ${made.badShas.has(at) ? `picture ${at + 1} of the file` : `picture ${String(made.pristine.pictures[at]!.sha256).slice(0, 8)}`}`;
+  const TWICE = /Appears twice in this item/;
+  const copy = <T>(value: T): T => structuredClone(value);
+  const HTTPS = "must be an https link to a website";
+  const EXTRA = /Unrecognized key: "extra"/;
+
+  const faults: Fault[] = [
+    itemField("extra", 1, ["extra"], EXTRA),
+    itemField("category", "house", ["category"], /category Invalid option: expected one of [^,]*other"/),
+    itemField("twins", undefined, ["twins"], /twins Invalid input: expected array, received undefined/),
+    itemField("versions", "none", ["v0", "v1", "v2"], /versions Invalid input: expected array, received string/),
+    itemField("pictures", "none", ["pics"], /pictures Invalid input: expected array, received string/),
+    itemField("wrongPictures", "none", ["wrong"], /wrongPictures Invalid input: expected array, received string/),
+    itemField("different", "none", ["different"], /different Invalid input: expected array, received string/),
+    { name: "maker", touches: () => ["name"], put: (item, _, made) => { item.maker = "bad@example.invalid"; made.named = false; made.lines.push({ part: () => "", reason: /maker has an email or web address, maker must be a short catalogue name/ }); } },
+    { name: "maker and model", touches: () => ["name"], put: (item, _, made) => { item.maker = `${item.maker} 555`; item.model = "0109999"; made.named = false; made.lines.push({ part: () => "", reason: /model looks like a phone or card number/ }); } },
+    { name: "different", touches: () => ["different"], fits: (item) => !item.different, put: (item, _, made) => { item.different = [""]; made.lines.push({ part: () => ", different", reason: /Too small: expected string to have >=1 characters/ }); } },
+
+    { name: "no version", touches: () => ["v2.none"], put: (item, _, made) => { const place = (item.versions as unknown[]).push(5); made.lines.push({ part: () => `, version ${place} of the file`, reason: /Invalid input: expected object, received number/ }); } },
+    { name: "version field", touches: (at) => [`v${at}.extra`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { (item.versions[at] as Obj).extra = 1; made.lines.push({ part: () => `, version ${at + 1} of the file`, reason: EXTRA }); } },
+    { name: "details", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { item.versions[at]!.details = { nonsense: "x" }; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /Unrecognized key: "nonsense"/ }); } },
+    { name: "details value", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => !!item.versions[at]?.details.storage, put: (item, at, made) => { item.versions[at]!.details.storage = "big"; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /storage must be a capacity with units/ }); } },
+    { name: "no details", touches: (at) => [`v${at}.details`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { delete (item.versions[at] as Obj).details; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /details must be an object/ }); } },
+    { name: "no prices", touches: (at) => [`v${at}.p0`, `v${at}.p1`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { (item.versions[at] as Obj).prices = 5; made.lines.push({ part: () => `, version ${at + 1} of the file`, reason: /prices Invalid input: expected array, received number/ }); } },
+    { name: "version twice", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { item.versions.push({ details: copy(made.pristine.versions[at]!.details), prices: [] }); made.lines.push({ part: versionOf(made, at), reason: TWICE }); } },
+    { name: "price twice", touches: (at) => [`v${at}.p0.condition`, `v${at}.p1`], fits: (item, at) => !!item.versions[at]?.prices.length, put: (item, at, made) => {
+      item.versions[at]!.prices.push(copy(price(made.pristine, at)));
+      made.lines.push({ part: () => `${versionOf(made, at)()}, ${String(price(made.pristine, at).condition)} price`, reason: TWICE });
+    } },
+    { name: "no price", touches: (at) => [`v${at}.p1.none`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { (item.versions[at]!.prices as unknown[]).push(null); made.lines.push({ part: priceOf(made, at), reason: /Invalid input: expected object, received null/ }); } },
+
+    field("condition", "old", /condition Invalid option: expected one of "new"\|"used"/), field("currency", "EUR", /currency Invalid input: expected "USD"/),
+    field("lowCents", 0, /lowCents Too small: expected number to be >0/), field("lowCents", "x", /lowCents Invalid input: expected number, received string/),
+    field("highCents", undefined, /highCents Invalid input: expected number, received undefined/), field("basis", 5, /basis Invalid option: expected one of "retail"\|"listings"\|"guides"/),
+    field("evidenceCount", 0, /evidenceCount Too small: expected number to be >0/), field("sourceUrl", "http://example.com/a", new RegExp(`sourceUrl ${HTTPS}`)),
+    field("sourceName", "", /sourceName Too small: expected string to have >=1 characters/), field("sourceCredit", "me@example.invalid", /sourceCredit has something private in it/),
+    field("moreSourceUrls", 5, /moreSourceUrls Invalid input: expected array, received number/), field("provider", "x", /provider Invalid option: expected one of "web"\|"auto.dev"/),
+    field("pricedOn", "soon", /pricedOn Invalid ISO date/), field("pricedOn", "1999-01-01", /pricedOn must be on or after 2000-01-01/), field("extra", 1, EXTRA),
+    rule("wrong link", ["moreSourceUrls.wrong"], new RegExp(`moreSourceUrls\\.\\d+ ${HTTPS}`), (p) => { (p.moreSourceUrls as string[]).push("http://example.com/bad"); }),
+    rule("Auto.dev", ["provider", "moreSourceUrls.auto"], /provider Auto\.dev sources must use the auto\.dev provider/, (p) => { (p.moreSourceUrls as string[]).push("https://auto.dev/p"); }),
+    rule("future", ["pricedOn"], /pricedOn is in the future/, (p) => { p.pricedOn = "2027-01-01"; }),
+    rule("high below low", ["lowCents", "highCents"], /highCents is below the low price/, (p) => { p.highCents = Number(p.lowCents) - 1; }),
+    rule("too cheap", ["lowCents", "highCents"], /lowCents is not sensible for a \w+: expected \$\d+ to \$\d+/, (p) => { p.lowCents = 99; }, /retail|listings/, ["category"]),
+    rule("too dear", ["lowCents", "highCents"], /lowCents is not sensible for a \w+: expected \$\d+ to \$\d+/, (p) => { p.highCents = 2_000_000_000; }, /retail|listings/, ["category"]),
+    rule("basis", ["basis", "condition", "evidenceCount"], /basis new prices come from shops, used prices from listings or guides/, (p) => { p.basis = "retail"; }, /listings/),
+    rule("four sellers", ["basis", "evidenceCount"], /evidenceCount needs five sellers/, (p) => { p.evidenceCount = 4; }, /listings/),
+    rule("one guide", ["basis", "evidenceCount"], /evidenceCount needs two independent price guides, with a link to each/, (p) => { p.evidenceCount = 1; }, /guides/),
+    rule("one site", ["basis", "evidenceCount", "sourceUrl", "moreSourceUrls"], /evidenceCount needs two independent price guides, with a link to each/, (p) => { p.moreSourceUrls = [link("again")]; }, /guides/),
+    rule("guides apart", ["basis", "lowCents", "highCents"], /highCents is more than 20% above the other guide/, (p) => { p.highCents = Number(p.lowCents) * 2; }, /guides/),
+
+    pictureField("url", "http://example.com/a.jpg", new RegExp(`url ${HTTPS}`)), pictureField("credit", "", /credit Too small: expected string to have >=1 characters/),
+    pictureField("sha256", "ABC", /sha256 must be a 64-character lowercase hex sha256/), pictureField("width", 0, /width Too small: expected number to be >0/),
+    pictureField("height", 100_001, /height must be at most 100,000/), pictureField("fingerprint", [1, 2], /fingerprint must be a list of 512 numbers/),
+    pictureField("fingerprint", Array(512).fill(0), /fingerprint This is not a fingerprint/), pictureField("extra", 1, EXTRA),
+    { name: "no picture", touches: () => ["pics.none"], put: (item, _, made) => { const place = (item.pictures as unknown[]).push(null); made.lines.push({ part: () => `, picture ${place} of the file`, reason: /Invalid input: expected object, received null/ }); } },
+    { name: "picture twice", touches: (at) => [`pics.${at}.sha256`], fits: (item, at) => at < item.pictures.length, put: (item, at, made) => { item.pictures.push(copy(made.pristine.pictures[at]!)); made.lines.push({ part: pictureOf(made, at), reason: TWICE }); } },
+
+    { ...extraTwin("no link", { maker: "Nokia", model: "3310" }, () => ""), only: "add" }, // `expected` below knows this rule
+    { ...extraTwin("wrong link", { maker: "Nokia", model: "G42", sourceUrl: "http://example.com/g42" }, () => "twin Nokia G42", new RegExp(`sourceUrl ${HTTPS}`)), only: "add" },
+    { ...extraTwin("field", { maker: "Nokia", model: "G60", sourceUrl: link("g60"), extra: 1 }, () => "twin Nokia G60", EXTRA), only: "add" },
+    extraTwin("name", { maker: "bad@example.invalid", model: "X" }, (place) => `twin ${place} of the file`, /maker has an email or web address, maker must be a short catalogue name/),
+    extraTwin("no object", 5, (place) => `twin ${place} of the file`, /Invalid input: expected object, received number/),
+    { name: "own twin", touches: () => ["twins.own", "name"], put: (item, _, made) => { item.twins.push({ maker: "ACME", model: item.model }); made.lines.push({ part: () => `, twin ACME ${item.model}`, reason: /An item cannot be its own twin/ }); } },
+    { name: "twin twice", touches: () => ["twins.0"], fits: (item) => item.twins.length > 0, put: (item, _, made) => { item.twins.push(copy(item.twins[0]!)); made.lines.push({ part: () => `, twin ${labelOf(item.twins[0] as Item)}`, reason: TWICE }); } },
+
+    wordsFault("missing", ["words"], { words: undefined }, /words and nameFingerprint go together/),
+    wordsFault("numbers missing", ["words"], { nameFingerprint: undefined }, /words and nameFingerprint go together/),
+    wordsFault("private", ["words.text"], { words: "write to me@example.invalid" }, /words has an email or web address, must be a short catalogue name/),
+    wordsFault("of something else", ["words.text"], { words: "Zeta Zed, a thing" }, /words must be "Acme [^"]*", or begin with it and a comma/),
+    wordsFault("numbers", ["words.numbers"], { nameFingerprint: [1] }, /nameFingerprint must be a list of 512 numbers/),
+
+    { name: "wrongPictures in add", only: "add", touches: () => ["wrong"], put: (item, _, made) => { item.wrongPictures = ["e".repeat(64)]; made.lines.push({ part: () => ", wrongPictures", reason: /Only used with check/ }); } },
+    { name: "wrongPictures entry", only: "check", touches: () => ["wrong"], put: (item, _, made) => { item.wrongPictures = ["x"]; made.lines.push({ part: () => ", wrongPictures", reason: /must be a 64-character lowercase hex sha256/ }); } },
+    { name: "wrongPictures twice", only: "check", touches: () => ["wrong", "name"], put: (item, _, made) => {
+      item.wrongPictures = ["e".repeat(64), "e".repeat(64)];
+      made.lines.push({ part: () => ", picture eeeeeeee", reason: /Appears twice in wrongPictures/ }, { part: () => ", picture eeeeeeee", reason: /Is not saved for this item/ });
+    } },
+    { name: "wrongPictures in both", only: "check", touches: (at) => ["wrong", `pics.${at}.sha256`], fits: (item, at) => at < item.pictures.length, put: (item, at, made) => { item.wrongPictures = [item.pictures[at]!.sha256]; made.lines.push({ part: pictureOf(made, at), reason: /Listed in both pictures and wrongPictures/ }); } },
+
+    // What only the database shows.
+    { name: "older price", only: "add", late: true, touches: (at) => [`v${at}.p0`, `v${at}.details`, "category", "name"], fits: (item, at, saved) => saved && !!item.versions[at]?.prices.length, put: (item, at, made) => {
+      Object.assign(price(item, at), { lowCents: 46_000, pricedOn: "2026-12-01" });
+      made.lines.push({ part: () => `${versionOf(made, at)()}, ${String(price(item, at).condition)} price`, reason: /An existing price has the same or a newer date with different facts/ });
+    } },
+    { name: "picture of another item", only: "add", late: true, touches: () => ["pics.other", "name"], put: (item, _, made) => { item.pictures.push(copy(keeper.pictures[0]!)); made.lines.push({ part: () => `, picture ${String(keeper.pictures[0]!.sha256).slice(0, 8)}`, reason: /This picture is already used by another item/ }); } },
+    ...([["width", 801], ["fingerprint", unitVector(400)]] as const).map(([name, value]): Fault => ({
+      name: `another ${name}`, only: "add", late: true, touches: (at) => [`pics.${at}`, "name"], fits: (item, at, saved) => saved && at < item.pictures.length,
+      put: (item, at, made) => { item.pictures[at]![name] = value; made.lines.push({ part: pictureOf(made, at), reason: /Different size or fingerprint for the same picture\. Name it in wrongPictures with check first, then add it again/ }); },
+    })),
+    { name: "another category", late: true, touches: () => ["category", "name", "v0", "v1"], fits: (item, _, saved) => saved && item.category === "phone", put: (item, _, made) => { item.category = "tablet"; made.lines.push({ part: () => "", reason: /Saved under category phone, not tablet/ }); } },
+    { name: "similar item", only: "add", late: true, touches: () => ["different", "name"], fits: (item) => !!item.different, put: (item, _, made) => { delete item.different; made.lines.push({ part: () => "", reason: /Similar items already exist: Acme Mouse O/ }); } },
+    { ...wordsFault("other words", ["words"], { words: "" }, /Other words are saved for this item, and what is saved never changes/), only: "add", late: true, fits: (_, __, saved) => saved,
+      put: (item, _, made) => { item.words = `${labelOf(item)}, red thing`; made.lines.push({ part: () => ", name fingerprint", reason: /Other words are saved for this item, and what is saved never changes/ }); } },
+    { ...wordsFault("other numbers", ["words"], { nameFingerprint: unitVector(401) }, /Other numbers are saved for these words, and what is saved never changes/), only: "add", late: true, fits: (_, __, saved) => saved },
+    { name: "another twin link", only: "add", touches: () => ["twins.0", "name"], fits: (item, _, saved) => saved && !!item.twins[0]?.sourceUrl, put: (item, _, made) => { item.twins[0]!.sourceUrl = link("else"); made.lines.push({ part: () => `, twin ${labelOf(item.twins[0] as Item)}`, reason: /Saved outside twin has a different source link/ }); } },
+
+    { name: "other price", only: "check", touches: (at) => [`v${at}.p0`, `v${at}.details`, "category", "name"], fits: (item, at) => !!item.versions[at]?.prices.length, put: (item, at, made) => {
+      price(item, at).sourceName = "Someone Else";
+      made.lines.push({ part: () => `${versionOf(made, at)()}, ${String(price(item, at).condition)} price`, reason: /Saved price has different facts/ });
+    } },
+    { name: "version not saved", only: "check", touches: () => ["v2.more", "category", "name"], put: (item, _, made) => { const [first] = made.pristine.versions; item.versions.push({ details: { storage: "8 TB" }, prices: [copy(first!.prices[0]!)] }); made.lines.push({ part: () => ", 8 TB", reason: /Not found in the database/ }); }, fits: (item) => item.category !== "other" },
+    ...([["url", link("else.jpg")], ["credit", "Someone Else"], ["width", 801], ["height", 601], ["fingerprint", unitVector(400)]] as const).map(([name, value]): Fault => ({
+      name: `saved picture ${name}`, only: "check", touches: (at) => [`pics.${at}`, "name"], fits: (item, at) => at < item.pictures.length,
+      put: (item, at, made) => { item.pictures[at]![name] = value; made.lines.push({ part: pictureOf(made, at), reason: new RegExp(`Another ${name} is saved`) }); },
+    })),
+    { name: "picture not saved", only: "check", touches: () => ["pics.other", "name"], put: (item, _, made) => { item.pictures.push(goodPicture(300)); made.lines.push({ part: () => ", picture 00000000", reason: /Not found in the database/ }); } },
+    { name: "twin not saved", only: "check", touches: () => ["twins", "name"], put: (item, _, made) => { item.twins.push(outside("Zoo")); made.lines.push({ part: () => ", twins check", reason: /Twins in file do not match the twins saved in the database/ }); } },
+    { name: "twin left out", only: "check", touches: () => ["twins", "name"], fits: (item) => item.twins.length > 0, put: (item, _, made) => { item.twins.shift(); made.lines.push({ part: () => ", twins check", reason: /Twins in file do not match the twins saved in the database/ }); } },
+    { name: "twin link left out", only: "check", touches: () => ["twins", "name"], fits: (item) => !!item.twins[0]?.sourceUrl, put: (item, _, made) => { delete item.twins[0]!.sourceUrl; made.lines.push({ part: () => ", twins check", reason: /The link of Zeta Zed is missing/ }); } },
+    { ...wordsFault("others in check", ["words"], {}, /./), only: "check", put: (item, _, made) => { item.words = `${labelOf(item)}, red thing`; made.lines.push({ part: () => ", words", reason: /The words in the file are not the saved ones/ }); } },
+  ];
+
+  const collide = (a: string[], b: string[]) => a.some((x) => b.some((y) => x === y || x.startsWith(`${y}.`) || y.startsWith(`${x}.`)));
+  const start = (pristine: Item, variant = ""): Made => ({ label: labelOf(pristine), pristine, item: copy(pristine), variant, lines: [], named: true, early: false, late: false, badDetails: new Set(), badShas: new Set(), faults: [] });
+
+  /** What the report has to say, from the faults that were put in and the rules for twins. Also which entries end up saved. */
+  function expected(file: Made[], mode: Mode) {
+    const names = new Set(file.filter(({ named }) => named).map(({ label }) => label));
+    const twinsOf = (made: Made) => (Array.isArray(made.item.twins) ? made.item.twins : []).filter((t): t is Item => !!t && typeof t === "object" && !String(t.maker).includes("@")).map((t) => ({ name: labelOf(t), link: t.sourceUrl })).filter(({ name }) => name.toLowerCase() !== labelOf(made.pristine).toLowerCase());
+    const say = (made: Made, name: string, reason: RegExp) => made.lines.push({ part: () => `, twin ${name}`, reason });
+    const follow = (among: Made[], bad: Set<string>, isBad: (made: Made) => boolean, mark: (made: Made) => void, reason: RegExp) => {
+      const said = new Set<string>();
+      for (let more = true; more;) {
+        more = false;
+        for (const made of among) if (isBad(made) && made.named && !bad.has(made.label)) { bad.add(made.label); more = true; }
+        for (const [place, made] of among.entries()) {
+          for (const [i, { name }] of twinsOf(made).entries()) {
+            if (!bad.has(name) || said.has(`${place} ${i}`)) continue;
+            said.add(`${place} ${i}`);
+            say(made, name, reason); mark(made); more = true;
+          }
+        }
+      }
+    };
+    for (const made of file) {
+      const same = file.flatMap(({ label, named }, i) => (named && label === made.label ? i + 1 : []));
+      if (made.named && same.length > 1) { made.early = true; made.lines.push({ part: () => "", reason: new RegExp(`This item stands twice in this file \\(entries ${same.join(" and ")}\\)`) }); }
+      if (mode === "add") for (const { name, link } of twinsOf(made)) if (!link && !names.has(name) && !savedNames.has(name)) { made.early = true; say(made, name, /An outside twin needs a source link/); }
+    }
+    const refused = (made: Made) => made.early || (mode === "check" && made.late);
+    follow(file, new Set(), refused, (made) => { made.early = true; }, mode === "add" ? /Its entry in this file is refused, so it cannot be saved/ : /Its entry in this file is refused, so this pair is not confirmed/);
+    const kept = file.filter((made) => !made.early && !made.late);
+    const lost = new Set<Made>(); // saved, but not their twins
+    const there = new Set([...savedNames, ...kept.map(({ label }) => label)]);
+    for (const made of kept) for (const { name, link } of twinsOf(made)) if (!link && !there.has(name)) { lost.add(made); say(made, name, /An outside twin needs a source link/); }
+    follow(kept, new Set(), (made) => lost.has(made), (made) => lost.add(made), /Its own twins are refused, so this pair is not saved/);
+    for (const made of lost) made.lines.push({ part: () => "", reason: /None of its twins were saved\. Correct what is listed here and run the file again/ });
+    return { kept, clean: kept.filter((made) => !lost.has(made)), twinsOf };
+  }
+
+  /** Every line has to be made of expected reasons and nothing else, and every expected reason has to be there. */
+  function compare(refused: string[], file: Made[], tag: string) {
+    const left = refused.filter((line) => !line.endsWith(NOTHING));
+    for (const made of file) {
+      const label = made.named ? made.label : labelOf(made.item);
+      for (const { part, reason } of made.lines) {
+        const at = left.findIndex((line) => line.startsWith(`${label}${part()}: `) && reason.test(line.slice(`${label}${part()}: `.length)));
+        expect(at, `${tag}\nmissing: ${label}${part()}: ${reason}\nin:\n${refused.join("\n")}`).toBeGreaterThanOrEqual(0);
+        const line = left[at]!;
+        const prefix = `${label}${part()}: `;
+        left[at] = prefix + line.slice(prefix.length).replace(reason, "");
+      }
+    }
+    expect(left.filter((line) => !/: [,. ]*$/.test(line)), `${tag}\nnot put in, in:\n${refused.join("\n")}`).toEqual([]);
+  }
+
+  const tables = ["looks", "versions", "prices", "look_twins", "outside_twins", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1"];
+  /** Keeps what is saved now, and gives back the way to it. */
+  async function keep(schema: string) {
+    await db.query(`create schema ${schema}`);
+    const steps: [string][] = [["truncate looks, look_twins cascade"]];
+    for (const table of tables) {
+      await db.query(`create table ${schema}.${table} as table ${table}`);
+      const [row] = await db.query<{ names: string }>("select string_agg(column_name, ', ') as names from information_schema.columns where table_schema = 'public' and table_name = $1 and is_generated = 'NEVER'", [table]);
+      steps.push([`insert into ${table} (${row!.names}) overriding system value select ${row!.names} from ${schema}.${table}`]);
+    }
+    return () => db.together(steps);
+  }
+  /** All that is saved, by the name of the item, without IDs and times. */
+  async function rows() {
+    const clean = (row: string) => `(to_jsonb(${row}) - '{id,look_id,version_id,picture_id,created_at,checked_at}'::text[])`;
+    const found = await db.query<{ name: string; own: Obj; twins: Obj }>(`select l.maker || ' ' || l.model as name,
+      jsonb_build_object('look', ${clean("l")} - 'twins_checked_at', 'checked', l.checked_at,
+        'versions', (select jsonb_agg(${clean("v")} || jsonb_build_object('checked', v.checked_at is not null) order by v.details_key) from versions v where v.look_id = l.id),
+        'prices', (select jsonb_agg(${clean("p")} || jsonb_build_object('version', v.details_key, 'checked', p.checked_at is not null) order by v.details_key, p.condition) from prices p join versions v on v.id = p.version_id where v.look_id = l.id),
+        'pictures', (select jsonb_agg(${clean("r")} || jsonb_build_object('numbers', md5(f.numbers::text)) order by r.sha256) from reference_pictures r left join fingerprints_models_1 f on f.picture_id = r.id where r.look_id = l.id),
+        'words', (select jsonb_build_array(n.words, md5(n.numbers::text)) from name_fingerprints_models_1 n where n.look_id = l.id)) as own,
+      jsonb_build_object('checked', l.twins_checked_at is not null,
+        'looks', (select jsonb_agg(o.model order by o.model collate "C") from look_twins t join looks o on o.id = t.look_id + t.twin_id - l.id where l.id in (t.look_id, t.twin_id)),
+        'outside', (select jsonb_agg(${clean("o")} order by o.model_key) from outside_twins o where o.look_id = l.id)) as twins
+      from looks l`);
+    return new Map(found.map(({ name, own, twins }) => [name, { own: { ...own, checked: !!own.checked }, twins }]));
+  }
+
+  async function runFiles(mode: Mode, seed: number, count: number, schema: string) {
+    const random = seeded(seed);
+    const pick = <T>(from: readonly T[]) => from[Math.floor(random() * from.length)]!;
+    const work = mode === "add" ? addItems : checkItems;
+    expect((await addItems(db, [...savedItems, keeper, mouse], TODAY)).refused).toEqual([]);
+    if (mode === "add") expect((await checkItems(db, [...savedItems, keeper, mouse], TODAY)).refused).toEqual([]);
+    const reset = await keep(schema);
+    const before = await rows();
+    const alone = new Map<string, Awaited<ReturnType<typeof rows>>>();
+    const used = new Map<string, number>();
+    let [clean, wrong] = [0, 0];
+
+    for (let n = 0; n < count; n++) {
+      // Twins that need each other stand in one file.
+      const groups = mode === "add" ? [savedItems.slice(0, 2), [savedItems[2]!], [savedItems[3]!], newItems.slice(0, 2), [newItems[2]!], [newItems[3]!]] : [savedItems.slice(0, 2), [savedItems[2]!], [savedItems[3]!]];
+      const file = groups.filter(() => random() < 0.45).flat().map((item) => {
+        const pristine = copy(item);
+        const newer = mode === "add" && savedItems.includes(item) && random() < 0.5;
+        if (newer) Object.assign(price(pristine, 0), { lowCents: 47_000, pricedOn: "2026-12-24" });
+        return start(pristine, newer ? "newer" : "");
+      });
+      if (file.length === 0) file.push(start(copy(pick(mode === "add" ? newItems.slice(2) : savedItems.slice(2)))));
+      const target = pick(file);
+      for (const made of file) {
+        if (made !== target && random() < 0.6) continue;
+        const saved = savedNames.has(made.label);
+        const taken: string[] = [];
+        // Half of the entries get all their faults in one place, such as one price, where faults hide each other most.
+        const together = random() < 0.5;
+        let kind = "";
+        let at = Math.floor(random() * 2);
+        for (let wanted = 1 + Math.floor(random() * 3), tries = 0; wanted > 0 && tries < 60; tries++) {
+          if (!together) at = Math.floor(random() * 2);
+          const possible = faults.filter(({ name, only, fits, touches }) => name.startsWith(kind) && (only ?? mode) === mode && (fits?.(made.pristine, at, saved) ?? true) && !collide(touches(at), taken));
+          if (possible.length === 0) continue;
+          // Every file begins with the fault that was used least, so all of them get their turn.
+          const fault = made === target && !kind ? possible.reduce((least, next) => ((used.get(next.name) ?? 0) < (used.get(least.name) ?? 0) ? next : least)) : pick(possible);
+          const touches = fault.touches(at);
+          fault.put(made.item, at, made);
+          if (fault.late) made.late = true;
+          else if (made.lines.length > 0) made.early = true;
+          taken.push(...touches);
+          made.faults.push(fault.name);
+          if (together) kind = fault.name.split(" ")[0]!;
+          used.set(fault.name, (used.get(fault.name) ?? 0) + 1);
+          wanted -= 1;
+        }
+      }
+      if (random() < 0.1 && target.named) file.push(start(copy(target.pristine), target.variant)); // the same item twice
+      file.sort(() => random() - 0.5);
+
+      const { clean: right, kept, twinsOf } = expected(file, mode);
+      const tag = `${mode} file ${n}: ${file.map(({ label, faults }) => `${label} [${faults.join("; ")}]`).join(" | ")}`;
+      await reset();
+      const items = file.map(({ item }) => item);
+      const report = await work(db, items, TODAY);
+      compare(report.refused, file, tag);
+      const after = await rows();
+      const groupsKept: Made[][] = [];
+      for (const made of right) {
+        // Whoever names it or is named by it belongs to it. Without them it would have other twins.
+        const near = groupsKept.filter((group) => group.some((other) => twinsOf(other).some(({ name }) => name === made.label) || twinsOf(made).some(({ name }) => name === other.label)));
+        groupsKept.push([made, ...near.flat()]);
+        for (const group of near) groupsKept.splice(groupsKept.indexOf(group), 1);
+      }
+      const second = await work(db, items, TODAY);
+      for (const group of groupsKept) {
+        const key = group.map(({ label, variant }) => `${label} ${variant}`).sort().join();
+        if (!alone.has(key)) {
+          await reset();
+          expect((await work(db, group.map(({ pristine }) => pristine), TODAY)).refused, key).toEqual([]);
+          alone.set(key, await rows());
+        }
+        for (const { label } of group) {
+          clean += 1;
+          expect(after.get(label), `${tag}\n${label} is not as if it were alone`).toEqual(alone.get(key)!.get(label));
+          const about = (lines: string[]) => lines.filter((line) => line.startsWith(`${label},`) || line === label);
+          expect(about([...second.added, ...second.refreshed, ...second.checked, ...second.refused]), `${tag}\nsecond run of ${label}`).toEqual([]);
+          expect(about(second.unchanged).sort(), tag).toEqual(about([...report.added, ...report.refreshed, ...report.checked, ...report.unchanged]).sort());
+        }
+      }
+      for (const made of file) {
+        if (kept.includes(made) || !made.named) continue;
+        wrong += 1;
+        expect(after.get(made.label)?.own, `${tag}\n${made.label} was refused and changed`).toEqual(before.get(made.label)?.own);
+      }
+      expect(after.size, tag).toBe(new Set([...before.keys(), ...kept.map(({ label }) => label)]).size);
+    }
+    return { clean, wrong, unused: faults.filter(({ name, only }) => (!only || only === mode) && !used.has(name)).map(({ name }) => name) };
+  }
+
+  it("add says exactly what is wrong, and saves the rest as if it were alone in the file", async () => {
+    const { clean, wrong, unused } = await runFiles("add", 14, 300, "kept_add");
+    expect(unused).toEqual([]);
+    expect(clean).toBeGreaterThan(100);
+    expect(wrong).toBeGreaterThan(300);
+  }, 20_000);
+
+  it("check says exactly what is wrong, and confirms the rest as if it were alone in the file", async () => {
+    const { clean, wrong, unused } = await runFiles("check", 15, 200, "kept_check");
+    expect(unused).toEqual([]);
+    expect(clean).toBeGreaterThan(50);
+    expect(wrong).toBeGreaterThan(200);
+  }, 20_000);
 });
