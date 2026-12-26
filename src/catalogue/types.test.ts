@@ -118,6 +118,17 @@ describe("names and versions", () => {
   });
 });
 
+describe("letters of other alphabets", () => {
+  it.each(["ΑΤΛΑΣ", "ατλας", "Аcme", "ΜacBook", "無印良品", "7 段", "Сокол", "\u0131Pod"])("refuses %j, because they can hide a look-alike", (name) => {
+    expect(lookInput.safeParse({ category: "other", maker: name, model: "Two" }).success).toBe(false);
+    expect(lookInput.safeParse({ category: "other", maker: "Acme", model: name }).success).toBe(false);
+  });
+
+  it.each([["Sony", "α7 IV"], ["Søren", "Æ1"], ["Weiß", "2"], ["Citroën", "C3"], ["Łucz", "µ5"]])("takes %j %j, which has one plain spelling", (maker, model) => {
+    expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
+  });
+});
+
 describe("field formats", () => {
   it.each(["(202)-555-0100", "123 Example St. Apt 4", "123 Example St Apt 4", "123 Example Road Unit 4", "123 Example Lane #4"])("refuses private text %j in every picture field", (value) => {
     expect(lookInput.safeParse({ category: "other", maker: value, model: "One" }).success).toBe(false);
