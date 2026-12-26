@@ -480,6 +480,21 @@ test.describe("other ways to use it", () => {
     expect(moving).toEqual([]);
   });
 
+  test("the picture makes room for the paper, and is back in its place at once", async ({ page, open }) => {
+    const low = thing(3, "headphones", 0.46, 0.75);
+    await open({ things: [low], there: [item(low, 1)] });
+    await tapBox(page, "Headphones");
+    await expect(page.locator(".sheet")).toBeVisible();
+    // The outline ends above the paper.
+    await expect.poll(async () => {
+      const [line, paper] = [(await page.locator("[data-outline]").boundingBox())!, (await page.locator(".sheet").boundingBox())!];
+      return paper.y - (line.y + line.height);
+    }).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Back to the camera" }).click();
+    await expect(box(page, "Headphones")).toBeVisible();
+    expect(await page.locator(".stage").evaluate((stage) => [stage.getAnimations().length, stage.getBoundingClientRect().top])).toEqual([0, 0]);
+  });
+
   test("an answer that comes too late changes nothing", async ({ page, open }) => {
     await open();
     let answer = () => {};

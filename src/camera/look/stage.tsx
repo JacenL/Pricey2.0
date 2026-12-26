@@ -69,7 +69,10 @@ export function Stage({ screen, state, stage, video, still }: Props) {
       const paper = root.parentElement?.querySelector<HTMLElement>("[data-paper]")?.offsetHeight ?? 0;
       const up = frozen?.thing && frozen.step.name !== "pick" ? lift(onScreen(frozen.thing.box, picture), size.height, paper) : 0;
       const moved = up ? `translateY(${-up}px)` : "";
-      if (root.style.transform !== moved) root.style.transform = moved;
+      if (root.style.transform !== moved) {
+        root.dataset.lifted = String(up > 0);
+        root.style.transform = moved;
+      }
     });
     return () => cancelAnimationFrame(asked);
   }, [screen, stage, still]);
