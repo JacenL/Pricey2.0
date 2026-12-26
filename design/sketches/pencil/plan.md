@@ -128,5 +128,30 @@ In the owner's Yab browser on this Mac, from a small local server, with pretend 
 - **Contrast**, measured in pictures of three upright and three sideways pages in all three themes, on the bright photo. The lowest was 5.0 to 1: "Details" on the curled corner, sideways in Kraft.
 - **One frame** at 804 by 1748: 0.7 to 1.0 ms in the middle, 1.5 ms or less in 95 of 100. The slowest was 6.5 ms, the one in which a new wall is laid out. The drawings are laid out once and then only moved. It sleeps when all is still.
 
+### Memory
+A page with four copies grew to 2.3 GB and the owner's browser stopped it. What `memory.js` counts from inside the page, one copy at a time:
+
+| 402 by 874, three pixels per point. In MB | Before T-023 | T-023 as first delivered | Now |
+| --- | --- | --- | --- |
+| Textures, buffers, canvases and the screen: looking | 50.7 | 51.3 | 47.3 |
+| After 1 round of changes, upright | 54.9 | 55.5 | 47.2 |
+| After 5 rounds, upright | 71.6 | 68.7 | 47.2 |
+| After 1 round, sideways | 48.8 | 60.4 | 49.3 |
+| After 5 rounds, sideways | 67.8 | 85.5 | 49.3 |
+| Textures made but never deleted, per round | 4 | 4, sideways 6 | 0 |
+| The photo as one layer at its laid-out size (worked out) | 162.2 | 162.2 | 18.0 |
+
+A round is a tap, the details, another colour, a turn and back, and "Keep looking". The screen itself is 37.9 of every number: two pictures, and one for depth and stencil. Over 30 seconds of waiting, in seven moments, upright and sideways, nothing was made and nothing grew.
+
+**What was wrong**
+1. **The photo was far larger than it was shown.** It was laid out 2600 points wide and then made smaller. A browser that paints such a layer at its laid-out size needs 162 MB for it on a phone and 72 MB on this Mac, and the closer look has a second one. The four copies made only about 60 MB of textures, buffers and canvases together and then stood still, so this is the likely cause of the 2.3 GB. It is not proven: a page cannot see what the browser takes for itself.
+2. **Pages written ahead of a tap were forgotten, not deleted.** This was there before T-023. Sideways more things are in view, so it was worse.
+3. **Every page of words left a canvas behind** until the browser collected it.
+4. Smaller: a circle for every missed tap was kept, and each resize made the screen anew even when nothing had changed.
+
+**Now** the photo is laid out so that one pixel of the file is one pixel of the screen, and the second one only exists during the closer look. Whatever is made for a page, a wall or a drawing is deleted with it, canvases are emptied as soon as they are used, and a page that closes gives everything back at once.
+
+To check again, add `memory` to the address: `index.html#memory`, or `index.html#price@3,coal,memory`.
+
 ## Looking at one moment
 Add it to the address: `index.html#price@0.5,coal,dark` is the price half a second after the tap, in Coal, on the dark photo. The moments are `first`, `tear`, `look`, `price`, `closer`, `range`, `narrow`, `details`, `fix`, `thanks` and `dress` (a change of colour). `calm` stands for less motion. A moment without a time shows it after 3 seconds. Without a moment, `index.html#dark` is the whole sketch on the dark photo.
