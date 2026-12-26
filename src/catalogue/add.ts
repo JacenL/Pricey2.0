@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withoutAddress, type Db } from "../db/client.ts";
 import type { Whole } from "../db/whole.ts";
 import { storedFingerprint } from "./fingerprint.ts";
-import { credit, label as catalogueLabel } from "./names.ts";
+import { credit, label as catalogueLabel, problemWith } from "./names.ts";
 import { categories, lookInput, priceInput, versionInput, webLink, type Category, type PriceInput, type VersionDetails } from "./types.ts";
 
 // A file is saved completely or not at all. First every entry is read without the database (`readEntry`), and everything that
@@ -64,6 +64,8 @@ const SHOWN_ISSUES = 40;
 /** Fingerprints count as the same up to this cosine distance. */
 const SAME_PRINT = 0.001;
 
+/** Only these two go to the database, because they passed their check. The label of a twin repeats what the file says. */
+const bareName = ({ maker, model }: Name) => ({ maker, model });
 const nameOf = ({ maker, model }: Pick<Name, "maker" | "model">) => `${maker} ${model}`;
 const plain = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 /** Whether a line is this name, or this name and a comma and more, however it is spaced or capitalised. "S24+" and "S24 Ultra" are not "S24". */
@@ -118,6 +120,14 @@ function readName({ maker, model }: Record<string, unknown>): { name?: Name; iss
   const { issues } = readFields(nameFields, { maker, model });
   const both = lookInput.safeParse({ category: "other", maker, model });
   return both.data ? { name: { maker: both.data.maker, model: both.data.model, key: "" }, issues } : { issues: issues.length > 0 ? issues : both.error.issues };
+}
+
+/** Version fields with a fixed format stay out (docs/decisions/0005): two side by side can look like a phone number, and "2020 TRD Off-Road" like an address. */
+const FIXED_FIELDS = ["mileage", "size", "storage", "memory", "year"];
+/** Half a phone number in the model and half in the version is still a phone number. */
+function togetherProblem({ maker, model }: Name, details: VersionDetails): string | undefined {
+  const free = Object.entries(details).filter(([field]) => !FIXED_FIELDS.includes(field)).map(([, value]) => value);
+  return problemWith(maker, model, ...free);
 }
 
 /** What is wrong with these numbers, if anything. The length is checked before any entry, so a huge list costs nothing. */
@@ -194,7 +204,10 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     // Without a known category there are no rules for the details.
     const details = category && version.values.details ? versionInput(category).safeParse(version.values.details) : undefined;
     if (details?.error) refuse(part, sentence(details.error.issues));
-    if (details?.data) part = Object.values(details.data).join(" ") || "unknown version";
+    const problem = name && details?.data && togetherProblem(name, details.data);
+    if (problem) refuse(part, `maker, model and version together ${problem}.`);
+    const right = problem ? undefined : details?.data;
+    if (right) part = Object.values(right).join(" ") || "unknown version";
     const prices: PriceInput[] = [];
     const seen = new Set<string>();
     for (const rawPrice of version.values.prices ?? []) {
@@ -204,7 +217,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
       if (condition) seen.add(condition);
       if (price) prices.push(price);
     }
-    if (details?.data) entry.versions.push({ label: `${label}, ${part}`, details: details.data, key: "", prices });
+    if (right) entry.versions.push({ label: `${label}, ${part}`, details: right, key: "", prices });
   }
 
   const shas = new Set<string>();
@@ -272,7 +285,7 @@ async function findTwice(db: Db, entries: Entry[]) {
   const [keys] = await db.query<{ names: string[]; versions: string[] }>(`
     select array(select name_key(n ->> 'maker') || ' ' || name_key(n ->> 'model') from jsonb_array_elements($1::text::jsonb) with ordinality t(n, place) order by place) as names,
       array(select version_key(d) from jsonb_array_elements($2::text::jsonb) with ordinality t(d, place) order by place) as versions`,
-  [JSON.stringify(names), JSON.stringify(versions.map(({ details }) => details))]);
+  [JSON.stringify(names.map(bareName)), JSON.stringify(versions.map(({ details }) => details))]);
   for (const [i, name] of names.entries()) name.key = keys!.names[i]!;
   for (const [i, version] of versions.entries()) version.key = keys!.versions[i]!;
 
@@ -334,7 +347,7 @@ async function load(db: Db, { name, pictures, twins }: Entry): Promise<Saved> {
         from outside_twins o where o.look_id in (select id from me)),
       'twins', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'maker', l.maker, 'model', l.model, 'key', l.maker_key || ' ' || l.model_key)), '[]')
         from jsonb_array_elements($4::text::jsonb) t join looks l on l.maker_key = name_key(t ->> 'maker') and l.model_key = name_key(t ->> 'model'))
-    ) as saved`, [name!.maker, name!.model, (pictures ?? []).map(({ sha256 }) => sha256), JSON.stringify(twins ?? [])]);
+    ) as saved`, [name!.maker, name!.model, (pictures ?? []).map(({ sha256 }) => sha256), JSON.stringify((twins ?? []).map(bareName))]);
   return row!.saved;
 }
 

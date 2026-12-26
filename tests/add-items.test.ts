@@ -2291,6 +2291,54 @@ describe("round 16", () => {
     expect((await addItems(db, [iphone(), pixel({ pictures: [goodPicture(0)] })], TODAY)).refused).toEqual([NOTHING, "Google Pixel 9, picture 00000000: This picture is already used by another item."]);
   });
 
+  const split = (category: string, details: Facts, overrides: Facts = {}) =>
+    ({ category, maker: "Acme", model: "Alpha 1234", twins: null, versions: [{ details, prices: [] }], ...overrides });
+  const TOGETHER = "Acme Alpha 1234, version 1 of the file: maker, model and version together looks like a phone, card or social security number.";
+
+  it.each([
+    ["headphones", { edition: "5678" }], ["laptop", { chip: "5678", memory: "16 GB" }], ["keyboard", { switches: "5678", layout: "ISO" }], ["console", { edition: "5678", storage: "1 TB" }],
+    ["camera", { lens: "5678" }], ["watch", { reference: "5678", material: "gold" }], ["sneaker", { colourway: "5678" }], ["car", { year: "2020", trim: "5678" }], ["other", { edition: "5678", size: "XL" }],
+  ])("reads maker, model and version of a %s together, in add and check", async (category, details) => {
+    for (const work of [addItems, checkItems]) expect((await work(db, [split(category, details)], TODAY)).refused).toEqual([NOTHING, TOGETHER]);
+  });
+
+  it("lets the fields with a fixed form stay out of that, as decision 0005 says", async () => {
+    const right = [split("laptop", { chip: "M4", memory: "16 GB", storage: "512 GB" }), split("car", { year: "2020", trim: "TRD Off-Road", mileage: "30,000 to 60,000" }, { model: "Beta" }), split("other", { size: "1234 x 5678 mm" }, { model: "Gamma 12" })];
+    expect((await addItems(db, right, TODAY)).refused).toEqual([]);
+  });
+
+  it("reads words, and the maker and model of a twin, together too", async () => {
+    const words = await addItems(db, [split("other", {}, { words: "Acme Alpha 1234, 5678", nameFingerprint: unitVector(0) })], TODAY);
+    expect(words.refused[1]).toMatch(/name fingerprint: words .*looks like a phone, card or social security number/);
+    const twin = await addItems(db, [split("other", {}, { twins: [{ maker: "Acme 555", model: "0199", sourceUrl: "https://example.com/a" }] })], TODAY);
+    expect(twin.refused[1]).toMatch(/twin 1 of the file: model looks like a phone, card or social security number/);
+  });
+
+  it.each([["add", addItems], ["check", checkItems]] as const)("%s gives the database no text that did not pass its own check, so no entry spoils a question about another", async (mode, work) => {
+    const bads = ["\u0000", "\ud800"];
+    const twins = [outside];
+    const version = { details: { storage: "256 GB" }, prices: [goodPrice()] };
+    const spoiled = bads.flatMap((bad) => [
+      { model: `Bad${bad}` }, { maker: `Bad${bad}` }, { category: bad }, { [bad]: 1 }, { different: [bad], extra: 1 }, { wrongPictures: [bad] }, { words: `Apple${bad}`, nameFingerprint: unitVector(0) },
+      { twins: [{ ...outside, model: bad }] }, { twins: [{ ...outside, sourceUrl: `https://example.com/${bad}` }] }, { twins: [{ ...outside, [bad]: 1 }] },
+      { versions: [{ ...version, details: { storage: bad } }] }, { versions: [{ ...version, details: { [bad]: "x" } }] }, { versions: [{ ...version, prices: [goodPrice({ sourceName: bad })] }] },
+      { pictures: [goodPicture(3, { credit: bad })] }, { pictures: [goodPicture(3, { sha256: bad })] },
+    ]).map((wrong, i) => iphone({ model: `iPhone ${i + 20}`, twins, pictures: [], ...wrong }));
+    if (mode === "check") await addItems(db, [pixel()], TODAY);
+    // What is wrong with this one only the database shows.
+    const other = mode === "add" ? pixel({ twins: [{ maker: "Nokia", model: "3310" }] }) : pixel({ twins });
+    const reason = mode === "add" ? "Google Pixel 9, twin Nokia 3310: An outside twin needs a source link." : "Google Pixel 9, twins check: Twins in file do not match the twins saved in the database.";
+    for (const file of [...spoiled.map((wrong) => [wrong, other]), [...spoiled, other]]) {
+      const given: string[] = [];
+      const watched = through((text, query, params) => { given.push(JSON.stringify(params ?? [])); return query(text, params); });
+      const { refused } = await work(watched, file, TODAY);
+      expect(refused, JSON.stringify(file[0])).toContain(reason);
+      expect(refused.some((line) => line.startsWith("File:"))).toBe(false);
+      expect(refused.length).toBeGreaterThan(file.length);
+      expect(given.filter((text) => /u0000|ud800/.test(text))).toEqual([]);
+    }
+  });
+
   type Run = [typeof add, Facts[]];
   const words = (color: string) => named({ words: `Apple iPhone 15 Pro, ${color} phone` });
   const races: [string, Facts[], Run, Run][] = [
@@ -2430,6 +2478,8 @@ describe("random files", () => {
   const priceOf = (made: Made, at: number) => () => `${versionOf(made, at)()}, price`;
   const pictureOf = (made: Made, at: number) => () => `, ${made.badShas.has(at) ? `picture ${at + 1} of the file` : `picture ${String(made.pristine.pictures[at]!.sha256).slice(0, 8)}`}`;
   const TWICE = /Appears twice in this item/;
+  /** A field of the version in which any short text may stand. */
+  const freeText = ({ category }: Item) => ({ laptop: "chip", car: "trim", other: "edition" } as Record<string, string>)[category];
   const copy = <T>(value: T): T => structuredClone(value);
   const HTTPS = "must be an https link to a website";
   const EXTRA = /Unrecognized key: "extra"/;
@@ -2444,6 +2494,17 @@ describe("random files", () => {
     itemField("different", "none", ["different"], /different Invalid input: expected array, received string/),
     { name: "maker", touches: () => ["name"], put: (item, _, made) => { item.maker = "bad@example.invalid"; made.named = false; made.lines.push({ part: () => "", reason: /maker has an email or web address, maker must be a short catalogue name/ }); } },
     { name: "maker and model", touches: () => ["name"], put: (item, _, made) => { item.maker = `${item.maker} 555`; item.model = "0199"; made.named = false; made.lines.push({ part: () => "", reason: /model looks like a phone, card or social security number/ }); } },
+    ...["\u0000", "\ud800"].map((bad): Fault => ({
+      name: `unreadable model ${JSON.stringify(bad)}`, touches: () => ["name"], put: (item, _, made) => { item.model += bad; made.named = false; made.lines.push({ part: () => "", reason: /model has invisible characters/ }); },
+    })),
+    { name: "number across model and version", touches: (at) => ["name", "category", "words", `v${at}.details`], fits: (item, at) => !!freeText(item) && at < item.versions.length, put: (item, at, made) => {
+      item.model += " 1234";
+      if (item.words) item.words = labelOf(item);
+      item.versions[at]!.details[freeText(item)!] = "5678";
+      made.named = false;
+      made.badDetails.add(at);
+      made.lines.push({ part: versionOf(made, at), reason: /maker, model and version together looks like a phone, card or social security number/ });
+    } },
     { name: "different", touches: () => ["different"], fits: (item) => !item.different, put: (item, _, made) => { item.different = [""]; made.lines.push({ part: () => ", different", reason: /Too small: expected string to have >=1 characters/ }); } },
 
     { name: "no version", touches: () => ["v2.none"], put: (item, _, made) => { const place = (item.versions as unknown[]).push(5); made.lines.push({ part: () => `, version ${place} of the file`, reason: /Invalid input: expected object, received number/ }); } },
@@ -2713,13 +2774,13 @@ describe("random files", () => {
   it.each(["add", "check"] as const)("%s saves nothing for each fault alone, next to an entry that is right", async (mode) => {
     const { reset } = await begin(mode, `alone_${mode}`);
     const right = mode === "add" ? newItems[3]! : savedItems[3]!;
-    const candidates = [...savedItems.slice(0, 3), ...(mode === "add" ? [newItems[2]!, newItems[3]!] : [])];
+    const candidates = [...savedItems.slice(0, 3), ...(mode === "add" ? [newItems[2]!, newItems[3]!] : [savedItems[3]!])];
     let tried = 0;
     for (const fault of faults.filter(({ only }) => (only ?? mode) === mode)) {
       const [item, at] = candidates.flatMap((one) => [0, 1].map((place) => [one, place] as const)).find(([one, place]) => fault.fits?.(one, place, savedNames.has(labelOf(one))) ?? true)!;
       const made = start(copy(item));
       fault.put(made.item, at, made);
-      const file = item === right ? [start(copy(newItems[2]!)), made] : [start(copy(right)), made];
+      const file = item === right ? [start(copy(mode === "add" ? newItems[2]! : savedItems[2]!)), made] : [start(copy(right)), made];
       judge(file, mode);
       await reset();
       const report = await (mode === "add" ? addItems : checkItems)(db, file.map((one) => one.item), TODAY);
