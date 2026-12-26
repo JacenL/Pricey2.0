@@ -1,0 +1,6 @@
+src/camera/look/
+src/app/page.tsx
+src/app/layout.tsx
+tests/camera/look
+tests/e2e/look
+tests/e2e/camera
