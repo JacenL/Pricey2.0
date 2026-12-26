@@ -35,6 +35,9 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:only-for-this-test@localhost:5432/postgres
       - run: pnpm build
+      - name: Tests in a real browser
+        if: hashFiles('playwright.config.ts') != ''
+        run: pnpm exec playwright install --with-deps --only-shell chromium && pnpm e2e
       - name: Only the task's own files changed
         if: startsWith(github.ref_name, 'task/')
         env:

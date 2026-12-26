@@ -12,28 +12,39 @@ const stop = (message) => {
 };
 const db = await openCopy(process.argv[2], parseEnv(readFileSync(new URL("../.env.local", import.meta.url), "utf8")), neonDb).catch((error) => stop(withoutAddress(error.message)));
 
-/** Reads one line without showing it. */
-async function ask(question) {
+/** Reads one line for each question, without showing it. */
+async function ask(questions) {
   const { stdin, stderr } = process;
-  if (stdin.isTTY) stderr.write(question);
+  const show = (text) => stdin.isTTY && stderr.write(text);
+  const answers = [];
+  let letters = [];
+  stdin.setEncoding("utf8");
   stdin.setRawMode?.(true);
-  let line = "";
+  show(questions[0]);
   try {
     for await (const chunk of stdin) {
-      for (const letter of chunk.toString()) {
-        if (letter === "\r" || letter === "\n") return line;
+      for (const letter of chunk) {
         if (letter === "\u0003") process.exit(130);
-        line = letter === "\u007f" ? line.slice(0, -1) : line + letter;
+        if (letter === "\r" || letter === "\n") {
+          show("\n");
+          answers.push(letters.join(""));
+          letters = [];
+          if (answers.length === questions.length) return answers;
+          show(questions[answers.length]);
+        } else if (letter === "\u007f") letters.pop();
+        else letters.push(letter);
       }
     }
-    return line;
+    return [...answers, letters.join("")];
   } finally {
     stdin.setRawMode?.(false);
-    if (stdin.isTTY) stderr.write("\n");
   }
 }
 
-const password = await ask("New password (12 characters or more, it stays hidden): ");
+// Typed by a person, it is asked twice, because a mistake would keep everyone out.
+const [password, again = password] = await ask(["New password (12 characters or more, it stays hidden): ", "The same once more: "].slice(0, process.stdin.isTTY ? 2 : 1));
+if (password !== again) stop("The two were not the same. Nothing was changed.");
+if (/\p{Cc}/u.test(password)) stop("That holds a key that is not a letter, such as an arrow or tab. Nothing was changed.");
 if (password.length < 12 || password.length > 200) stop("Use 12 to 200 characters. Nothing was changed.");
 await db.query("select set_password($1)", [await hashPassword(password)]);
 console.log(`New password set on ${process.argv[2]}. Everyone is signed out.`);
