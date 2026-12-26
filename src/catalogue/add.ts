@@ -46,8 +46,8 @@ const SHOWN_REFUSALS = 20;
 const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], refused: [], recognition: [] });
 const normName = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
 const lookLabel = (maker: string, model: string) => `${maker} ${model}`;
-/** Whether a line begins with this name as whole words, however it is spaced or capitalised. */
-const beginsWith = (line: string, name: string) => normName(line).startsWith(normName(name)) && !/^[\p{L}\p{N}]/u.test(normName(line).slice(normName(name).length));
+/** Whether a line is this name, or this name and a comma and more, however it is spaced or capitalised. "S24+" and "S24 Ultra" are not "S24". */
+const beginsWith = (line: string, name: string) => normName(line) === normName(name) || normName(line).startsWith(`${normName(name)},`);
 const errorText = (error: unknown) => withoutAddress(error instanceof Error ? error.message : "Database error");
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-character lowercase hex sha256");
 
@@ -123,9 +123,7 @@ const pictureShape = z.strictObject({
 });
 
 /** What can be seen, made into numbers by scripts/fingerprint-names.py. */
-// The length is checked before any entry, so a huge list costs nothing. storedFingerprint checks the entries.
-const nameNumbers = z.custom<number[]>((value) => Array.isArray(value) && value.length === 512, "must be a list of 512 numbers");
-const nameShape = z.strictObject({ words: catalogueLabel(200, 40), nameFingerprint: nameNumbers });
+const wordsInput = catalogueLabel(200, 40);
 
 function rawName(raw: unknown, index: number): string {
   if (typeof raw === "object" && raw !== null) {
@@ -181,32 +179,46 @@ function samePrice(saved: ExistingPrice, incoming: PriceInput): boolean {
     saved.provider === incoming.provider && saved.priced_on === incoming.pricedOn;
 }
 
-/** Reads and validates one item using the shared catalogue rules. */
-function readItem(raw: unknown, index: number, today: string): { ok: true; item: ParsedItem; refused: string[] } | { ok: false; refused: string } {
-  const fallback = rawName(raw, index);
-  const shape = itemShape.safeParse(raw);
-  if (!shape.success) return { ok: false, refused: `${fallback}: ${issues(shape.error)}.` };
-  const lookRes = lookInput.safeParse({ category: shape.data.category, maker: shape.data.maker, model: shape.data.model });
-  if (!lookRes.success) return { ok: false, refused: `${fallback}: ${issues(lookRes.error)}.` };
+/** What is wrong with these numbers, if anything. The length is checked before any entry, so a huge list costs nothing. */
+function printProblem(numbers: unknown): string | undefined {
+  if (!Array.isArray(numbers) || numbers.length !== 512) return "must be a list of 512 numbers";
+  try {
+    storedFingerprint(numbers);
+  } catch (error) {
+    return errorText(error);
+  }
+}
 
-  const look = lookRes.data;
-  const label = lookLabel(look.maker, look.model);
+/**
+ * Reads and validates one item using the shared catalogue rules, and lists everything that is wrong with it. Without
+ * `item` it has no usable name or category, and `whole` says why.
+ */
+function readItem(raw: unknown, index: number, today: string): { item?: ParsedItem; whole?: string; refused: string[] } {
+  const fallback = rawName(raw, index);
   const refused: string[] = [];
-  const parseVersion = versionInput(look.category);
-  const parsePrice = priceInput(look.category, today);
+  const shape = itemShape.safeParse(raw);
+  if (!shape.success) return { whole: `${fallback}: ${issues(shape.error)}.`, refused };
+  const lookRes = lookInput.safeParse({ category: shape.data.category, maker: shape.data.maker, model: shape.data.model });
+  const known = lookInput.shape.category.safeParse(shape.data.category);
+  // Without a known category its versions and prices have no rules to be read by. Everything else is still looked at.
+  const category = known.success ? known.data : "other";
+  const label = lookRes.success ? lookLabel(lookRes.data.maker, lookRes.data.model) : fallback;
+  const parseVersion = versionInput(category);
+  const parsePrice = priceInput(category, today);
 
   const versions: ParsedVersion[] = [];
-  for (const rawVersion of shape.data.versions) {
+  for (const [index, rawVersion] of (known.success ? shape.data.versions : []).entries()) {
     const vShape = versionShape.safeParse(rawVersion);
-    if (!vShape.success) { refused.push(`${label}, version: ${issues(vShape.error)}.`); continue; }
-    const detailsRes = parseVersion.safeParse(vShape.data.details);
-    if (!detailsRes.success) { refused.push(`${label}, version: ${issues(detailsRes.error)}.`); continue; }
-    const details: VersionDetails = detailsRes.data;
+    if (!vShape.success) refused.push(`${label}, version ${index + 1} of the file: ${issues(vShape.error)}.`);
+    const detailsRes = vShape.success ? parseVersion.safeParse(vShape.data.details) : undefined;
+    if (detailsRes?.success === false) refused.push(`${label}, version ${index + 1} of the file: ${issues(detailsRes.error)}.`);
+    const details: VersionDetails = detailsRes?.success ? detailsRes.data : {};
     const parts = Object.values(details);
-    const vLabel = `${label}, ${parts.length ? parts.join(" ") : "unknown version"}`;
+    const vLabel = `${label}, ${detailsRes?.success ? (parts.length ? parts.join(" ") : "unknown version") : `version ${index + 1} of the file`}`;
     const prices: PriceInput[] = [];
     const seen = new Set<string>();
-    for (const rawPrice of vShape.data.prices) {
+    const rawPrices = (rawVersion as { prices?: unknown } | null | undefined)?.prices; // also of a version that is wrong itself
+    for (const rawPrice of Array.isArray(rawPrices) ? rawPrices : []) {
       const pRes = parsePrice.safeParse(rawPrice);
       if (!pRes.success) { refused.push(`${vLabel}, price: ${issues(pRes.error)}.`); continue; }
       if (seen.has(pRes.data.condition)) { refused.push(`${vLabel}, ${pRes.data.condition} price: Appears twice in this item.`); continue; }
@@ -222,7 +234,11 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
     const pShape = pictureShape.safeParse(rawPic);
     if (!pShape.success) {
       const sha = sha256Schema.safeParse((rawPic as { sha256?: unknown } | null)?.sha256);
-      refused.push(`${label}, ${sha.success ? pictureName(sha.data) : `picture ${index + 1} of the file`}: ${issues(pShape.error)}.`);
+      const pLabel = `${label}, ${sha.success ? pictureName(sha.data) : `picture ${index + 1} of the file`}`;
+      refused.push(`${pLabel}: ${issues(pShape.error)}.`);
+      const { fingerprint } = (rawPic ?? {}) as { fingerprint?: unknown };
+      const problem = printProblem(fingerprint);
+      if (problem && !pShape.error.issues.some(({ path }) => path[0] === "fingerprint")) refused.push(`${pLabel}: fingerprint ${problem}.`);
       continue;
     }
     const { fingerprint, credit: from, ...picture } = pShape.data;
@@ -242,7 +258,7 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
     for (const rawTwin of shape.data.twins) {
       const tShape = twinShape.safeParse(rawTwin);
       if (!tShape.success) { refused.push(`${label}, twin: ${issues(tShape.error)}.`); continue; }
-      const tName = lookInput.safeParse({ category: look.category, maker: tShape.data.maker, model: tShape.data.model });
+      const tName = lookInput.safeParse({ category, maker: tShape.data.maker, model: tShape.data.model });
       if (!tName.success) { refused.push(`${label}, twin: ${issues(tName.error)}.`); continue; }
       twins.push({ maker: tName.data.maker, model: tName.data.model, ...(tShape.data.sourceUrl ? { sourceUrl: tShape.data.sourceUrl } : {}) });
     }
@@ -268,20 +284,17 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
   const { words, nameFingerprint } = shape.data;
   if (words !== undefined || nameFingerprint !== undefined) {
     const nLabel = `${label}, name fingerprint`;
-    const res = nameShape.safeParse({ words, nameFingerprint });
+    const line = wordsInput.safeParse(words);
+    const problem = printProblem(nameFingerprint);
     if (words === undefined || nameFingerprint === undefined) refused.push(`${nLabel}: words and nameFingerprint go together.`);
-    else if (!res.success) refused.push(`${nLabel}: ${issues(res.error)}.`);
-    else if (!beginsWith(res.data.words, label)) refused.push(`${nLabel}: words must begin with "${label}".`);
-    else {
-      try {
-        name = { words: res.data.words, vector: storedFingerprint(res.data.nameFingerprint) };
-      } catch (error) {
-        refused.push(`${nLabel}: ${errorText(error)}.`);
-      }
-    }
+    if (words !== undefined && !line.success) refused.push(`${nLabel}: words ${issues(line.error)}.`);
+    if (line.success && lookRes.success && !beginsWith(line.data, label)) refused.push(`${nLabel}: words must be "${label}", or begin with it and a comma.`);
+    if (nameFingerprint !== undefined && problem) refused.push(`${nLabel}: nameFingerprint ${problem}.`);
+    if (line.success && !problem) name = { words: line.data, vector: storedFingerprint(nameFingerprint as number[]) };
   }
 
-  return { ok: true, refused, item: { name, label, look, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, twins, wrongPictures } };
+  if (!lookRes.success) return { whole: `${fallback}: ${issues(lookRes.error)}.`, refused };
+  return { refused, item: { name, label, look: lookRes.data, different, versions, pictures, hasPictures: shape.data.pictures !== undefined, twins, wrongPictures } };
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
@@ -398,9 +411,9 @@ async function forEachItem(
     try {
       own.label = rawName(raw, index);
       const read = readItem(raw, index, today);
-      if (!read.ok) { whole.push(read.refused); continue; }
-      own.label = read.item.label;
       append(report.refused, read.refused);
+      if (read.whole || !read.item) { whole.push(read.whole ?? `${own.label}: ${NOTHING}`); continue; }
+      own.label = read.item.label;
       const shas = read.item.pictures.map((p) => p.sha256);
       await dropRepeatedTwins(db, read.item, report);
       if (report.refused.length > 0) { whole.push(`${own.label}: ${NOTHING}`); continue; }
@@ -517,10 +530,10 @@ async function twinProblem(db: WritingDb, item: ParsedItem, saved: SavedState, t
   const own = await nameKeysOf(db, item.look.maker, item.look.model);
   if (own.maker_key === maker_key && own.model_key === model_key) return "An item cannot be its own twin.";
   if (await findLook(db, twin.maker, twin.model)) return undefined;
-  if (!twin.sourceUrl) {
-    const [inFile] = await db.query("select 1 from unnest($1::text[], $2::text[]) as f (maker, model) where name_key(f.maker) = $3 and name_key(f.model) = $4 limit 1", [file.makers, file.models, maker_key, model_key]);
-    return inFile ? undefined : "An outside twin needs a source link.";
-  }
+  // Whether the item of that name in this file is saved, only the end shows. So its place in the file makes no difference.
+  const [inFile] = await db.query("select 1 from unnest($1::text[], $2::text[]) as f (maker, model) where name_key(f.maker) = $3 and name_key(f.model) = $4 limit 1", [file.makers, file.models, maker_key, model_key]);
+  if (inFile) return undefined;
+  if (!twin.sourceUrl) return "An outside twin needs a source link.";
   const link = saved.outsideTwins.get(`${maker_key}\0${model_key}`)?.sourceUrl;
   return link && link !== twin.sourceUrl ? "Saved outside twin has a different source link." : undefined;
 }
@@ -529,8 +542,11 @@ async function twinProblem(db: WritingDb, item: ParsedItem, saved: SavedState, t
 export async function addItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
   const pendingTwins: PendingTwins[] = [];
   const savedItems: { look: LookInput; label: string }[] = [];
-  const names = (Array.isArray(input) ? input : []).flatMap((raw: { maker?: unknown; model?: unknown } | null) =>
-    typeof raw?.maker === "string" && typeof raw.model === "string" && raw.maker.length <= 200 && raw.model.length <= 200 ? [{ maker: raw.maker, model: raw.model }] : []);
+  // Only names that could be saved: the database would refuse the whole question for some characters.
+  const names = (Array.isArray(input) ? input : []).flatMap((raw: { maker?: unknown; model?: unknown } | null) => {
+    const name = lookInput.safeParse({ category: "other", maker: raw?.maker, model: raw?.model });
+    return name.success ? [name.data] : [];
+  });
   const file = { makers: names.map(({ maker }) => maker), models: names.map(({ model }) => model) };
   const items = await forEachItem(db, input, today, async (item, saved, own) => {
     const { report, whole } = own;

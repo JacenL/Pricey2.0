@@ -107,7 +107,8 @@ def main(source, target, weights):
             numbers = fingerprint(words)
             saved = item.get("nameFingerprint")
             item["words"] = words
-            if is_numbers(saved) and cosine(saved, numbers) >= 0.999:
+            # The model's numbers have length 1. The cosine alone does not see another length.
+            if is_numbers(saved) and abs(math.hypot(*saved) - 1) < 0.01 and cosine(saved, numbers) >= 0.999:
                 kept += 1
             else:
                 item["nameFingerprint"] = numbers

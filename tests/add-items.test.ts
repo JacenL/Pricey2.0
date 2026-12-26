@@ -1635,13 +1635,13 @@ describe("one wrong part refuses the whole item", () => {
     expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
   });
 
-  it.each(["Google Pixel 9, black phone", "iPhone 15 Pro by Apple", "Apple iPhone 15 Pros, blue phone", "Apple iPhone 15"])("refuses words that describe something else: %s", async (words) => {
+  it.each(["Google Pixel 9, black phone", "iPhone 15 Pro by Apple", "Apple iPhone 15 Pros, blue phone", "Apple iPhone 15", "Apple iPhone 15 Pro+, blue phone", "Apple iPhone 15 Pro Max, blue phone", "Apple iPhone 15 Pro (blue)"])("refuses words that describe something else: %s", async (words) => {
     const report = await addItems(db, [named({ words })], TODAY);
-    expect(report.refused[1]).toBe('Apple iPhone 15 Pro, name fingerprint: words must begin with "Apple iPhone 15 Pro".');
+    expect(report.refused[1]).toBe('Apple iPhone 15 Pro, name fingerprint: words must be "Apple iPhone 15 Pro", or begin with it and a comma.');
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
   });
 
-  it.each(["Apple iPhone 15 Pro", "APPLE iPhone 15 Pro, blue phone", "Apple iPhone 15 Pro (blue)"])("takes words that begin with the name: %s", async (words) => {
+  it.each(["Apple iPhone 15 Pro", "APPLE iPhone 15 Pro, blue phone", "Apple  iPhone 15 Pro , blue"])("takes words that begin with the name: %s", async (words) => {
     expect((await addItems(db, [named({ words })], TODAY)).refused).toEqual([]);
   });
 
@@ -1658,5 +1658,49 @@ describe("one wrong part refuses the whole item", () => {
   it("names a wrong picture by its sha256 and says everything that is wrong with it", async () => {
     const report = await addItems(db, [goodItem({ pictures: [picture(0, { sha256: "abcdef12".padEnd(64, "0"), width: 0, height: 0 })] })], TODAY);
     expect(report.refused[1]).toMatch(/^Apple iPhone 15 Pro, picture abcdef12: width .*, height /);
+  });
+
+  it("does not let a broken name elsewhere in the file stop an item with a twin", async () => {
+    const pixel = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)] });
+    for (const broken of [{ maker: "Bad\u0000", model: "One" }, { maker: "Bad", model: "x".repeat(5_000) }, { maker: 5 }, null]) {
+      await db.query("truncate looks cascade");
+      const report = await addItems(db, [goodItem({ twins: [{ maker: "Google", model: "Pixel 9" }] }), pixel, broken], TODAY);
+      expect(report.refused.filter((line) => /iPhone|Pixel/.test(line))).toEqual([]);
+      expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 2 }]);
+      expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
+    }
+  });
+
+  it("gives the same result whichever of two twins stands first, also when one was saved as an outside twin with another link", async () => {
+    const results = [];
+    for (const turned of [false, true]) {
+      await db.query("truncate looks cascade");
+      await addItems(db, [goodItem({ twins: [{ maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/old" }] })], TODAY);
+      const phone = goodItem({ twins: [{ maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/new" }] });
+      const pixel = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)] });
+      const report = await addItems(db, turned ? [pixel, phone] : [phone, pixel], TODAY);
+      results.push([report.refused, await db.query("select count(*)::int as n from look_twins"), await db.query("select count(*)::int as n from outside_twins")]);
+    }
+    expect(results[0]).toEqual(results[1]);
+    expect(results[0]![0]).toEqual([]);
+    expect(results[0]![1]).toEqual([{ n: 1 }]);
+  });
+
+  it("lists everything that is wrong, also behind something else that is wrong", async () => {
+    const badPrice = { ...goodPrice(), currency: "EUR", highCents: undefined };
+    const file = [
+      goodItem({
+        versions: [{ details: { storage: "bad" }, prices: [badPrice] }, { prices: [badPrice] }],
+        pictures: [picture(1, { width: 0, fingerprint: [1, 2] })],
+        words: "Something else", nameFingerprint: [1],
+      }),
+      goodItem({ category: "house", pictures: [picture(2, { height: 0 })] }),
+    ];
+    const { refused } = await addItems(db, file, TODAY);
+    for (const part of [/version 1 of the file: storage/, /version 1 of the file, price: .*currency/, /version 2 of the file: details/, /version 2 of the file, price: .*highCents/,
+      /picture 00000000: width/, /picture 00000000: fingerprint must be a list/, /words must be "Apple/, /nameFingerprint must be a list/, /category/, /picture 00000000: height/]) {
+      expect(refused.filter((line) => part.test(line)), String(part)).toHaveLength(1);
+    }
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
   });
 });
