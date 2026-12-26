@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
 import { GAP, startFollowing } from "@/vision/follow";
 import { alike, categoryOf, isBig, isNever, isPortable, kinds } from "@/vision/kinds";
@@ -9,6 +9,9 @@ import { boxAt, kindOf, row, seen, type KindName } from "./helpers";
  * Pictures that are changed in a way that must not matter. The two answers are compared, so these rules need no
  * list of what is right for each picture, and find the rare picture nobody thought of.
  */
+// Thousands of pictures for each rule, on machines of any speed. These rules say what is right, not how fast it is.
+vi.setConfig({ testTimeout: 30_000 });
+
 type Picture = { width: number; height: number; part?: Box };
 const camera: Picture = { width: 1280, height: 720 };
 /** Half of each side is looked at closer, so places in fractions of 64 stay exact and many things are equally near. */
@@ -968,6 +971,29 @@ describe("two things that cross", () => {
           const answer = await eyes.tap(camera, middle(box));
           if ("thing" in answer && overlap(answer.thing.box, box) > 0.65 && answer.thing.id !== id) return `${one} ${first.toFixed(2)} and ${other} ${second.toFixed(2)}, ${size.toFixed(2)} wide, look ${i} of ${steps}: the tap on ${id} gives ${answer.thing.id} (${answer.result})`;
         }
+      }
+      return "";
+    });
+  });
+});
+
+describe("unlike things that change places", () => {
+  it("never take each other's numbers, however fast (S2.2)", async () => {
+    await always(24, async (random) => {
+      const names = Array.from({ length: random.whole(2, 4) }, () => thingKind(random));
+      if (names.some((name, i) => names.some((other, j) => i < j && alike(kindOf(name), kindOf(other))))) return undefined;
+      const size = random.between(0.1, 0.2);
+      const spots = random.shuffled([0.15, 0.38, 0.62, 0.85]).slice(0, names.length);
+      const after = random.shuffled(spots);
+      const picture = (at: number[]) => names.map((name, i) => row(name, boxAt(at[i]!, 0.5, size, size), 0.9));
+      const scene = { whole: picture(spots), closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const kindAt = (at: number[], { box }: { box: Box }) => names[at.findIndex((x) => holds(box, { x, y: 0.5 }))];
+      const before = new Map((await eyes.look(camera)).map((one) => [one.id, kindAt(spots, one)]));
+      scene.whole = picture(after);
+      for (const one of await eyes.look(camera)) {
+        const [was, is] = [before.get(one.id), kindAt(after, one)];
+        if (was && is && was !== is) return `${names.join(", ")} at ${spots.join()} then ${after.join()}: ${one.id} was ${was}, is ${is}`;
       }
       return "";
     });
