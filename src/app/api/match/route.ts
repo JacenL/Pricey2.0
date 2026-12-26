@@ -17,7 +17,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!input?.success) return (await currentSession(request)) ? problem(400, "not a fingerprint from this app") : refused();
     const answer = await match(appDb(), session.version, input.data.fingerprint);
     return answer ? NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } }) : refused();
-  } catch {
-    return unavailable();
+  } catch (error) {
+    return unavailable(error);
   }
 }
