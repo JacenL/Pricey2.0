@@ -67,6 +67,13 @@ describe("a broken answer", () => {
     scores[200] = NaN;
     expect(readRows(scores, [0.5, 0.5, 0.1, 0.1], 1, 366)[0]!.box[0]).toBeNaN();
   });
+  it("is left out, however sure the rest of it is: the missing number may be the one for a person", () => {
+    const scores = new Float32Array(366).fill(-9);
+    scores[kindOf("Camera")] = 3;
+    expect(settle(readRows(scores, [0.5, 0.5, 0.1, 0.1], 1, 366))).toHaveLength(1);
+    scores[kindOf("Person")] = NaN;
+    expect(settle(readRows(scores, [0.5, 0.5, 0.1, 0.1], 1, 366))).toEqual([]);
+  });
 });
 
 describe("settle", () => {

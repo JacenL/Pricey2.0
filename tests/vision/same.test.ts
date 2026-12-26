@@ -976,3 +976,26 @@ describe("two things that cross", () => {
     });
   });
 });
+
+describe("unlike things that change places", () => {
+  it("never take each other's numbers, however fast (S2.2)", async () => {
+    await always(24, async (random) => {
+      const names = Array.from({ length: random.whole(2, 4) }, () => thingKind(random));
+      if (names.some((name, i) => names.some((other, j) => i < j && alike(kindOf(name), kindOf(other))))) return undefined;
+      const size = random.between(0.1, 0.2);
+      const spots = random.shuffled([0.15, 0.38, 0.62, 0.85]).slice(0, names.length);
+      const after = random.shuffled(spots);
+      const picture = (at: number[]) => names.map((name, i) => row(name, boxAt(at[i]!, 0.5, size, size), 0.9));
+      const scene = { whole: picture(spots), closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const kindAt = (at: number[], { box }: { box: Box }) => names[at.findIndex((x) => holds(box, { x, y: 0.5 }))];
+      const before = new Map((await eyes.look(camera)).map((one) => [one.id, kindAt(spots, one)]));
+      scene.whole = picture(after);
+      for (const one of await eyes.look(camera)) {
+        const [was, is] = [before.get(one.id), kindAt(after, one)];
+        if (was && is && was !== is) return `${names.join(", ")} at ${spots.join()} then ${after.join()}: ${one.id} was ${was}, is ${is}`;
+      }
+      return "";
+    });
+  });
+});
