@@ -16,10 +16,11 @@ describe("the matching rule (S3.1, S3.5)", () => {
     expect(answer(look("a", photo, 1))).toBe("a");
   });
 
-  it("counts a value on a limit, also when the last digits are lost on the way", () => {
-    expect(answer(look("a", photo - 2e-8, 1), look("b", choice - 2e-8, 1 - lead))).toBe("a"); // 1 - 0.9 is a little less than 0.1
-    expect(answer(look("a", photo - 2e-8, 1), look("b", choice - 2e-8, 0.95))).toEqual(["a", "b"]);
-    expect(answer(look("a", photo - 1e-5, 1))).toEqual(["a"]);
+  it("compares three digits, because the database is off in the fifth", () => {
+    expect(answer(look("a", photo - 0.0004, 1), look("b", choice - 0.0004, 1 - lead + 0.0004))).toBe("a");
+    expect(answer(look("a", photo - 0.0006, 1))).toEqual(["a"]);
+    expect(answer(look("a", photo, 1), look("b", choice, 1 - lead + 0.0006))).toEqual(["a", "b"]);
+    expect(answer(look("a", photo, 1, "unknown"), look("b", choice - 0.0006, 0.5))).toEqual(["a"]);
   });
 
   it("gives choices when the best look is not close enough, whatever its name says", () => {

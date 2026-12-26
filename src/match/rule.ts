@@ -11,10 +11,10 @@ export type Candidate = { item: Item; twins: TwinState; photo: number; score: nu
  */
 export const limits = { photo: 0.77, lead: 0.1, choice: 0.65 };
 
-/** The database keeps about seven digits, so a value on a limit can arrive a little below it. It still counts. */
-const LOST = 0.000005;
-export const leastChoice = limits.choice - LOST;
-const reaches = (value: number, limit: number) => value >= limit - LOST;
+/** Values are compared as if rounded to three digits. The database adds up 512 small numbers and can be off in the fifth. */
+const HALF = 0.0005;
+export const leastChoice = limits.choice - HALF;
+const reaches = (value: number, limit: number) => value >= limit - HALF;
 
 /**
  * The phone answers alone only when the best look is close, clearly ahead and certainly has no near twin.

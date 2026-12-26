@@ -6,6 +6,7 @@ The phone sends 512 numbers to `POST /api/match`. One question to the database c
 
 ## The rule
 - **Photo:** how alike the tap and a look's best reference photo are, from -1 to 1.
+- **Digits:** every comparison with a limit is made as if rounded to three digits. The limits are estimates with two, and the database adds up 512 small numbers and can be off in the fifth digit.
 - **Score:** photo plus how well the tap fits the look's written description. Looks are ordered by score.
 - The phone gets one answer only when the best look has a photo of at least 0.77, a score at least 0.10 ahead of the next look, and certainly no near twin. A fitting name never makes up for a poor photo.
 - Anything else is "unsure". The best three looks with a photo of at least 0.65 become choices, even when looks with a better name and a poorer photo stand before them. They are for when no closer look is possible (S3.5). Things outside the database get choices too, so the page must always offer "none of these".
@@ -34,5 +35,6 @@ So reading every fingerprint is fine for version 1 (S5.1). Look at an index befo
 ## Rules
 - The phone names the model files that made its numbers. Anything but the current ones is refused (S5.6).
 - The server never logs or saves the numbers.
+- A look without a name fingerprint is not known yet, so it is never matched. No database held any item when 0003 came, so nothing disappears. The bulk tool saves the fingerprints from then on (T-022), and no item is added to a real database before that has landed.
 - A name fingerprint never changes, like every fact in 0005. A look with another name is a new look with a new one.
 - Only checked versions and checked prices are sent. A version without a price is sent without one (S3.6).

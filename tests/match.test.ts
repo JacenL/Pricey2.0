@@ -121,8 +121,20 @@ describe("match (S3.1)", () => {
     expect(names(await match(db, version, tap))).toBe("On the limit");
     await db.query("truncate looks cascade");
     await addLook("Just a choice", [choice]);
-    await addLook("Just not", [choice - 0.0001]);
+    await addLook("Just not", [choice - 0.001]);
     expect(names(await match(db, version, tap))).toEqual(["Just a choice"]);
+  });
+
+  it("stays right when the database loses the most digits: many tiny numbers beside a large one", async () => {
+    const tiny = Math.sqrt(0.00001 / 509);
+    const spread = (photo: number, at: 1 | 2) => Array.from({ length: 512 }, (_, i) => (i === 0 ? Math.sqrt(photo - 0.00001) : i === at ? Math.sqrt(1 - photo) : i < 3 ? 0 : tiny));
+    for (const [photo, sure] of [[limits.photo, true], [limits.photo - 0.001, false]] as const) {
+      await db.query("truncate looks cascade");
+      const look = await addLook("Spread out", []);
+      const picture = await one("insert into reference_pictures (look_id, url, sha256, width, height) values ($1, 'https://example.com/p', $2, 9, 9)", [look, "f".repeat(64)]);
+      await db.query("insert into fingerprints_models_1 values ($1, $2)", [picture, `[${spread(photo, 1).join()}]`]);
+      expect((await match(db, version, spread(photo, 2)))?.answer).toBe(sure ? "known" : "unsure");
+    }
   });
 
   it("deletes password tries older than a day, like every other use of a session", async () => {
