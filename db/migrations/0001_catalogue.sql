@@ -31,10 +31,11 @@ $$;
 create function public.has_contact(words text) returns boolean
 language sql immutable parallel safe as $$ select coalesce(normalize(words, NFKC) ~* '@|://|www\.', false) $$;
 
--- https only, with a normal host name: no sign-in part, port or bare number address.
+-- https only, with a normal host name: no sign-in part, port or bare number address. Plain letters only, as the app writes them.
 create function public.is_web_link(url text) returns boolean
 language sql immutable parallel safe as $$
-  select coalesce(length(url) <= 2000 and url !~ '[[:cntrl:]\\]' and url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](/\S*)?$', false)
+  select coalesce(length(url) <= 2000 and url ~ '^[!-~]+$' and strpos(url, '\') = 0 and length(split_part(url, '/', 3)) <= 253
+    and url ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](/\S*)?$', false)
 $$;
 
 create function public.are_web_links(urls text[]) returns boolean
@@ -156,19 +157,48 @@ create table reference_pictures (
 );
 create index on reference_pictures (look_id);
 
--- A fingerprint belongs to one exact picture. So another picture is a new row, and the old row goes with its fingerprint.
-create function public.keep_picture() returns trigger language plpgsql as $$
-begin
-  raise exception 'A reference picture cannot be replaced. Delete it and add the new one.';
-end $$;
-create trigger keep_picture before update of sha256, look_id on reference_pictures for each row
-  when (old.sha256 <> new.sha256 or old.look_id <> new.look_id) execute function public.keep_picture();
-
 -- One table for each model release, so fingerprints of different models are never compared (S5.6).
 create table fingerprints_models_1 (
   picture_id bigint primary key references reference_pictures on delete cascade,
   numbers vector(512) not null check (abs(vector_norm(numbers) - 1) < 0.001)
 );
+
+-- What someone checked is what is stored: changing it takes the check away, unless the same change brings a new one.
+create function public.uncheck() returns trigger language plpgsql as $$
+declare
+  checks constant text[] := '{checked_at,twins_checked_at,maker_key,model_key,details_key}'; -- the keys follow from the rest
+begin
+  if to_jsonb(new) - checks is distinct from to_jsonb(old) - checks then
+    if new.checked_at is not distinct from old.checked_at then
+      new.checked_at := null;
+    end if;
+    if tg_table_name = 'looks' then
+      if new.twins_checked_at is not distinct from old.twins_checked_at then
+        new.twins_checked_at := null;
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger uncheck before update on looks for each row execute function public.uncheck();
+create trigger uncheck before update on versions for each row execute function public.uncheck();
+create trigger uncheck before update on prices for each row execute function public.uncheck();
+
+-- Some things cannot be changed at all, because what hangs on them would then belong to something else.
+create function public.refuse_change() returns trigger language plpgsql as $$
+begin
+  raise exception '%', tg_argv[0];
+end $$;
+create trigger fixed before update on looks for each row when (old.category <> new.category)
+  execute function public.refuse_change('A look cannot move to another category. Delete it and add a new one.');
+create trigger fixed before update on versions for each row when (old.look_id <> new.look_id)
+  execute function public.refuse_change('A version cannot move to another look. Delete it and add a new one.');
+create trigger fixed before update on prices for each row when (old.version_id <> new.version_id)
+  execute function public.refuse_change('A price cannot move to another version. Delete it and add a new one.');
+create trigger fixed before update on reference_pictures for each row when (old.sha256 <> new.sha256 or old.look_id <> new.look_id)
+  execute function public.refuse_change('A reference picture cannot be replaced. Delete it and add the new one.');
+create trigger fixed before update on fingerprints_models_1 for each row when (old.picture_id <> new.picture_id)
+  execute function public.refuse_change('A fingerprint cannot move to another picture. Delete it and add a new one.');
 
 -- "Known" and the twin state are always worked out, never set by hand.
 create view known_looks as

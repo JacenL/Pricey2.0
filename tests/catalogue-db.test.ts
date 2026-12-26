@@ -248,7 +248,7 @@ it("refuses punctuation-only names in the database too", async () => {
 });
 
 it("refuses credentials, ports, backslashes and controls before URL repair", async () => {
-  for (const url of ["https://@example.com/", "https://example.com:443/", "https://example.com/a\\b", "https://example.com/a\tb", "https://example.com/a\nb"]) {
+  for (const url of ["https://@example.com/", "https://example.com:443/", "https://example.com/a\\b", "https://example.com/a\tb", "https://example.com/a\nb", "https://example.com/a\u200bb", "https://example.com/a\u202eb", `https://${"a".repeat(64)}.org/`, `https://${"a.".repeat(130)}org/`]) {
     expect(webLink.safeParse(url).success, url).toBe(false);
     expect(await db.query("select is_web_link($1) as ok", [url])).toEqual([{ ok: false }]);
   }
@@ -290,4 +290,41 @@ it("does not let another picture take over a fingerprint (S5.6)", async () => {
   await expect(db.query("update reference_pictures set look_id = $1", [other])).rejects.toThrow("cannot be replaced");
   await db.query("update reference_pictures set url = 'https://example.com/moved'"); // the same picture under a new address
   expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+});
+
+describe("a check covers exactly what was checked", () => {
+  const checks = async () => (await db.query("select l.checked_at is not null as look, l.twins_checked_at is not null as twins, v.checked_at is not null as version, p.checked_at is not null as price from looks l join versions v on v.look_id = l.id join prices p on p.version_id = v.id"))[0];
+  const all = { look: true, twins: true, version: true, price: true };
+  beforeEach(async () => {
+    const look = await addLook("Acme", "One");
+    await db.query("update looks set twins_checked_at = now()");
+    await addPrice(await addVersion(look, { edition: "Pro" }));
+    expect(await checks()).toEqual(all);
+  });
+
+  it.each([
+    ["looks set model = 'Two'", { look: false, twins: false }], ["looks set maker = 'Other'", { look: false, twins: false }], ["versions set details = '{}'", { version: false }],
+    ["prices set high_cents = high_cents + 1", { price: false }], ["prices set source_url = 'https://example.org/other'", { price: false }], ["prices set priced_on = priced_on - 1", { price: false }],
+  ])("loses it after: update %s", async (change, lost) => {
+    await db.query(`update ${change}`);
+    expect(await checks()).toEqual({ ...all, ...lost });
+  });
+
+  it("keeps it when nothing changed, and takes a new one in the same step", async () => {
+    await db.query("update looks set model = model");
+    await db.query("update prices set high_cents = high_cents + 1, checked_at = clock_timestamp()");
+    await db.query("update looks set model = 'Two', checked_at = clock_timestamp(), twins_checked_at = clock_timestamp()");
+    expect(await checks()).toEqual(all);
+  });
+});
+
+it("moves nothing to another owner", async () => {
+  const [one, two] = [await addLook("Acme", "One"), await addLook("Acme", "Two")];
+  const [first, second] = [await addVersion(one), await addVersion(two)];
+  await addPrice(first);
+  await addFingerprint(await addPicture(one));
+  const picture = await addPicture(two);
+  for (const [change, value] of [["looks set category = $1 where model = 'One'", "car"], ["versions set look_id = $1", two], ["prices set version_id = $1", second], ["fingerprints_models_1 set picture_id = $1", picture]]) {
+    await expect(db.query(`update ${change}`, [value]), String(change)).rejects.toThrow("Delete it and add");
+  }
 });
