@@ -2433,7 +2433,7 @@ describe("round 14", () => {
     const text = await linesOf({ category: "house", twins: [{ maker: "APPLE", model: "iPhone 15 Pro" }] });
     expect(text).toContain("category");
     expect(text).toContain("An item cannot be its own twin.");
-    expect(await linesOf({ category: "house", maker: "Sony 555", model: "0109999" })).toContain("looks like a phone or card number");
+    expect(await linesOf({ category: "house", maker: "Sony 555", model: "0199" })).toContain("model looks like a phone, card or social security number");
     expect(await linesOf({ wrongPictures: ["not-a-sha"] })).toContain("wrongPictures: Only used with check.");
   });
 
@@ -2556,7 +2556,7 @@ describe("random files", () => {
     itemField("wrongPictures", "none", ["wrong"], /wrongPictures Invalid input: expected array, received string/),
     itemField("different", "none", ["different"], /different Invalid input: expected array, received string/),
     { name: "maker", touches: () => ["name"], put: (item, _, made) => { item.maker = "bad@example.invalid"; made.named = false; made.lines.push({ part: () => "", reason: /maker has an email or web address, maker must be a short catalogue name/ }); } },
-    { name: "maker and model", touches: () => ["name"], put: (item, _, made) => { item.maker = `${item.maker} 555`; item.model = "0109999"; made.named = false; made.lines.push({ part: () => "", reason: /model looks like a phone or card number/ }); } },
+    { name: "maker and model", touches: () => ["name"], put: (item, _, made) => { item.maker = `${item.maker} 555`; item.model = "0199"; made.named = false; made.lines.push({ part: () => "", reason: /model looks like a phone, card or social security number/ }); } },
     { name: "different", touches: () => ["different"], fits: (item) => !item.different, put: (item, _, made) => { item.different = [""]; made.lines.push({ part: () => ", different", reason: /Too small: expected string to have >=1 characters/ }); } },
 
     { name: "no version", touches: () => ["v2.none"], put: (item, _, made) => { const place = (item.versions as unknown[]).push(5); made.lines.push({ part: () => `, version ${place} of the file`, reason: /Invalid input: expected object, received number/ }); } },
@@ -2711,7 +2711,8 @@ describe("random files", () => {
   /** Keeps what is saved now, and gives back the way to it. */
   async function keep(schema: string) {
     await db.query(`create schema ${schema}`);
-    const steps: [string][] = [["truncate looks, look_twins cascade"]];
+    // Deleting a few rows is much faster than emptying eight tables.
+    const steps: [string][] = [["delete from look_twins"], ["delete from looks"]];
     for (const table of tables) {
       await db.query(`create table ${schema}.${table} as table ${table}`);
       const [row] = await db.query<{ names: string }>("select string_agg(column_name, ', ') as names from information_schema.columns where table_schema = 'public' and table_name = $1 and is_generated = 'NEVER'", [table]);
@@ -2793,6 +2794,12 @@ describe("random files", () => {
       const report = await work(db, items, TODAY);
       compare(report.refused, file, tag);
       const after = await rows();
+      for (const made of file) {
+        if (kept.includes(made) || !made.named) continue;
+        wrong += 1;
+        expect(after.get(made.label)?.own, `${tag}\n${made.label} was refused and changed`).toEqual(before.get(made.label)?.own);
+      }
+      expect(after.size, tag).toBe(new Set([...before.keys(), ...kept.map(({ label }) => label)]).size);
       const groupsKept: Made[][] = [];
       for (const made of right) {
         // Whoever names it or is named by it belongs to it. Without them it would have other twins.
@@ -2800,6 +2807,7 @@ describe("random files", () => {
         groupsKept.push([made, ...near.flat()]);
         for (const group of near) groupsKept.splice(groupsKept.indexOf(group), 1);
       }
+      if (groupsKept.length === 0) continue; // the second run is about the entries without a fault
       const second = await work(db, items, TODAY);
       for (const group of groupsKept) {
         const key = group.map(({ label, variant }) => `${label} ${variant}`).sort().join();
@@ -2816,12 +2824,6 @@ describe("random files", () => {
           expect(about(second.unchanged).sort(), tag).toEqual(about([...report.added, ...report.refreshed, ...report.checked, ...report.unchanged]).sort());
         }
       }
-      for (const made of file) {
-        if (kept.includes(made) || !made.named) continue;
-        wrong += 1;
-        expect(after.get(made.label)?.own, `${tag}\n${made.label} was refused and changed`).toEqual(before.get(made.label)?.own);
-      }
-      expect(after.size, tag).toBe(new Set([...before.keys(), ...kept.map(({ label }) => label)]).size);
     }
     return { clean, wrong, unused: faults.filter(({ name, only }) => (!only || only === mode) && !used.has(name)).map(({ name }) => name) };
   }
