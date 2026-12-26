@@ -27,13 +27,15 @@ const addPicture = (look: number, sha256 = (++pictures).toString(16).padStart(64
   one("insert into reference_pictures (look_id, url, sha256, width, height) values ($1, $2, $3, 500, 400) returning id", [look, link, sha256]);
 const addFingerprint = (picture: number, numbers = fingerprint(0)) =>
   db.query("insert into fingerprints_models_1 (picture_id, numbers) values ($1, $2)", [picture, numbers]);
-const addKnown = async (model: string) => {
-  const look = await addLook("Acme", model);
+const addKnown = async (model: string, maker = "Acme") => {
+  const look = await addLook(maker, model);
   await addPrice(await addVersion(look));
   await addFingerprint(await addPicture(look));
   await db.query("insert into name_fingerprints_models_1 values ($1, $2, $3)", [look, model, fingerprint(1)]);
   return look;
 };
+const addOutsideTwin = (look: number, maker: string, model: string) =>
+  db.query("insert into outside_twins (look_id, maker, model, source_url) values ($1, $2, $3, $4)", [look, maker, model, link]);
 const known = async () => Object.fromEntries((await db.query<{ model: string; twins: string }>("select model, twins from known_looks")).map((row) => [row.model, row.twins]));
 
 describe("names", () => {
@@ -83,7 +85,8 @@ describe("versions", () => {
       await expect(addLook(bad, "Two")).rejects.toThrow("check");
       await expect(addLook("Acme", bad)).rejects.toThrow("check");
       await expect(addVersion(look, { chip: bad })).rejects.toThrow("check");
-      await expect(db.query("insert into outside_twins (look_id, name, source_url) values ($1, $2, $3)", [look, bad, link])).rejects.toThrow("check");
+      await expect(addOutsideTwin(look, "Acme", bad)).rejects.toThrow("check");
+      await expect(addOutsideTwin(look, bad, "Two")).rejects.toThrow("check");
     }
   });
 
@@ -165,7 +168,7 @@ describe("known items and near twins", () => {
     await addKnown("Four");
     await db.query("update looks set twins_checked_at = now()");
     await db.query("insert into look_twins (look_id, twin_id) values ($1, $2)", [a, b]);
-    await db.query("insert into outside_twins (look_id, name, source_url) values ($1, 'Acme Three Mini', $2)", [c, link]);
+    await addOutsideTwin(c, "Acme", "Three Mini");
     expect(await known()).toEqual({ One: "present", Two: "present", Three: "present", Four: "none" });
     await expect(db.query("insert into look_twins (look_id, twin_id) values ($1, $2)", [b, a])).rejects.toThrow("check");
     await expect(db.query("insert into look_twins (look_id, twin_id) values ($1, $1)", [a])).rejects.toThrow("check");
@@ -243,7 +246,8 @@ it("refuses punctuation-only names in the database too", async () => {
   for (const name of ["-", "+", "(-)", "'", "///"]) {
     await expect(addLook(name, "Two")).rejects.toThrow("check");
     await expect(addLook("Acme", name)).rejects.toThrow("check");
-    await expect(db.query("insert into outside_twins (look_id, name, source_url) values ($1, $2, $3)", [look, name, link])).rejects.toThrow("check");
+    await expect(addOutsideTwin(look, "Acme", name)).rejects.toThrow("check");
+    await expect(addOutsideTwin(look, name, "Two")).rejects.toThrow("check");
   }
 });
 
@@ -296,7 +300,7 @@ describe("a check covers exactly what was checked", () => {
   let look: number;
   beforeEach(async () => {
     look = await addKnown("One");
-    await db.query("insert into outside_twins (look_id, name, source_url) values ($1, 'Acme Two', $2)", [look, link]);
+    await addOutsideTwin(look, "Acme", "Two");
     await addLook("Acme", "Three");
     await db.query("insert into look_twins (look_id, twin_id) select min(id), max(id) from looks");
   });
@@ -306,7 +310,7 @@ describe("a check covers exactly what was checked", () => {
     versions: ["details = '{\"storage\": \"1 TB\"}'", "details = '{}'::jsonb || '{\"a\": \"b\"}'"],
     prices: ["condition = 'new', basis = 'retail'", "low_cents = low_cents - 1", "high_cents = high_cents + 1", "evidence_count = 6", "source_url = 'https://example.org/other'", "source_name = 'Other'", "source_credit = 'Other'", "more_source_urls = array['https://example.org/']", "priced_on = priced_on - 1"],
     look_twins: ["twin_id = twin_id + 1"],
-    outside_twins: ["name = 'Acme Four'", "source_url = 'https://example.org/other'"],
+    outside_twins: ["maker = 'Other'", "model = 'Four'", "source_url = 'https://example.org/other'"],
     reference_pictures: ["sha256 = repeat('f', 64)", "credit = 'Other'", "width = 1", "height = 1"],
     fingerprints_models_1: ["numbers = -1 * numbers"],
   };
@@ -356,6 +360,19 @@ describe("a check covers exactly what was checked", () => {
     expect(await known()).toEqual({ One: "present", Two: "present" });
     await db.query("delete from outside_twins");
     expect(await known()).toEqual({ One: "unknown", Two: "unknown" });
+  });
+
+  it.each([["Acme-", "X5", "Acme-", "X-5"], ["Acme", "Pro X", "Acme Pro", "X"], ["Acme", "910-005620", "Acme", "910005620"], ["ACME", "Café 2", "acme", "Cafe (2)"]])("warns too when the twin %j %j is saved as %j %j", async (maker, model, savedMaker, savedModel) => {
+    await addOutsideTwin(look, maker, model);
+    await addKnown(savedModel, savedMaker);
+    await db.query("update looks set twins_checked_at = now()");
+    expect((await known())[savedModel]).toBe("present");
+  });
+
+  it("can record every name a look can have as an outside twin", async () => {
+    const [maker, model] = ["A".repeat(60), "B".repeat(120)];
+    await addLook(maker, model);
+    await addOutsideTwin(look, maker, model);
   });
 
   it("still deletes a look together with everything that hangs on it", async () => {
