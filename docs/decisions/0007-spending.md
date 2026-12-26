@@ -11,13 +11,17 @@ Every paid call goes through `paidCall` in `src/server/spending.ts`. The limits 
 ## Rules
 - **The limits** are one row in the database: dollars a day, dollars in total, and calls a day for one phone. They start at 0, so nothing can be spent until the lead sets them with `scripts/set-limits.mjs`. A day limit of 0 pauses everything. The amounts are private and never in this repo.
 - **Taps at the same moment** wait for each other on that row, for a few milliseconds. On 25 December 2026, 40 calls at once on Neon with money for one gave exactly one "go", five times out of five. Without the lock it was 20.
-- **An unknown outcome counts in full.** That is a time-out, a lost connection, a crash or an answer without a readable cost. Only `NotCharged` gives the reservation back, for calls that certainly cost nothing. The lead can fill in an unknown cost later: `select finish_paid_call(<id>, <millionths of a dollar>)`.
+- **An unknown outcome counts in full.** That is a time-out, a lost connection, a crash or an answer without a readable cost. Only `NotCharged` gives the reservation back, for calls that certainly cost nothing. The lead can fill in an unknown cost later: `select finish_paid_call(<id>, <millionths of a dollar>)`. If the call still ends after that, its real cost replaces the lead's number.
 - **Asking again** with the same request ID gives the finished answer and pays nothing. While the first call runs, the answer is "busy". After a call that failed it makes a new reservation, and only because a person asked.
 - **Stopping a call does not prove that it ended.** At the time limit the call is told to stop, and gets two more seconds to answer or fail. An answer that still comes counts. If neither comes, the person sees that it failed, but the same request cannot be made again until the first call has ended.
 - **A call whose end nobody wrote down is "lost"**: the server stopped, the database was away for all three tries, or the answer could not be saved. It may have been paid for, so the same request never makes another call. The person has to tap again, which is a new request.
+- **A reservation that arrives late starts nothing.** The database holds a request ten seconds longer than its call may take. If the "go" needed more than five seconds, the call is not made, the money goes back, and the person can ask again. So no call begins once its request may count as lost.
 - **The saved answer is locked.** It can hold text read from a picture, which may not reach the database before the person confirms it (S5.5, S3.3). So it is encrypted with a key made from the request ID, which only the phone knows. The database keeps a one-way code of that ID.
 - **Kept:** time, service, model and cost for one year. The request, the phone's session ID and the locked answer for one day. The total stays in the limits row, so deleting old records never frees money.
 - The day starts at midnight UTC. The time is read once, after the lock, and each call remembers the day it counted against. Money given back for a call from yesterday does not make today's limit larger.
+
+## The migration
+`0004_spending.sql` changed several times before it landed. No copy of the database has ever kept an earlier version: on 26 December 2026 `schema_migrations` of `dev` held 0001 to 0003, and `production` was empty. From the day it lands it never changes again.
 
 ## Not covered here
 What each call may cost at most is decided where the call is made, by capping tokens, picture sizes and searches. The credit at Anthropic is one amount for every copy of the site, so the limits of `production` and `dev` together must stay below it.

@@ -235,7 +235,7 @@ describe("asking again (S3.8)", () => {
     expect(await ask({ request })).toEqual({ state: "finished", answer: "One" });
     expect(await ask({ request })).toEqual({ state: "finished", answer: "One" });
     expect(run).toHaveBeenCalledOnce();
-    expect(await spent()).toEqual({ total: 25, today: 25 });
+    expect(await spent()).toEqual({ total: 40, today: 40 }); // the real cost counts, not what the lead guessed
     expect(console.error).not.toHaveBeenCalled();
   });
 
@@ -265,6 +265,39 @@ describe("asking again (S3.8)", () => {
     expect((await first).state).toBe("finished");
     expect(run).toHaveBeenCalledOnce();
     expect(await ask({ request })).toEqual({ state: "finished", answer: "Acme One" });
+  });
+
+  it.each(["the clock that never goes back", "the clock of the day"])("makes no call when the reservation took too long by %s, and gives it back", async (which) => {
+    const request = randomUUID();
+    const [target, start] = which === "the clock of the day" ? [Date, Date.now()] as const : [performance, performance.now()] as const;
+    const clock = vi.spyOn(target as { now: () => number }, "now");
+    const slow: Db = { query: (async (text: string, params?: unknown[]) => {
+      const rows = await db.query(text, params);
+      if (text.includes("begin_paid_call")) clock.mockReturnValue(start + 60_000);
+      return rows;
+    }) as Db["query"] };
+    try {
+      expect(await paidCall(slow, { session: phone, request, service: "closer look", model: "made-up", most: 100, seconds: 1, run })).toEqual({ state: "failed" });
+    } finally {
+      clock.mockRestore();
+    }
+    expect(run).not.toHaveBeenCalled();
+    expect(await spent()).toEqual({ total: 0, today: 0 });
+    expect((await ask({ request })).state).toBe("finished"); // nothing was paid for, so it may be asked again
+  });
+
+  it("counts the real cost of a call that ends after the lead settled it as free", async () => {
+    await limits(100, 100);
+    let answer: (result: { answer: string; cost: number }) => void = () => {};
+    run.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    expect((await ask({ seconds: 0.05 })).state).toBe("failed");
+    await over();
+    await db.query("select finish_paid_call(id, 0) from spending");
+    expect(await spent()).toEqual({ total: 0, today: 0 });
+    answer({ answer: "Very late", cost: 90 });
+    await vi.waitFor(async () => expect(await spent()).toEqual({ total: 90, today: 90 }));
+    expect((await ask()).state).toBe("paused");
+    await expect(db.query("select finish_paid_call(id, 0) from spending")).rejects.toThrow("already known");
   });
 
   it("never gives an answer to another phone, another request or another service", async () => {

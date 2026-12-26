@@ -88,7 +88,8 @@ begin
 end $$;
 
 -- Ends a call. An unknown cost (null) leaves the whole reservation counted. The app gives p_failed, and may do so twice:
--- the first known cost stays. The lead can fill in an unknown cost later without p_failed, which leaves the request as it is.
+-- the first time counts. The lead can fill in an unknown cost later without p_failed, which leaves the request as it is.
+-- If the app still learns the real cost after that, the real one counts.
 create function public.finish_paid_call(p_call bigint, p_cost bigint, p_failed boolean default null, p_answer bytea default null) returns void
 language plpgsql as $$
 declare
@@ -99,11 +100,11 @@ begin
   if s.cost is not null and p_failed is null then
     raise exception 'The cost of call % is already known', p_call;
   end if;
-  if p_cost is not null and s.cost is null then
+  if p_cost is not null and (s.cost is null or exists (select from paid_requests where call_id = p_call and failed is null)) then
     update spending set cost = p_cost where id = p_call;
     update budget set
-      spent_total = spent_total - s.reserved + p_cost,
-      spent_today = spent_today - case when day = s.day then s.reserved - p_cost else 0 end;
+      spent_total = spent_total - coalesce(s.cost, s.reserved) + p_cost,
+      spent_today = spent_today - case when day = s.day then coalesce(s.cost, s.reserved) - p_cost else 0 end;
   end if;
   if p_failed is not null then
     update paid_requests set failed = p_failed, answer = p_answer where call_id = p_call and failed is null;

@@ -23,6 +23,9 @@ type Call<T extends Json> = {
 /** How long a stopped call may still take to answer or fail, and how long one try to write down the end may take, in milliseconds. */
 const GRACE = 2_000;
 const WRITE = 1_500;
+/** The database holds a request this much longer than its call may take, in seconds. So a call may start this late, in milliseconds. */
+const HELD = 10;
+const LATEST = 5_000;
 
 export type Paid<T> = { state: "finished"; answer: T } | { state: "busy" | "paused" | "phone limit" | "failed" | "lost" };
 // "failed": asking again with the same request ID makes a new call, but only once this one has really ended. "lost": nobody knows how it ended, so it is never made again.
@@ -48,9 +51,12 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   if (!Number.isSafeInteger(call.most) || call.most <= 0) throw new Error("A paid call needs a highest cost");
   if (!(call.seconds > 0 && call.seconds <= 300)) throw new Error("A paid call needs a time limit");
   const key = digest("answer", call);
+  // Two clocks: one never goes back, the other also counts the time a stopped server slept.
+  const asked = [performance.now(), Date.now()] as const;
+  const waited = () => Math.max(performance.now() - asked[0], Date.now() - asked[1]);
   const [begun] = await db.query<{ state: "go" | "finished" | "busy" | "lost" | "paused" | "phone limit"; call_id: string; answer: string | null }>(
     "select state, call_id::text, encode(answer, 'base64') as answer from begin_paid_call($1, $2, $3, $4, $5, $6)",
-    [digest("request", call).toString("hex"), call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + 10],
+    [digest("request", call).toString("hex"), call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + HELD],
   );
   if (!begun) throw new Error("The database did not answer the paid call");
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
@@ -61,6 +67,8 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
     await finish(db, id, error instanceof NotCharged ? 0 : null, true, null);
     return { state: "failed" };
   };
+  // Later than this, the request may already count as lost, and the lead may have given its money to another call.
+  if (waited() > LATEST) return failed(new NotCharged("the reservation came too late"));
   const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
     if (!result) return failed(new Error("no answer"));
     const known = Number.isFinite(result.cost) && result.cost >= 0;
