@@ -14,6 +14,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   background: var(--around, #131417);
   overscroll-behavior: none;
 }
@@ -25,6 +26,7 @@ body {
   height: min(874px, 100dvh);
   margin: 0 auto;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   background: #131417;
   font-family: "Klee One", sans-serif;
   touch-action: none;
@@ -46,6 +48,7 @@ body {
   left: 0;
   top: 0;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
 }
 #picture {
   transform-origin: 0 0;
@@ -87,6 +90,7 @@ body {
   font: inherit;
   font-size: 16px;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   cursor: default;
   -webkit-appearance: none;
   appearance: none;
@@ -106,6 +110,7 @@ body {
   height: 1px;
   margin: 0;
   overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
   clip-path: inset(50%);
 }
 #foot {
