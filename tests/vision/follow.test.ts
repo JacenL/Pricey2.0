@@ -378,4 +378,27 @@ describe("following", () => {
     expect(new Set(phones).size).toBe(1);
     expect(phones[0]).toBeDefined();
   });
+
+  it("keeps the numbers of two things of one kind that cross, also when they stand exactly where the other was", () => {
+    for (const sorted of [true, false]) { // the engine gives things that are equally sure from left to right
+      const { follow } = startFollowing();
+      const cups = (step: number) => [seen("Cup", boxAt(0.0625 + 0.125 * step, 0.5, 0.125)), seen("Cup", boxAt(0.9375 - 0.125 * step, 0.5, 0.125))];
+      const at = (step: number, x: number) => follow(sorted ? cups(step).sort((a, b) => a.box.x - b.box.x) : cups(step)).sort((a, b) => Math.abs(a.box.x + a.box.w / 2 - x) - Math.abs(b.box.x + b.box.w / 2 - x))[0]!.id;
+      const first = at(0, 0.0625);
+      for (let step = 1; step < 7; step++) at(step, 0);
+      expect(at(7, 0.9375)).toBe(first);
+    }
+  });
+
+  it("keeps every number when a picture comes twice after the camera moved", () => {
+    for (const pace of [0, 0.005, 0.01, 0.02]) {
+      const { follow } = startFollowing();
+      const row = (step: number) => [0.2, 0.32, 0.44, 0.56].map((x) => seen("Cup", boxAt(x + pace * step, 0.5, 0.1)));
+      for (const step of [0, 1, 2]) follow(row(step));
+      const before = follow(row(3));
+      const again = follow(row(3));
+      expect(ids(again)).toEqual(ids(before));
+      again.forEach(({ box }, i) => expect(Math.abs(box.x - before[i]!.box.x)).toBeLessThan(0.06));
+    }
+  });
 });

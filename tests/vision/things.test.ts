@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNever, isPortable } from "@/vision/kinds";
+import { isNever, isPortable, PERSON } from "@/vision/kinds";
 import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Row } from "@/vision/things";
 import { boxAt, kindOf, row, seen } from "./helpers";
 
@@ -185,6 +185,14 @@ describe("deciding a tap", () => {
   it("takes a thing that has a box without a closer look", () => {
     const cup = seen("Cup", boxAt(0.5, 0.5));
     expect(decide([cup], at)).toBe(cup);
+  });
+
+  it("gives nothing for a toy as large as the dog there, also when a person is there too", () => {
+    const at = { x: 0.5, y: 0.5 };
+    const whole = [seen("Dog", boxAt(0.5, 0.5, 0.3), 0.98), seen("Person", boxAt(0.5, 0.5, 0.26), 0.8)];
+    const toy = (size: number) => [seen("Stuffed Toy", boxAt(0.5, 0.5, size), 0.95)];
+    expect(decide(whole, at, look, toy(0.6))).toBe("nothing");
+    expect(decide(whole, at, look, toy(0.2))).toMatchObject({ kind: kindOf("Stuffed Toy") });
   });
 
   it("always looks closer at something that was too weak for a box of its own", () => {
@@ -417,6 +425,11 @@ describe("deciding a tap", () => {
       expect(source).toMatchObject({ doubt: false });
       expect(source.sure).toBeGreaterThanOrEqual(SHOW);
       expect(isPortable(source.kind)).toBe(true);
+      // And it is clearly smaller than every animal and paper under the finger, in both looks.
+      const inWhole = needsCloserLook(whole, at) ? closer.map((one) => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } })) : [];
+      for (const { kind, sure, box } of [...whole, ...inWhole]) {
+        if (isNever(kind) && kind !== PERSON && sure >= SEEN && holds(box, at)) expect(tapped.box.w * tapped.box.h * 1.4).toBeLessThan(box.w * box.h);
+      }
     }
     // Both happen often enough for this to mean something.
     expect(living).toBeGreaterThan(5000);

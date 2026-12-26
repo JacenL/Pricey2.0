@@ -92,6 +92,8 @@ export function startFollowing() {
    */
   function match(things: Seen[]): Map<Seen, Track> {
     if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
+      const swapped = crossed(things);
+      if (swapped) return swapped;
       return new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
     }
     const base = matchWithShift(things, tracks, NONE);
@@ -118,6 +120,24 @@ export function startFollowing() {
       }
     }
     return best.matched;
+  }
+
+  /**
+   * Things of one kind that cross can stand exactly where the others were, so the picture seems to be the last one again.
+   * Then every track lands on a thing when it moves on as it did. In a picture that really comes twice that cannot be,
+   * unless nothing moves: a row that moves on always leaves one place empty.
+   */
+  function crossed(things: Seen[]): Map<Seen, Track> | undefined {
+    const matched = new Map<Seen, Track>();
+    for (const { track } of latest) {
+      if (!track) continue;
+      const ahead = moved(track.last, track.pace, track.missed + 1);
+      const there = things.filter((thing) => alike(track.kind, thing.kind) && !matched.has(thing) && overlap(ahead, thing.box) >= 0.7)
+        .sort((a, b) => overlap(ahead, b.box) - overlap(ahead, a.box))[0];
+      if (!there) return undefined;
+      matched.set(there, track);
+    }
+    return matched;
   }
 
   function matchBest(things: Seen[], among: Track[]): Map<Seen, Track> {
