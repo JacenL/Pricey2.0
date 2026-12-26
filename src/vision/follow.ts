@@ -13,8 +13,10 @@ type Track = {
   last: Box;
   /** The same, made smooth. This is what people see. */
   shown: Box;
-  /** How far its middle moves from one picture to the next. */
+  /** How far its middle moves from one picture to the next, made smooth. */
   pace: Point;
+  /** The same, between the last two times it was seen. Unknown after one time. */
+  step?: Point;
   missed: number;
   picked: boolean;
 };
@@ -44,11 +46,12 @@ export function startFollowing() {
     const same = alike(track.kind, seen.kind);
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
     const compare = (box: Box) => (same ? overlap(grow(box, 0.5), grow(seen.box, 0.5)) : overlap(box, seen.box));
-    const least = same ? 0.3 : 0.5;
+    // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
+    const least = same ? 0.25 : 0.5;
     const ahead = compare(moved(track.last, track.pace, track.missed + 1));
-    // It may have stopped, also while it was missing. But in a row of the same things that moves, each soon stands
-    // where the next one was, so this only counts for what is left.
-    const back = compare(track.last);
+    // It may just have started to move, or have stopped, also while it was missing. But in a row of the same things
+    // that moves, each soon stands where the next one was, so this only counts for what is left.
+    const back = Math.max(compare(track.last), compare(moved(track.last, track.step ?? track.pace, track.missed + 1)));
     const share = ahead >= least ? 1 + ahead : back >= least ? back : 0;
     return share && same ? 2 + share : share;
   }
@@ -56,7 +59,10 @@ export function startFollowing() {
   function take(track: Track, seen: Seen) {
     const [from, to] = [middle(track.last), middle(seen.box)];
     const steps = track.missed + 1;
-    track.pace = { x: (track.pace.x + (to.x - from.x) / steps) / 2, y: (track.pace.y + (to.y - from.y) / steps) / 2 };
+    const step = { x: (to.x - from.x) / steps, y: (to.y - from.y) / steps };
+    // Seen twice, the difference is all we know. Only from the third time on there is something to smooth.
+    track.pace = track.step ? { x: (track.pace.x + step.x) / 2, y: (track.pace.y + step.y) / 2 } : step;
+    track.step = step;
     // One odd answer does not change what a thing is. A surer one does, and an old one fades.
     const old = track.sure * 0.9;
     if (track.kind === seen.kind) track.sure = Math.max(old, seen.sure);
