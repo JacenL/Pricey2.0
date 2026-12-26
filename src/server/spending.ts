@@ -95,27 +95,46 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
     return { state: "failed" };
   }
   const failed = async (error: unknown): Promise<Paid<T>> => {
-    await finish(db, id, error instanceof NotCharged ? 0 : null, true, null);
+    let notCharged = false;
+    try { notCharged = error instanceof NotCharged; } catch { /* a hostile thrown value counts in full */ }
+    await finish(db, id, notCharged ? 0 : null, true, null);
     return { state: "failed" };
   };
-  const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
-    if (!result) return failed(new Error("no answer"));
+  const finished = async (result: unknown): Promise<Paid<T>> => {
+    const hasFields = (typeof result === "object" && result !== null) || typeof result === "function";
+    // Read each field once, apart from the other, and never touch `result` again.
+    let rawCost: unknown;
+    let costRead = false;
+    if (hasFields) {
+      try {
+        rawCost = (result as { cost: unknown }).cost;
+        costRead = true;
+      } catch { /* unreadable cost counts in full */ }
+    }
     // The answer comes from outside, so the type proves nothing: null would round to zero, and the call would count as free.
-    const cost: unknown = result.cost;
-    const rounded = typeof cost === "number" && cost >= 0 ? Math.ceil(cost) : NaN;
+    const rounded = costRead && typeof rawCost === "number" && rawCost >= 0 ? Math.ceil(rawCost) : NaN;
     const known = Number.isSafeInteger(rounded);
     if (!known || rounded > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
-    let { answer } = result;
+
     let saved: string | null = null;
-    try {
-      const text = JSON.stringify(answer);
-      saved = lock(key, text);
-      answer = JSON.parse(text) as T; // so the first answer is exactly what asking again gives
-    } catch {
-      console.error(`The answer of paid call ${id} could not be saved`); // it is paid for, so the person still gets it
+    let outcome: Paid<T> = { state: "lost" };
+    if (hasFields) {
+      try {
+        const rawAnswer = (result as { answer: unknown }).answer;
+        const text = JSON.stringify(rawAnswer);
+        if (text === undefined) throw new Error("not JSON");
+        saved = lock(key, text);
+        outcome = { state: "finished", answer: JSON.parse(text) as T }; // so the first answer is exactly what asking again gives
+      } catch {
+        saved = null;
+        outcome = { state: "lost" };
+        console.error(`The answer of paid call ${id} could not be saved`);
+      }
+    } else {
+      console.error(`The answer of paid call ${id} could not be saved`);
     }
     await finish(db, id, known ? rounded || 0 : null, false, saved);
-    return { state: "finished", answer };
+    return outcome;
   };
 
   // Stopping a call does not prove that it ended. Until it does, it may still have been paid for, so nothing is written

@@ -495,7 +495,7 @@ describe("when a call goes wrong", () => {
   it("counts a call in full when the service answers with something unreadable", async () => {
     run.mockResolvedValueOnce(undefined as unknown as { answer: string; cost: number });
     const request = randomUUID();
-    expect((await ask({ request })).state).toBe("failed");
+    expect((await ask({ request })).state).toBe("lost");
     expect(await spent()).toEqual({ total: 100, today: 100 });
   });
 
@@ -582,9 +582,9 @@ describe("when a call goes wrong", () => {
     expect(await spent()).toEqual({ total: 100, today: 100 });
   });
 
-  it.each([["nothing", undefined], ["a number too large to write down", 1n]])("still gives an answer that cannot be saved (%s), and counts its real cost", async (_, answer) => {
+  it.each([["nothing", undefined], ["a number too large to write down", 1n]])("returns lost for an answer that cannot be saved (%s), and counts its real cost", async (_, answer) => {
     run.mockResolvedValue({ answer: answer as unknown as string, cost: 40 });
-    expect(await ask()).toEqual({ state: "finished", answer });
+    expect(await ask()).toEqual({ state: "lost" });
     expect(await spent()).toEqual({ total: 40, today: 40 });
   });
 
@@ -828,4 +828,213 @@ describe("when a call goes wrong", () => {
 
     expect(Math.min(stats.begins, stats.lateBegins, stats.undos, stats.finishes, stats.notCharged, stats.fails, stats.neverEnds, stats.midnights)).toBeGreaterThan(20);
   }, 180_000); // GitHub asks a real Postgres, which takes several times as long
+});
+
+describe("round 6: nothing returned or thrown stops settlement", () => {
+  const over = () => db.query("update paid_requests set busy_until = clock_timestamp() - interval '1 second'");
+  const row = async () => (await db.query<{ failed: boolean | null; has_answer: boolean; cost: number | null }>("select failed, answer is not null as has_answer, cost::int from paid_requests join spending on spending.id = paid_requests.call_id"))[0]!;
+
+  type ReturnCase = {
+    name: string;
+    result: () => unknown;
+    first: { state: "finished"; answer: unknown } | { state: "lost" };
+    saved: boolean;
+    total: number;
+    cost: number | null;
+  };
+
+  const cases: ReturnCase[] = [
+    {
+      name: "cost getter throws, valid answer",
+      result: () => Object.defineProperty({ answer: "One" }, "cost", { get() { throw new Error("bad cost"); } }),
+      first: { state: "finished", answer: "One" },
+      saved: true,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "answer getter throws, valid cost",
+      result: () => Object.defineProperty({ cost: 40 }, "answer", { get() { throw new Error("bad answer"); } }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "both cost and answer getters throw",
+      result: () => Object.defineProperties({}, {
+        cost: { get() { throw new Error("bad cost"); } },
+        answer: { get() { throw new Error("bad answer"); } },
+      }),
+      first: { state: "lost" },
+      saved: false,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "circular answer object, valid cost",
+      result: () => {
+        const circular: Record<string, unknown> = { name: "loop" };
+        circular.self = circular;
+        return { answer: circular, cost: 40 };
+      },
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "BigInt answer, valid cost",
+      result: () => ({ answer: 1n, cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "toJSON throws, valid cost",
+      result: () => ({ answer: { toJSON() { throw new Error("bad json"); } }, cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "undefined answer, valid cost",
+      result: () => ({ answer: undefined, cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "function answer, valid cost",
+      result: () => ({ answer: () => "nope", cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "Symbol answer, valid cost",
+      result: () => ({ answer: Symbol("nope"), cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "toJSON returns undefined, valid cost",
+      result: () => ({ answer: { toJSON() { return undefined; } }, cost: 40 }),
+      first: { state: "lost" },
+      saved: false,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "nothing returned at all (undefined)",
+      result: () => undefined,
+      first: { state: "lost" },
+      saved: false,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "null returned",
+      result: () => null,
+      first: { state: "lost" },
+      saved: false,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "non-object primitive returned",
+      result: () => "hello",
+      first: { state: "lost" },
+      saved: false,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "cost getter returns unusable string, valid answer",
+      result: () => Object.defineProperty({ answer: "One" }, "cost", { get() { return "5"; } }),
+      first: { state: "finished", answer: "One" },
+      saved: true,
+      total: 100,
+      cost: null,
+    },
+    {
+      name: "valid answer normalized by JSON",
+      result: () => ({ answer: { on: new Date(0), left: undefined, size: NaN, name: "One" }, cost: 40 }),
+      first: { state: "finished", answer: { on: "1970-01-01T00:00:00.000Z", size: null, name: "One" } },
+      saved: true,
+      total: 40,
+      cost: 40,
+    },
+    {
+      name: "valid answer transformed by toJSON",
+      result: () => ({ answer: { toJSON() { return { clean: true }; } }, cost: 40 }),
+      first: { state: "finished", answer: { clean: true } },
+      saved: true,
+      total: 40,
+      cost: 40,
+    },
+  ];
+
+  it.each(cases)("$name", async ({ result, first, saved, total, cost }) => {
+    const request = randomUUID();
+    run.mockImplementationOnce(async () => result() as { answer: string; cost: number });
+    const firstCall = await ask({ request });
+    expect(firstCall).toStrictEqual(first);
+    const immediateRetry = await ask({ request });
+    expect(immediateRetry).toStrictEqual(first);
+    await over();
+    const lateRetry = await ask({ request });
+    expect(lateRetry).toStrictEqual(first);
+    expect(await row()).toEqual({ failed: false, has_answer: saved, cost });
+    expect(await spent()).toEqual({ total, today: total });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("reads answer and cost exactly once each and never touches the returned object again", async () => {
+    const request = randomUUID();
+    const reads: PropertyKey[] = [];
+    const proxy = new Proxy({ answer: "One", cost: 40 }, {
+      get(target, prop) {
+        reads.push(prop);
+        return Reflect.get(target, prop);
+      },
+    });
+    run.mockImplementationOnce(async () => proxy);
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(reads.filter((prop) => prop === "cost")).toHaveLength(1);
+    expect(reads.filter((prop) => prop === "answer")).toHaveLength(1);
+    // Promise resolution probes "then"; nothing else may be read from the returned object.
+    expect(reads.filter((prop) => prop !== "cost" && prop !== "answer" && prop !== "then")).toEqual([]);
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    await over();
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  const thrownCases: Array<[string, () => unknown]> = [
+    ["null", () => null],
+    ["undefined", () => undefined],
+    ["a string", () => "boom"],
+    ["a Proxy whose getPrototypeOf throws", () => new Proxy({}, { getPrototypeOf() { throw new Error("hostile"); } })],
+  ];
+
+  it.each(thrownCases)("settles a failing run that throws %s like any other failure", async (_, makeError) => {
+    const request = randomUUID();
+    run.mockImplementationOnce(async () => { throw makeError(); });
+    expect(await ask({ request })).toEqual({ state: "failed" });
+    expect(await row()).toEqual({ failed: true, has_answer: false, cost: null });
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    // After a failed call, a retry starts a new call.
+    run.mockResolvedValueOnce({ answer: "Recovered", cost: 40 });
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "Recovered" });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(await spent()).toEqual({ total: 140, today: 140 });
+  });
 });
