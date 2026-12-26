@@ -114,7 +114,8 @@
     const loops = {};
     PHOTO.things.forEach((t, i) => {
       const { points, over } = goAround(t.shape, 40 + i * 9, t.begin);
-      loops[t.id] = { points, over, line: P.makeLine(points), loose: spring(1, 17, 0.42), drawn: 0, fade: 0, press: 0, at: 0, pluck: 0, wave: 0, drawAt: null };
+      const long = points.reduce((sum, { p }, k) => (k ? sum + Math.hypot(p[0] - points[k - 1].p[0], p[1] - points[k - 1].p[1]) : 0), 0);
+      loops[t.id] = { points, over, long, line: P.makeLine(points), loose: spring(1, 17, 0.42), drawn: 0, fade: 0, press: 0, at: 0, pluck: 0, wave: 0, drawAt: null };
     });
     const ring = P.makeLine(Array.from({ length: 121 }, (_, i) => {
       const a = -2.3 + (i / 114) * Math.PI * 2;
@@ -538,7 +539,7 @@
         }
       }
       // The line is plucked where the finger is nearest, and pulls tight.
-      Object.assign(loop, { drawn: 1, fade: 1, at: nearest, pluck: 7 + Math.random() * 3, wave: 0 });
+      Object.assign(loop, { drawn: 1, fade: 1, at: nearest, pluck: 5 + Math.random() * 2, wave: 0 });
       loop.loose.to = 0.1;
       mode = thing.versions ? "checking" : "price";
       const frame = frameOn(id, false);
@@ -557,7 +558,7 @@
       // It drops out of the line edge first, away from the finger, and never twice in the same way.
       const off = at ? clamp((at[0] - ax) / 60, -1, 1) : chance();
       const side = Math.abs(off) > 0.15 ? -Math.sign(off) : Math.sign(chance() || 1);
-      const push = side * (190 + Math.random() * 130) + clamp((width / 2 - ax) * 1.5, -260, 260);
+      const push = side * (110 + Math.random() * 110) + clamp((width / 2 - ax) * 1.2, -170, 170);
       for (const b of [hole, low]) {
         b.py -= 1250 * STEP;
         b.px -= push * (b === low ? 1.5 : 1) * STEP;
@@ -974,7 +975,7 @@
       minis.forEach((m, i) => {
         const a = add(add(p.o, p.Y, y * p.s), [1, 0, 0], 0);
         // They hang from the twine behind the tag, so they go where its lower edge goes.
-        const x = a[0] + (mode === "hello" ? [-54, 0, 54][i] : clamp(width - 58 - 100 - a[0], -40, 60) + i * 50) + Math.max(0, m.long.v) * Math.sin(m.swing);
+        const x = a[0] + (mode === "hello" ? [-54, 0, 54][i] : width - 151 - hole.x + i * 50) + Math.max(0, m.long.v) * Math.sin(m.swing);
         const top = a[1] + m.long.v * Math.cos(m.swing);
         const vx = clamp((x - m.x) / dt, -1500, 1500);
         const pushed = m.x ? clamp((vx - m.vx) / dt, -9000, 9000) : 0;
@@ -1230,11 +1231,11 @@
           const loop = loops[id];
           if (loop.fade < 0.01 || loop.drawn <= 0) continue;
           // Pulled tight, the two loose ends are gone and the line closes where they crossed.
-          const cut = clamp(1 - loop.loose.v, 0, 1) * loop.over * 0.5;
+          const cut = clamp(1 - loop.loose.v, 0, 1) * loop.over * 0.34;
           P.drawLine(loop.line, {
-            cam: camera, out: 3, loose: loop.loose.v, wide: 3.1 + loop.press * 1.1, alpha: loop.fade,
+            cam: camera, out: 3, loose: loop.loose.v, wide: 2.5 + loop.press * 0.8, alpha: loop.fade,
             from: cut, to: Math.min(smooth(loop.drawn), 1 - cut), whole: clamp(1.1 - loop.loose.v, 0, 1),
-            pluck: [loop.at, calm ? 0 : loop.pluck, loop.wave, 60],
+            pluck: [loop.at, calm ? 0 : loop.pluck, loop.wave, clamp((loop.long * f.k) / 15, 12, 70)],
           });
         }
         if (lens.r.v > 1) {

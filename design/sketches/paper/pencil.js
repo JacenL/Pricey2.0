@@ -100,17 +100,30 @@
     });
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // The soft edge first, then the full middle.
-    for (const [grow, force] of [[1, 0.6], [0.84, 1]]) {
+    const pass = (line, wide, force) => {
       for (let i = 0; i < n; i += 2) {
-        const c = Math.round(255 * force * press);
+        const c = Math.round(255 * Math.min(1, force(i) * press));
         ctx.strokeStyle = `rgb(${c},${Math.round((time(at + (long * i) / n) * c) / 255)},${Math.round((blue * c) / 255)})`;
-        ctx.lineWidth = w * grow * (1 + 0.035 * Math.sin(i * 0.21 + wave[2]));
+        ctx.lineWidth = wide * (1 + 0.03 * Math.sin(i * 0.21 + wave[2]));
         ctx.beginPath();
-        ctx.moveTo(bent[i][0], bent[i][1]);
-        for (let k = i + 1; k <= Math.min(n, i + 2); k++) ctx.lineTo(bent[k][0], bent[k][1]);
+        ctx.moveTo(line[i][0], line[i][1]);
+        for (let k = i + 1; k <= Math.min(n, i + 2); k++) ctx.lineTo(line[k][0], line[k][1]);
         ctx.stroke();
       }
+    };
+    pass(bent, w, () => 0.62);
+    if (w < 6) return pass(bent, w * 0.72, () => 0.96);
+    // A wide stroke is filled with several fine ones beside each other, so it has a direction, as graphite does.
+    pass(bent, w * 0.86, () => 0.84);
+    const lines = Math.round(w / 1.5);
+    for (let l = 0; l < lines; l++) {
+      const off = ((l + 0.5) / lines - 0.5) * w * 0.86 + (random() - 0.5) * 0.5;
+      const force = 0.86 + random() * 0.14, beat = random() * 6;
+      pass(bent.map(([x, y], i) => {
+        const a = bent[Math.max(0, i - 1)], b = bent[Math.min(n, i + 1)];
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [x - ((b[1] - a[1]) / d) * off, y + ((b[0] - a[0]) / d) * off];
+      }), w / lines * 0.8, (i) => force + 0.05 * Math.sin(i * 0.13 + beat));
     }
   }
 

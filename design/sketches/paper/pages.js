@@ -106,7 +106,7 @@
       items: [
         text(144, 40, "Tap a thing,\nsee its price", { tag: "h1", bold: true, leading: 45, fit: true }),
         text(224, 16.5, "Point your camera at something to find out what it costs today.", { leading: 21.5 }),
-        text(279, 16.5, "For passengers, never for the driver.", { bold: true }),
+        text(279, 16.5, "For passengers, never for the driver.", { bold: true, fit: true }),
         text(312, 16.5, "When your phone isn’t sure what you tapped, it may send a picture of it to Claude, with anything showing on its screen.", { leading: 21.5 }),
         { tag: "button", bold: true, stub: true, x: W / 2, y: 481, size: 25, text: "Turn on the camera", act: "start", centre: true },
       ],
@@ -123,22 +123,22 @@
       const items = [];
       if (range) {
         items.push(
-          { tag: "p", say: `${thing.price} to ${thing.to}`, price: thing.price, x: LEFT, y: 104, high: 74, width: 214, at: from, long: 0.17, after: { size: 26, bold: true, text: "to", gap: 12, at: from + 0.17, long: 0.02 } },
-          { price: thing.to, x: LEFT, y: 194, high: 74, width: 214, at: from + 0.18, long: 0.16, seed: 11, silent: true },
+          { tag: "p", say: `${thing.price} to ${thing.to}`, price: thing.price, x: LEFT, y: 103, high: 73, width: 214, at: from, long: 0.17, after: { size: 26, bold: true, text: "to", gap: 12, at: from + 0.17, long: 0.02 } },
+          { price: thing.to, x: LEFT, y: 198, high: 73, width: 214, at: from + 0.18, long: 0.16, seed: 11, silent: true },
         );
       } else {
         items.push({ tag: "p", price: thing.price, x: LEFT, y: 106, high: 128, at: from, long: 0.27 });
       }
       if (thing.versions) {
-        items.push(text(302, 23, thing.name, { tag: "h2", bold: true, fit: true, at: end + 0.05, long: 0.22 }));
-        items.push(text(326, 17, thing.picked ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
+        items.push(text(306, 23, thing.name, { tag: "h2", bold: true, fit: true, at: end + 0.05, long: 0.22 }));
+        items.push(text(329, 17, thing.picked ? "Used, with this storage" : thing.depends, { at: end + 0.27, long: 0.2 }));
         const at = end + 0.45;
-        items.push({ line: `M${LEFT} 351 L${RIGHT} 350`, w: 1.6, at, long: 0.2, seed: 5 });
+        items.push({ line: `M${LEFT} 353 L${RIGHT} 352`, w: 1.6, at, long: 0.2, seed: 5 });
         thing.versions.forEach(([label], i) => {
           const x = LEFT + 36 + i * 96;
           const on = thing.picked === i;
-          items.push({ line: `M${x} ${on ? 340 : 344} L${x} ${on ? 361 : 357}`, w: on ? 6 : 2, at: on ? 0 : at + 0.05 + i * 0.07, long: 0.04, seed: i, accent: on });
-          items.push({ tag: "button", bold: true, accent: true, pressed: on, x, y: 380, size: 17, text: label, centre: true, act: `version:${i}`, reach: [90, 56], at: at + 0.08 + i * 0.07, long: 0.07 });
+          items.push({ line: `M${x} ${on ? 342 : 346} L${x} ${on ? 363 : 359}`, w: on ? 6 : 2, at: on ? 0 : at + 0.05 + i * 0.07, long: 0.04, seed: i, accent: on });
+          items.push({ tag: "button", bold: true, accent: true, pressed: on, x, y: 382, size: 17, text: label, centre: true, act: `version:${i}`, reach: [90, 56], at: at + 0.08 + i * 0.07, long: 0.07 });
         });
         items.push(link(415, 17.5, "Details", "details", { at: at + 0.34, long: 0.1 }));
       } else {
@@ -148,7 +148,7 @@
         items.push(text(329, 18, thing.kind, { at: end + 0.42, long: 0.08 }));
         items.push(link(401, 19, "Details", "details", { at: end + 0.56, long: 0.12 }));
       }
-      return { face: 78, items, speak: `${thing.price}${range ? ` to ${thing.to}` : ""}. ${thing.name}. ${thing.versions && !thing.picked ? thing.depends : thing.kind}` };
+      return { face: 75, items, speak: `${thing.price}${range ? ` to ${thing.to}` : ""}. ${thing.name}. ${thing.versions && !thing.picked ? thing.depends : thing.kind}` };
     },
     details: (thing) => {
       const items = [text(90, 22, thing.full, { tag: "h2", bold: true, leading: 28 })];

@@ -16,7 +16,7 @@ The first theme, Snow:
 | Name | Hex | Use |
 | --- | --- | --- |
 | Paper | `#F3F6FA` | The tag |
-| Graphite | `#22262E` | What the pencil writes |
+| Graphite | `#1B1F27` | What the pencil writes |
 | Cobalt | `#1F4C9E` | The blue pencil: one underline, words you can tap. Also the dyed stub |
 | Sky wall | `#B9CADD` | The wall on the first visit |
 | White | `#FFFFFF` | Outlines on the picture, one ply of the twine |

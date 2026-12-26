@@ -10,7 +10,7 @@
       shade: "#8FA5C4", // the sheet where the light does not reach it
       fibre: "#8EA3BF", // the few dark fibres in it
       core: "#FFFFFF", // the cut edge, and the torn one
-      pencil: "#22262E",
+      pencil: "#1B1F27",
       accent: "#1F4C9E", // the second pencil: words to tap, one underline
       stub: "#1F4C9E", // the dyed part you tear off
       stubPencil: "#FFFFFF",
@@ -21,7 +21,7 @@
     {
       id: "night",
       name: "Night",
-      paper: "#25272B",
+      paper: "#2A2D32",
       shade: "#08090B",
       fibre: "#6C7078",
       core: "#7C8089",

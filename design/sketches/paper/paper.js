@@ -33,7 +33,7 @@
   float edge(vec2 p) {
     float top = uForm.y - p.y;
     float bottom = p.y - uForm.z;
-    float r = uForm.w * .16;
+    float r = uForm.w * .11;
     if (uTorn.x > .5) top += rag(p.x);
     if (uTorn.y > .5) bottom -= rag(p.x);
     float side = abs(p.x) - uForm.x;
@@ -77,7 +77,8 @@
     float gx = texture(uFibre, (p + vec2(.55, 0.)) / ${GRAIN}.).g - fibre.g;
     float gy = texture(uFibre, (p + vec2(0., .55)) / ${GRAIN}.).g - fibre.g;
     float near = clamp(1.4 - px, 0., 1.);
-    n = normalize(n + vec3(gx, gy, 0.) * -.42 * near);
+    vec3 calm = n;
+    n = normalize(n + vec3(gx, gy, 0.) * -.30 * near);
     float lit = 1. + (dot(n, LIGHT) - LIGHT.z) * .95;
 
     if (uLayer > .5) { // the cut edge, seen beside the sheet
@@ -88,8 +89,8 @@
 
     vec3 paper = mix(uPaper, uStub, stub);
     vec3 dark = mix(uShade, uStub * .35, stub);
-    paper *= 1. + (fibre.b - .5) * .05;
-    paper = mix(paper, uFleck, smoothstep(.62, .95, fibre.r * fibre.g * 1.5) * .0);
+    paper *= 1. + (fibre.b - .5) * .035 + (fibre.g - .5) * .03 * near;
+    paper = mix(paper, uFleck, smoothstep(.70, .86, texture(uFibre, p.yx / 260. + .37).g) * .22 * near * (1. - stub));
     // A paper ring around the hole, glued on, and the burr that the punch left.
     float ring = hole - uHole.z;
     vec2 toward = normalize(vec2(p.x, p.y - uHole.x) + 1e-4);
@@ -120,8 +121,8 @@
         float eye = uMood.w > .5 ? glad : (uFace.w < .22 ? shut : open);
         best = min(best, eye);
       }
-      vec2 m = f - vec2(0., 8.4);
-      float mouth = uMood.z > .5 ? abs(oval(m - vec2(0., 1.4), vec2(2.3, 2.7))) - .75 : arc(m + vec2(0., 4.6), 6.4 + uMood.w * .4, .85, .62 + uMood.w * .3);
+      vec2 m = f - vec2(0., 9.4);
+      float mouth = uMood.z > .5 ? abs(oval(m - vec2(0., 1.4), vec2(2.5, 3.))) - .8 : arc(m + vec2(0., 5.4), 7.6 + uMood.w * .4, 1., .68 + uMood.w * .28);
       best = min(best, mouth);
       float s = px / uFace.z;
       float ink = clamp(.5 - best / max(s, .5), 0., 1.);
@@ -129,18 +130,18 @@
     }
 
     // Graphite holds on to the high spots of the sheet: solid where the pencil pressed, grainy at the edge.
-    float tooth = fibre.r;
-    float held = smoothstep(.0, .30, now - tooth * .62 + .08);
-    held = mix(now, held, near) * (1. - .16 * tooth * near);
+    float tooth = smoothstep(.24, .80, fibre.r);
+    float held = smoothstep(-.10, .13, now - .10 - .72 * tooth);
+    held = mix(now, held, near) * (.90 + .10 * now);
     vec3 pencil = mix(mix(uPencil, uAccent, blue), uStubPencil, stub);
     // It shines a little when the sheet turns through the light. Not at rest, so it never costs contrast.
-    float shine = pow(clamp(dot(n, normalize(LIGHT + vec3(0., 0., 1.))) , 0., 1.), 30.);
+    float shine = pow(clamp(dot(normalize(mix(calm, n, .25)), normalize(LIGHT + vec3(0., 0., 1.))) , 0., 1.), 30.);
     float still = pow(clamp(normalize(LIGHT + vec3(0., 0., 1.)).z, 0., 1.), 30.);
-    pencil += vec3(.62, .66, .72) * clamp((shine - still) * 1.5, 0., .42) * (1. - stub) * (1. - blue);
+    pencil += vec3(.62, .66, .72) * clamp((shine - still - .06) * 1.6, 0., .42) * (1. - stub) * (1. - blue);
 
     vec3 c = mix(dark, paper, clamp(lit, 0., 1.));
     c += max(lit - 1., 0.) * vec3(.35);
-    c = mix(c, pencil * mix(1., clamp(lit, .4, 1.), .5), held);
+    c = mix(c, pencil * mix(1., clamp(lit, .5, 1.), .35), held);
     // Where it was torn, the undyed middle of the sheet shows.
     float torn = uTorn.x > .5 ? smoothstep(3.2, .4, p.y - uForm.y - rag(p.x) + rough(p.x * 1.3) * 1.4) : 0.;
     torn = max(torn, uTorn.y > .5 ? smoothstep(2.2, .2, uForm.z + rag(p.x) - p.y + rough(p.x * 1.1 + 9.) * 1.2) : 0.);
@@ -224,11 +225,11 @@
     if (vPart < uSpan.x || vPart > uSpan.y) discard;
     float off = abs(vAcross);
     if (uSoft > .5) { float a = (1. - smoothstep(.0, 1., off)) * uAlpha; color = vec4(0., 0., 0., a); return; }
-    float grain = texture(uFibre, vec2(vLong, vAcross * uWide * .5) / 118.).r;
-    float press = .86 + .14 * sin(vLong * .031) * sin(vLong * .0117 + 2.);
+    float grain = texture(uFibre, vec2(vLong, vAcross * uWide * .5) / 200.).r;
+    float press = .93 + .13 * sin(vLong * .031) * sin(vLong * .0117 + 2.);
     float ends = mix(smoothstep(0., .016, vPart - uSpan.x) * smoothstep(0., .02, uSpan.y - vPart), 1., uWhole);
-    float a = 1. - smoothstep(.45, 1., off / mix(.55, 1., ends));
-    a = smoothstep(0., .5, a * press - grain * .5 + .06) * mix(.5, 1., ends) * uAlpha;
+    float a = 1. - smoothstep(.35, 1.05, off / mix(.55, 1., ends));
+    a = smoothstep(-.10, .16, a * press * mix(.75, 1., ends) - .10 - .74 * smoothstep(.24, .80, grain)) * uAlpha;
     color = vec4(uColor * a, a);
   }`;
 
