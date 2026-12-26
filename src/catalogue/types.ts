@@ -120,10 +120,11 @@ export function versionInput(category: Category) {
 
 const cents = z.int().positive();
 
-/** The site behind a link: "m.example.com" and "example.com" are one, and so are "a.co.uk" and "www.a.co.uk". When in doubt, one. */
+/** The site behind a link: "m.example.com" and "example.com" are one, and so are "a.co.uk" and "www.a.co.uk". An ending that is not in the list counts as one site. The database has the same list. */
+const doubleEnding = /\.(?:(?:co|org|ac|gov)\.uk|(?:com|net|org)\.au|(?:co|ne|or|ac)\.jp|co\.(?:nz|kr|in|za|il|id|th)|com\.(?:br|mx|cn|sg|hk|tw|tr|ar|co|my|ph|vn))$/;
 function siteOf(link: string): string {
   const parts = URL.canParse(link) ? new URL(link).hostname.split(".") : [];
-  return parts.slice(/\.(co|com|org|net|gov|edu|ac|or|ne)\.[a-z]{2}$/.test(`.${parts.join(".")}`) ? -3 : -2).join(".");
+  return parts.slice(doubleEnding.test(`.${parts.join(".")}`) ? -3 : -2).join(".");
 }
 
 /** S5.2 and "typical used price" in SPEC.md. `today` is a date such as 2026-12-25. */

@@ -33,11 +33,11 @@ describe("priceInput (S5.2)", () => {
 describe("price guides", () => {
   const guides = (sourceUrl: string, other: string) => problems({ basis: "guides", evidenceCount: 2, highCents: 36_000, sourceUrl, moreSourceUrls: [other] });
 
-  it.each([["https://example.com/a", "https://www.example.com/b"], ["https://example.com/", "https://m.example.com/"], ["https://a.example.co.uk/", "https://b.example.co.uk/"], ["https://abc.de/phones", "https://www.abc.de/phones"]])("counts %s and %s as one", (a, b) => {
+  it.each([["https://example.com/a", "https://www.example.com/b"], ["https://example.com/", "https://m.example.com/"], ["https://a.example.co.uk/", "https://b.example.co.uk/"], ["https://abc.de/phones", "https://www.abc.de/phones"], ["https://ne.de/quote", "https://www.ne.de/quote"], ["https://co.com/", "https://shop.co.com/"], ["https://org.io/", "https://www.org.io/"], ["https://a.com.xx/", "https://b.com.xx/"]])("counts %s and %s as one", (a, b) => {
     expect(guides(a, b)).toContain("evidenceCount");
   });
 
-  it.each([["https://example.com/", "https://example.org/"], ["https://one.co.uk/", "https://two.co.uk/"], ["https://abc.de/", "https://xyz.de/"], ["https://a.com.au/", "https://b.com.au/"]])("counts %s and %s as two", (a, b) => {
+  it.each([["https://example.com/", "https://example.org/"], ["https://one.co.uk/", "https://two.co.uk/"], ["https://abc.de/", "https://xyz.de/"], ["https://a.com.au/", "https://b.com.au/"], ["https://a.ne.jp/", "https://b.ne.jp/"], ["https://ne.de/", "https://xyz.de/"]])("counts %s and %s as two", (a, b) => {
     expect(guides(a, b)).toEqual([]);
   });
 

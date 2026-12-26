@@ -14,7 +14,7 @@ begin
   k := lower(replace(replace(k, 'Œ', 'oe'), 'œ', 'oe'));
   k := translate(k, U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''); -- one kind of hyphen and apostrophe
   k := replace(regexp_replace(k, '(?<=[0-9])\s*''\s*(?=[0-9])', ' ', 'g'), '''', ''); -- "1'07" is "1 07", and "Levi's" is "Levis"
-  k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- dots count only inside a number
+  k := regexp_replace(k, '[(),:!]|(?<![0-9])\.|\.(?![0-9])', ' ', 'g'); -- a space each; dots count only inside a number
   -- Inside a word a hyphen says nothing, but beside a space it may belong to the name: "Model O- 4K" is not "Model O 4K".
   k := regexp_replace(k, '\s*-\s+|\s+-', '~', 'g');
   k := regexp_replace(k, '([0-9])[-\s]+(?=[0-9])', '\1_', 'g');
@@ -70,7 +70,7 @@ $$;
 create function public.source_site(url text) returns text
 language sql immutable strict parallel safe as $$
   select substring(lower(split_part(url, '/', 3)) from
-    '([^.]+\.(co|com|org|net|gov|edu|ac|or|ne)\.[a-z]{2}|[^.]+\.[^.]+)$')
+    '([^.]+\.(?:(?:co|org|ac|gov)\.uk|(?:com|net|org)\.au|(?:co|ne|or|ac)\.jp|co\.(?:nz|kr|in|za|il|id|th)|com\.(?:br|mx|cn|sg|hk|tw|tr|ar|co|my|ph|vn))|[^.]+\.[^.]+)$')
 $$;
 
 create function public.source_site_count(urls text[]) returns integer
