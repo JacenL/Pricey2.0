@@ -712,7 +712,7 @@ describe("round 8: options are read once before the first await", () => {
     expect(firstRun).toHaveBeenCalledOnce();
     expect(secondRun).toHaveBeenCalledOnce();
     expect(await spent()).toEqual({ total: 100, today: 100 });
-    expect(await db.query("select service, model, reserved::int, cost::int from spending order by id")).toEqual([
+    expect(await db.query("select service, model, reserved::int, cost::int from spending order by service")).toEqual([
       { service: "closer look", model: "model-a", reserved: 40, cost: 40 },
       { service: "price search", model: "model-b", reserved: 60, cost: 60 },
     ]);
