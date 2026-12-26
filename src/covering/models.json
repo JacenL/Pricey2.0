@@ -1,0 +1,14 @@
+{
+  "yunet": {
+    "file": "yunet-2026may.onnx",
+    "source": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx",
+    "bytes": 229738,
+    "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"
+  },
+  "plate": {
+    "file": "plate-small-8bit.onnx",
+    "source": "https://huggingface.co/tinylens/license-plate-detector-small/resolve/1b6f82f3be16c1fa1214576807721202275357e7/onnx/model_quantized.onnx",
+    "bytes": 7104569,
+    "sha256": "ff35cd3fc3373a4e93f02e7b352830befceaa20629c1718dca0bf3fb3039b9a2"
+  }
+}
