@@ -63,6 +63,31 @@ describe("following", () => {
     expect(ids(follow([cup(5)]))).toEqual(first);
   });
 
+  // Shares of the picture per frame, for a watch that is 0.1 wide.
+  const speeds = Array.from({ length: 11 }, (_, i) => i / 100);
+  it.each([1, 2, 3].flatMap((gap) => speeds.map((speed) => [speed, gap] as const)))("keeps the number of a watch that moves %s per frame, was seen twice, and is missing in %i", (speed, gap) => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0.7, 0.7]] as const) {
+      const { follow } = startFollowing();
+      const from = dx < 0 ? 0.8 : 0.2;
+      const at = (frame: number) => seen("Watch", boxAt(from + dx * speed * frame, 0.2 + dy * speed * frame, 0.1));
+      const first = ids(follow([at(0)]));
+      expect(ids(follow([at(1)]))).toEqual(first);
+      for (let i = 0; i < gap; i++) follow([]);
+      expect(ids(follow([at(2 + gap)]))).toEqual(first);
+    }
+  });
+
+  it.each([1, 2, 3])("keeps the number of a watch that lay still, then moves, and is missing in %i", (gap) => {
+    for (const speed of speeds) {
+      const { follow } = startFollowing();
+      const at = (moves: number) => seen("Watch", boxAt(0.2 + speed * moves, 0.5, 0.1));
+      const first = ids(follow([at(0)]));
+      for (const moves of [0, 0, 0, 1]) expect(ids(follow([at(moves)]))).toEqual(first);
+      for (let i = 0; i < gap; i++) follow([]);
+      expect(ids(follow([at(2 + gap)]))).toEqual(first);
+    }
+  });
+
   it("does not mix up a row of the same things when the camera moves along it", () => {
     const { follow } = startFollowing();
     const row = (step: number) => [0.05, 0.2, 0.35].map((x) => seen("Cup", boxAt(x + step, 0.5, 0.1)));
