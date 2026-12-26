@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startFollowing } from "@/vision/follow";
+import { middle } from "@/vision/things";
 import { boxAt, seen } from "./helpers";
 
 const ids = (things: { id: number }[]) => things.map(({ id }) => id);
@@ -61,6 +62,42 @@ describe("following", () => {
     for (let step = 1; step <= 5; step++) expect(ids(follow([cup(step)]))).toEqual(first);
     for (let i = 0; i < 3; i++) follow([]);
     expect(ids(follow([cup(5)]))).toEqual(first);
+  });
+
+  it("moves the box of a missing thing on at its real speed, also after two sightings", () => {
+    const { follow } = startFollowing();
+    for (const x of [0.2, 0.28]) follow([seen("Watch", boxAt(x, 0.5, 0.1))]);
+    expect(follow([])[0]!.box.x + 0.05).toBeCloseTo(0.36);
+  });
+
+  it("numbers the tapped things as the look at the same picture does, before and after it, in thousands of made-up pictures", () => {
+    let seed = 3;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    let numbered = 0;
+    for (let film = 0; film < 500; film++) {
+      const { follow, idOf } = startFollowing();
+      // A row of things that move together, about as far as they are apart.
+      const kinds = Array.from({ length: 4 }, () => (random() < 0.8 ? "Cup" : "Watch"));
+      const by = (random() - 0.5) * 0.3;
+      for (let frame = 0; frame < 6; frame++) {
+        const picture = kinds.map((kind, i) => seen(kind, boxAt(0.3 + i * 0.13 + frame * by + random() * 0.03, 0.5, 0.1), 0.32 + random() * 0.6)).filter(() => random() < 0.8);
+        const tap = () => picture.map((one) => idOf({ ...one, doubt: random() < 0.5 }, picture));
+        const before = random() < 0.5 ? tap() : undefined;
+        const shown = ids(follow(picture));
+        const after = tap();
+        numbered += after.length;
+        expect(new Set(after).size).toBe(after.length);
+        if (before) expect(after).toEqual(before);
+        // Whatever has a box and is in the picture has the number of its tap. The others are missing for a moment.
+        const things = follow(picture);
+        expect(tap()).toEqual(after);
+        for (const [i, id] of after.entries()) {
+          const box = things.find((thing) => thing.id === id)?.box;
+          if (shown.includes(id) && box) expect(Math.abs(box.x + box.w / 2 - middle(picture[i]!.box).x)).toBeLessThan(0.1);
+        }
+      }
+    }
+    expect(numbered).toBeGreaterThan(5000);
   });
 
   // Shares of the picture per frame, for a watch that is 0.1 wide.

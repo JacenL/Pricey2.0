@@ -76,6 +76,8 @@ describe("settle", () => {
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6, ["Dog", 0.4])])[0]!.doubt).toBe(true);
     const two = settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.4)]);
     expect(two).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: true }, { kind: kindOf("Dog"), doubt: false }]);
+    // A faint one is no reason to doubt.
+    expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.2)], FAINT)).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: false }]);
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.4, ["Dog", 0.6])])[0]).toMatchObject({ kind: kindOf("Dog"), doubt: false });
   });
 });
@@ -248,6 +250,35 @@ describe("deciding a tap", () => {
     expect(decide([seen("Person", boxAt(0.5, 0.5, 0.9))], at, look, two("Watch", "Ring", 0.35))).toBe("nothing");
   });
 
+  it("holds from the model's own answers on, where things lie on each other in almost one place", () => {
+    let seed = 5;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const names = ["Person", "Dog", "Notepaper", "Watch", "Book", "Laptop", "Chair", "Car"] as const;
+    const any = () => names[Math.floor(random() * names.length)]!;
+    const scene = () => Array.from({ length: 2 + Math.floor(random() * 4) }, () => {
+      const also = (["Person", "Dog", "Notepaper"] as const)[Math.floor(random() * 3)]!;
+      return row(any(), clip(boxAt(0.4 + random() * 0.2, 0.4 + random() * 0.2, random() < 0.7 ? 0.35 + random() * 0.1 : 0.9)), 0.15 + random() * 0.8, [also, 0.02 + random() * 0.5]);
+    });
+    const sureOf = (score: number) => 1 / (1 + Math.exp(-score));
+    const protects = (rows: Row[]) => rows.some(({ never, box: [, x, y, w, h] }) => sureOf(never.score) >= SEEN && holds(boxAt(x, y, w, h), at));
+    let [there, won] = [0, 0];
+    for (let i = 0; i < 20_000; i++) {
+      const [whole, closer] = [scene(), scene()];
+      const [first, second] = [settle(whole, FAINT), settle(closer, FAINT)];
+      const again = needsCloserLook(first, at);
+      if (!protects(whole) && !(again && protects(closer))) continue;
+      there += 1;
+      const tapped = again ? decide(first, at, look, second) : decide(first, at);
+      if (typeof tapped === "string") continue;
+      won += 1;
+      expect(isPortable(tapped.kind)).toBe(true);
+      expect(tapped.doubt).toBe(false);
+      expect(tapped.sure).toBeGreaterThanOrEqual(SHOW);
+    }
+    expect(there).toBeGreaterThan(5000);
+    expect(won).toBeGreaterThan(300);
+  });
+
   it("gives the same answer whatever the order of the model's answers", () => {
     let seed = 11;
     const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -270,6 +301,13 @@ describe("deciding a tap", () => {
       expect(answer(whole2, closer2)).toEqual(answer(whole, closer));
       // Also without `settle`, which sorts.
       expect(decide(raw(whole2), at, look, raw(closer2))).toEqual(decide(raw(whole), at, look, raw(closer)));
+    }
+  });
+
+  it("does not send the laptop for the edge of something that may be a dog, whichever is surer", () => {
+    for (const sure of [0.8, 0.95]) {
+      const all = settle([row("Laptop", boxAt(0.5, 0.5, 1)), row("Dog", boxAt(0.55, 0.5, 0.4), sure), row("Stuffed Toy", boxAt(0.5, 0.5, 0.4), 0.85)], FAINT);
+      expect(decide(all, { x: 0.32, y: 0.5 })).toMatchObject({ kind: kindOf("Stuffed Toy"), doubt: true });
     }
   });
 
