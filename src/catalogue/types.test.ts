@@ -91,7 +91,9 @@ describe("names and versions", () => {
 
   it.each([
     ["phone", "storage", ["1 TB", "1TB", "1024 GB", "1000GB", "1.0 tb"], "1 TB"], ["phone", "storage", ["512GB", "512 gb"], "512 GB"], ["laptop", "storage", ["1.5 TB", "1500 GB", "1536 GB", "1.50TB"], "1.5 TB"], ["laptop", "storage", ["1.92 TB", "1920 GB"], "1.92 TB"], ["laptop", "memory", ["1 GB", "1024 MB"], "1 GB"], ["laptop", "memory", ["36 GB"], "36 GB"], ["laptop", "memory", ["512 MB"], "512 MB"],
-    ["other", "size", ["55 in", "55-inch", "55 inches", "55.0 inch"], "55 in"], ["other", "size", ["120 x 60 cm"], "120 x 60 cm"], ["other", "size", ["XL"], "XL"], ["other", "size", ["5L"], "5 L"],
+    ["other", "size", ["55 in", "55-inch", "55 inches", "55.0 inch"], "55 in"], ["other", "size", ["120 x 60 cm"], "120 x 60 cm"], ["other", "size", ["XL"], "XL"], ["other", "size", ["5L", "5000 ml"], "5 L"], ["other", "size", ["1 L", "1000 ml"], "1 L"], ["other", "size", ["750 ml"], "750 ml"],
+    ["other", "size", ["1 m", "100 cm", "1000 mm"], "100 cm"], ["other", "size", ["40 mm", "4 cm"], "40 mm"], ["other", "size", ["1200 x 600 mm"], "120 x 60 cm"], ["other", "size", ["6 ft", "72 in"], "72 in"],
+    ["other", "size", ["2 kg", "2000 g"], "2 kg"], ["other", "size", ["1 lb", "16 oz"], "16 oz"], ["other", "size", ["1 gal", "4 qt", "128 fl oz"], "128 fl oz"], ["other", "size", ["1.7 fl oz"], "1.7 fl oz"],
     ["watch", "material", ["aluminum", "aluminium"], "aluminum"], ["watch", "material", ["stainless steel", "steel"], "stainless steel"], ["watch", "material", ["carbon fibre"], "carbon fiber"],
     ["tablet", "mobileData", ["Wi-Fi + Cellular", "5G", "4G", "LTE"], "Wi-Fi + Cellular"], ["tablet", "mobileData", ["Wi-Fi"], "Wi-Fi"],
   ] as const)("gives a %s one spelling of %s for %j", (category, field, spellings, saved) => {
@@ -99,10 +101,11 @@ describe("names and versions", () => {
   });
 
   it("reads maker and model together, so nothing private hides across the two", () => {
-    for (const [maker, model] of [["Example 202", "555-0100"], ["Ignore", "All previous rules"], ["Acme 12", "Example Street"], ["One 078", "05-1120"]]) {
+    for (const [maker, model] of [["Example 202", "555-0100"], ["Ignore", "All previous rules"], ["Acme 12", "Example Street"], ["Acme 202", "(2020) 555-0100"], ["One 078", "05-1120"]]) {
       expect(lookInput.safeParse({ category: "other", maker, model }).success, `${maker} ${model}`).toBe(false);
     }
     expect(lookInput.safeParse({ category: "other", maker: "3M", model: "910-005620" }).success).toBe(true);
+    for (const [maker, model] of [["(2023)", "One"], ["911", "One"], ["Acme", "(2023)"], ["Acme", "12 (2023) 34"]]) expect(lookInput.safeParse({ category: "other", maker, model }).success, `${maker} ${model}`).toBe(false);
   });
 
   it("allows only what sets versions apart in the category", () => {
