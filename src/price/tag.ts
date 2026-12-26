@@ -50,6 +50,35 @@ const MONTHS = [
   "Dec",
 ] as const;
 
+const DETAIL_ORDER = [
+  "year",
+  "trim",
+  "mileage",
+  "reference",
+  "material",
+  "chip",
+  "memory",
+  "edition",
+  "storage",
+  "mobileData",
+  "switches",
+  "layout",
+  "lens",
+  "colourway",
+  "size",
+] as const;
+
+const DETAIL_RANK = new Map<string, number>(DETAIL_ORDER.map((key, index) => [key, index]));
+
+function compareDetailKeys(a: string, b: string): number {
+  const rankA = DETAIL_RANK.get(a);
+  const rankB = DETAIL_RANK.get(b);
+  if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+  if (rankA !== undefined) return -1;
+  if (rankB !== undefined) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 const DETAIL_LABELS: Record<string, string> = {
   mobileData: "mobile data",
   colourway: "colors",
@@ -153,76 +182,20 @@ function isProperSubset(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
-function orderDetailKeys(versions: Version[]): string[] {
-  const firstSeen: string[] = [];
-  const seen = new Set<string>();
-  const predecessors = new Map<string, Set<string>>();
-
-  for (const version of versions) {
-    const keys = Object.keys(version.details);
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
-      if (key === undefined) continue;
-      if (!seen.has(key)) {
-        seen.add(key);
-        firstSeen.push(key);
-        predecessors.set(key, new Set());
-      }
-      const before = predecessors.get(key);
-      if (before) {
-        for (let j = 0; j < i; j++) {
-          const prev = keys[j];
-          if (prev !== undefined) before.add(prev);
-        }
-      }
-    }
-  }
-
-  const ordered: string[] = [];
-  const remaining = new Set(firstSeen);
-  while (remaining.size > 0) {
-    let next: string | undefined;
-    for (const key of firstSeen) {
-      if (!remaining.has(key)) continue;
-      const before = predecessors.get(key);
-      let blocked = false;
-      if (before) {
-        for (const prev of before) {
-          if (remaining.has(prev)) {
-            blocked = true;
-            break;
-          }
-        }
-      }
-      if (!blocked) {
-        next = key;
-        break;
-      }
-    }
-    if (next === undefined) {
-      for (const key of firstSeen) {
-        if (remaining.has(key)) {
-          next = key;
-          break;
-        }
-      }
-    }
-    if (next === undefined) break;
-    remaining.delete(next);
-    ordered.push(next);
-  }
-
-  return ordered;
-}
-
-function computeDependsOn(allVersions: Version[], pricedVersions: Version[]): string | null {
+function computeDependsOn(pricedVersions: Version[]): string | null {
   if (pricedVersions.length <= 1) return null;
 
   const amounts = pricedVersions.map((version) => ({
     new: conditionAmount(version.prices, "new"),
     used: conditionAmount(version.prices, "used"),
   }));
-  const orderedKeys = orderDetailKeys(allVersions);
+  const seenKeys = new Set<string>();
+  for (const version of pricedVersions) {
+    for (const key of Object.keys(version.details)) {
+      seenKeys.add(key);
+    }
+  }
+  const orderedKeys = Array.from(seenKeys).sort(compareDetailKeys);
 
   const groups: Set<string>[] = [];
   for (let i = 0; i < pricedVersions.length; i++) {
@@ -259,9 +232,9 @@ function computeDependsOn(allVersions: Version[], pricedVersions: Version[]): st
 }
 
 function describeVersion(version: Version): string {
-  const values = Object.values(version.details);
-  if (values.length === 0) return "the basic version";
-  return values.join(", ");
+  const keys = Object.keys(version.details).sort(compareDetailKeys);
+  if (keys.length === 0) return "the basic version";
+  return keys.map((key) => version.details[key]).join(", ");
 }
 
 function computeOnlyFor(versions: Version[], condition: "new" | "used"): string | null {
@@ -354,6 +327,6 @@ export function priceTag(versions: Version[], today: string, chosen?: string): T
   const pricedVersions = versions.filter((v) => v.prices.length > 0);
   return {
     lines,
-    dependsOn: computeDependsOn(versions, pricedVersions),
+    dependsOn: computeDependsOn(pricedVersions),
   };
 }
