@@ -104,6 +104,7 @@ def main(source, target, weights):
             needed = pieces(words)
             if needed > most:
                 raise Refused(f"the line is too long: it needs {needed} of the model's {most} pieces of text. Write shorter words")
+            # Also for an item that has numbers: only this shows that they still fit its words (tasks/T-022.md).
             numbers = fingerprint(words)
             saved = item.get("nameFingerprint")
             item["words"] = words

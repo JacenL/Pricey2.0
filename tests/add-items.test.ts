@@ -1598,6 +1598,28 @@ describe("one wrong part refuses the whole item", () => {
     }
   });
 
+  it("refuses only the item at which the database fails, whichever question it was, and always gives a report", async () => {
+    const file = [goodItem({ pictures: [picture(0)] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)] })];
+    let asked = 0;
+    const counting: WritingDb = { query: ((text: string, params?: unknown[]) => { asked += 1; return db.query(text, params); }) as WritingDb["query"], together: db.together };
+    await addItems(counting, file, TODAY);
+    for (let failing = 1; failing <= asked; failing++) {
+      await db.query("truncate looks restart identity cascade");
+      let count = 0;
+      const flaky: WritingDb = { query: ((text: string, params?: unknown[]) => { count += 1; return count === failing ? Promise.reject(new Error("the connection was lost")) : db.query(text, params); }) as WritingDb["query"], together: db.together };
+      const report = await addItems(flaky, file, TODAY);
+      const saved = await db.query("select model from looks order by id");
+      expect(saved.length, `question ${failing}`).toBeGreaterThanOrEqual(1);
+      expect([...report.refused, ...report.recognition].join(" ")).toContain("the connection was lost");
+    }
+  });
+
+  it("lists every wrong field of one entry, not only the first five", async () => {
+    const report = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [{}] }] })], TODAY);
+    const line = report.refused.find((entry) => entry.includes("price:"))!;
+    for (const field of ["condition", "lowCents", "highCents", "basis", "evidenceCount", "sourceUrl", "sourceName", "pricedOn"]) expect(line).toContain(field);
+  });
+
   it("saves all twins of an item or none", async () => {
     // The twin stands in the same file and is refused before anything is saved, so the item is refused too.
     const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });

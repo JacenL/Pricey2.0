@@ -95,9 +95,11 @@ async function runGuarded(db: WritingDb, state: unknown[], hash: string, steps: 
   }
 }
 
-/** Everything that is wrong, at most five things, each with the name of its field. */
+/** Everything that is wrong, each with the name of its field. No entry has more fields than this, only a list in one can. */
+const SHOWN_ISSUES = 40;
 function issues(error: z.ZodError): string {
-  const lines = error.issues.slice(0, 5).map(({ path, message }) => (path.length ? `${path.join(".")} ${message}` : message));
+  const lines = error.issues.slice(0, SHOWN_ISSUES).map(({ path, message }) => (path.length ? `${path.join(".")} ${message}` : message));
+  if (error.issues.length > SHOWN_ISSUES) lines.push(`and ${error.issues.length - SHOWN_ISSUES} more`);
   return withoutAddress(lines.join(", ") || "is not valid");
 }
 
@@ -565,21 +567,31 @@ const nameKeyOf = async (db: WritingDb, maker: string, model: string) => Object.
 async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof readItem>[]): Promise<FileNames> {
   const file: FileNames = { all: new Set(), bad: new Set() };
   const needs: { key: string; twins: string[] }[] = [];
-  for (const [index, { item, whole, refused }] of reads.entries()) {
-    const raw = (input as ({ maker?: unknown; model?: unknown } | null)[])[index];
-    // Only names that could be saved: the database would refuse the whole question for some characters.
-    const name = lookInput.safeParse({ category: "other", maker: raw?.maker, model: raw?.model });
-    if (!name.success) continue;
-    const key = await nameKeyOf(db, name.data.maker, name.data.model);
+  const twice = (keys: string[]) => new Set(keys).size < keys.length;
+  async function readName({ maker, model }: LookInput, { item, whole, refused }: ReturnType<typeof readItem>) {
+    const key = await nameKeyOf(db, maker, model);
     file.all.add(key);
-    if (!item || whole || refused.length > 0 || item.wrongPictures.length > 0) { file.bad.add(key); continue; }
+    file.bad.add(key); // until everything about it is known to be right
+    if (!item || whole || refused.length > 0 || item.wrongPictures.length > 0) return;
     const versions = [];
     for (const { json } of item.versions) versions.push(await versionKeyOf(db, json));
     const twins = [];
     for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !(await findLook(db, maker, model)) });
-    const twice = (keys: string[]) => new Set(keys).size < keys.length;
-    if (twice(versions) || twice([key, ...twins.map((twin) => twin.key)])) file.bad.add(key);
+    if (twice(versions) || twice([key, ...twins.map((twin) => twin.key)])) return;
+    file.bad.delete(key);
     needs.push({ key, twins: twins.filter((twin) => twin.open).map((twin) => twin.key) });
+  }
+  for (const [index, read] of reads.entries()) {
+    const raw = (input as ({ maker?: unknown; model?: unknown } | null)[])[index];
+    // Only names that could be saved: the database would refuse the whole question for some characters.
+    const name = lookInput.safeParse({ category: "other", maker: raw?.maker, model: raw?.model });
+    if (!name.success) continue;
+    try {
+      await readName(name.data, read);
+    } catch (error) {
+      // The database failed at this one item. It is refused, and the next one goes on.
+      reads[index] = { whole: `${read.item?.label ?? rawName(raw, index)}: ${errorText(error)}.`, refused: read.refused };
+    }
   }
   for (let before = -1; before < file.bad.size;) {
     before = file.bad.size;
