@@ -19,7 +19,10 @@ if [ "$checks" != success ] || [ "$review" != success ]; then
   exit 1
 fi
 files=$(git -c core.quotePath=off diff --no-renames --name-only "origin/next...$commit")
-dir="$(mktemp -d)/land"
+# Beside the workspaces, because agents stay in the orca folder.
+copies="$(cd "$(git rev-parse --show-toplevel)/.." && pwd)/.copies"
+mkdir -p "$copies"
+dir="$(mktemp -d "$copies/land-XXXXXX")/land"
 git worktree add -q --detach "$dir" origin/next
 trap 'git worktree remove --force "$dir"' EXIT
 git -C "$dir" merge -q --no-ff -m "Land $branch" "$commit"
