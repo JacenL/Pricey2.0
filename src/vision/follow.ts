@@ -1,5 +1,5 @@
 import { alike, categoryOf, isBig, isNever } from "./kinds";
-import { believed, clip, grow, holds, middle, overlap, samePlace, SHOW, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
+import { believed, clip, grow, holds, isShown, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
@@ -81,7 +81,7 @@ export function startFollowing() {
         return track.missed <= GAP && holds(WHOLE, middle(track.shown)) && !never.some((other) => samePlace(other, { kind: track.kind, box: track.shown }));
       });
       for (const thing of things) {
-        if (matched.has(thing) || thing.sure < SHOW) continue;
+        if (matched.has(thing) || !isShown(thing)) continue;
         tracks.push({ id: next++, kind: thing.kind, sure: thing.sure, last: thing.box, shown: thing.box, pace: { x: 0, y: 0 }, missed: 0, picked: false });
       }
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.

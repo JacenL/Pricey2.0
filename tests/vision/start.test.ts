@@ -80,6 +80,19 @@ describe("startVision", () => {
     expect(sent()[0]).toMatchObject({ frame: { width: 2000, height: 1500 } });
   });
 
+  it.each(["stopped", "crashed"])("copies no more pictures once it has %s", async (how) => {
+    const vision = await start();
+    const mine = picture();
+    const waiting = [vision.look(mine), vision.look(mine), vision.tap(mine, { x: 0.5, y: 0.5 })].map((job) => expect(job).rejects.toThrow(how));
+    await settled();
+    expect(createImageBitmap).toHaveBeenCalledTimes(1);
+    if (how === "stopped") vision.stop();
+    else worker.onerror!({ message: "crashed" });
+    await Promise.all(waiting);
+    await expect(vision.look(mine)).rejects.toThrow(how);
+    expect(createImageBitmap).toHaveBeenCalledTimes(1);
+  });
+
   it("ends everything that waits when it is stopped", async () => {
     const vision = await start();
     const waiting = [vision.look(picture()), vision.tap(picture(), { x: 0.5, y: 0.5 })].map((job) => expect(job).rejects.toThrow("stopped"));

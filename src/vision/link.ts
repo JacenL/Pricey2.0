@@ -55,6 +55,8 @@ export async function startLink(onBytes: (bytes: number) => void) {
     clearTimeout(quiet);
     return {
       started,
+      /** Why it stopped, if it did. */
+      stopped: () => stopped,
       /** Hands the picture over: it cannot be used here afterwards. */
       send<T>(job: Job, frame: ImageBitmap) {
         const late = setTimeout(() => stop("the models stopped answering"), PICTURE_LIMIT);

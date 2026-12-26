@@ -51,6 +51,31 @@ describe("looking and tapping", () => {
     expect(eyes.asked).not.toContain("print");
   });
 
+  it.each([
+    ["a doubtful watch on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Watch", boxAt(0.5, 0.5), 0.8, ["Person", 0.4])]],
+    ["a doubtful toy on a dog", [row("Dog", boxAt(0.5, 0.5, 0.6)), row("Stuffed Toy", boxAt(0.5, 0.5, 0.3), 0.6, ["Dog", 0.4])]],
+    ["a weak watch on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Watch", boxAt(0.5, 0.5), 0.35)]],
+    ["a weak hat on a cat", [row("Cat", boxAt(0.5, 0.5, 0.6)), row("Hat", boxAt(0.5, 0.5), 0.35)]],
+    ["a weak chair behind a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Chair", boxAt(0.5, 0.5, 0.5), 0.35)]],
+    ["a weak sign on a person", [row("Person", boxAt(0.5, 0.5, 0.8)), row("Traffic Sign", boxAt(0.5, 0.5), 0.35)]],
+  ] as const)("does not ask about %s, which has no box", async (_, scene) => {
+    const eyes = eyesOn([...scene]);
+    expect(await eyes.look(camera)).toEqual([]);
+    expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "nothing" });
+    expect(eyes.asked).not.toContain("print");
+  });
+
+  it("still finds what a person wears or holds: by its box, or in the closer look when the first one was weak", async () => {
+    const person = row("Person", boxAt(0.5, 0.5, 0.8));
+    for (const sure of [0.45, 0.9]) {
+      const eyes = eyesOn([person, row("Watch", boxAt(0.5, 0.5), sure)]);
+      const [shown] = await eyes.look(camera);
+      expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toMatchObject({ result: sure > 0.5 ? "item" : "ask", thing: { id: shown!.id } });
+    }
+    const weak = eyesOn([person, row("Watch", boxAt(0.5, 0.5), 0.35)], [row("Watch", boxAt(0.5, 0.5), 0.8)]);
+    expect(await weak.tap(camera, { x: 0.5, y: 0.5 })).toMatchObject({ result: "item", thing: { category: "watch" } });
+  });
+
   it("always asks before a picture of a bank card or a table is sent", async () => {
     // What the real model said about a made-up bank card.
     const card = row("Traffic Sign", boxAt(0.5, 0.5, 0.45), 0.8);

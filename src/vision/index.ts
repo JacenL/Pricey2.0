@@ -31,10 +31,14 @@ export async function startVision(onProgress: (bytes: number) => void) {
     link.stop("the models give wrong answers on this device");
     throw new Error("the models give wrong answers on this device");
   }
-  // The models take one job at a time.
+  // The models take one job at a time. Nothing is copied for a job that can no longer run.
   let last: Promise<unknown> = Promise.resolve();
   function inTurn<T>(job: () => Promise<T>): Promise<T> {
-    const mine = last.then(job);
+    const mine = last.then(() => {
+      const stopped = link.stopped();
+      if (stopped) throw stopped;
+      return job();
+    });
     last = mine.catch(() => {});
     return mine;
   }

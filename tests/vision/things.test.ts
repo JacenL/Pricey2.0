@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { around, believed, clip, decide, inPixels, overlap, readRows, settle, under, WHOLE, withRoom } from "@/vision/things";
+import { isNever } from "@/vision/kinds";
+import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Seen } from "@/vision/things";
 import { boxAt, kindOf, row, seen } from "./helpers";
 
 describe("boxes", () => {
@@ -134,6 +135,9 @@ describe("deciding a tap", () => {
 
   it("asks to move closer for something faint, or something that does not fit in the closer look", () => {
     expect(decide([], at, look, [seen("Cup", boxAt(0.5, 0.5), 0.2)])).toBe("closer");
+    // Real pictures are full of barely visible "people". They do not count next to something surer.
+    expect(decide([], at, look, [seen("Cup", boxAt(0.5, 0.5), 0.28), seen("Person", boxAt(0.5, 0.5, 0.3), 0.16)])).toBe("closer");
+    expect(decide([], at, look, [seen("Cup", boxAt(0.5, 0.5), 0.16), seen("Person", boxAt(0.5, 0.5, 0.3), 0.28)])).toBe("nothing");
     expect(decide([seen("Picture/Frame", boxAt(0.5, 0.5, 0.5), 0.17)], at, look, [])).toBe("closer");
     expect(decide([], at, look, [seen("Cup", { x: 0, y: 0.2, w: 0.7, h: 0.5 })])).toBe("closer");
   });
@@ -168,6 +172,53 @@ describe("deciding a tap", () => {
       expect(unclear.kind).toBe(fridge.kind);
       expect(believed(unclear)).toBeNull();
     }
+  });
+
+  it("asks about the big thing, not about a weak guess on it, when a person is there too", () => {
+    const chair = seen("Chair", boxAt(0.5, 0.5, 0.5), 0.8);
+    const person = seen("Person", boxAt(0.5, 0.5, 0.8));
+    for (const guess of [seen("Necklace", boxAt(0.5, 0.5), 0.35), seen("Necklace", boxAt(0.5, 0.5), 0.8, true)]) {
+      expect(decide([person, chair], at, look, [guess])).toMatchObject({ kind: chair.kind, doubt: true });
+      expect(decide([chair], at, look, [guess, person])).toBe("nothing");
+    }
+  });
+
+  it("gives nothing when a weak chair turns out to be a weak cat, or a faint person has something weak beside it", () => {
+    expect(decide([seen("Chair", boxAt(0.5, 0.5, 0.5), 0.35)], at, look, [seen("Cat", boxAt(0.5, 0.5), 0.45)])).toBe("nothing");
+    const beside = (sure: number) => seen("Cup", { x: 0.28, y: 0.4, w: 0.2, h: 0.2 }, sure);
+    const person = seen("Person", boxAt(0.5, 0.5), 0.28);
+    expect(decide([], at, look, [person, beside(0.35)])).toBe("nothing");
+    expect(decide([person], at, look, [beside(0.35)])).toBe("nothing");
+    expect(decide([], at, look, [person, beside(0.8)])).toMatchObject({ kind: kindOf("Cup") });
+  });
+
+  it("never lets a weak or doubtful guess win over a surer person, animal or paper, in thousands of made-up scenes", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const names = ["Person", "Dog", "Notepaper", "Watch", "Cell Phone", "Traffic Sign", "Desk", "Chair", "Car"] as const;
+    const scene = (least: number) => Array.from({ length: 1 + Math.floor(random() * 4) }, () => {
+      const name = names[Math.floor(random() * names.length)]!;
+      const box = clip(boxAt(0.3 + random() * 0.4, 0.3 + random() * 0.4, 0.05 + random() * 0.9, 0.05 + random() * 0.9));
+      return seen(name, box, least + random() * (1 - least), !isNever(kindOf(name)) && random() < 0.3);
+    });
+    const surest = (all: Seen[], spot: typeof at) => all.filter(({ box, sure }) => sure >= SEEN && holds(box, spot)).sort((a, b) => b.sure - a.sure)[0];
+    let [living, won] = [0, 0];
+    for (let i = 0; i < 20_000; i++) {
+      const [whole, closer] = [scene(FAINT), scene(FAINT)];
+      const tapped = needsCloserLook(whole, at) ? decide(whole, at, look, closer) : decide(whole, at);
+      const [first, second] = [surest(whole, at), needsCloserLook(whole, at) ? surest(closer, at) : undefined];
+      if (![first, second].some((one) => one && isNever(one.kind))) continue;
+      living += 1;
+      if (typeof tapped === "string") continue;
+      won += 1;
+      // The thing as its own look saw it, because `decide` adds doubt of its own.
+      const source = [...whole, ...closer].find(({ kind, sure }) => kind === tapped.kind && sure === tapped.sure)!;
+      expect(source).toMatchObject({ doubt: false });
+      expect(source.sure).toBeGreaterThanOrEqual(SHOW);
+    }
+    // Both happen often enough for this to mean something.
+    expect(living).toBeGreaterThan(5000);
+    expect(won).toBeGreaterThan(500);
   });
 
   it("does not believe a weak or doubtful kind", () => {
