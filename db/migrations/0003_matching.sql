@@ -7,6 +7,15 @@ create table name_fingerprints_models_1 (
   numbers vector(512) not null check (abs(vector_norm(numbers) - 1) < 0.001)
 );
 
+-- After a new name the old fingerprint would describe something else. Without one the look is not known until it is made again.
+create function public.forget_name_fingerprint() returns trigger language plpgsql as $$
+begin
+  delete from public.name_fingerprints_models_1 where look_id = new.id;
+  return null;
+end $$;
+create trigger forget_name_fingerprint after update of category, maker, model on looks for each row
+  when ((old.category, old.maker, old.model) is distinct from (new.category, new.maker, new.model)) execute function public.forget_name_fingerprint();
+
 -- Every tap reads all fingerprints. Kept inside the row, that takes one step instead of two for each.
 alter table fingerprints_models_1 alter column numbers set storage plain;
 alter table name_fingerprints_models_1 alter column numbers set storage plain;
