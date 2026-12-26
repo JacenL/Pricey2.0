@@ -21,6 +21,9 @@ Every paid call goes through `paidCall` in `src/server/spending.ts`. The limits 
 - **Kept:** time, service, model and cost for one year. The request, the phone's session ID and the locked answer for one day. The total stays in the limits row, so deleting old records never frees money.
 - The day starts at midnight UTC. The time is read once, after the lock, and each call remembers the day it counted against. Money given back for a call from yesterday does not make today's limit larger.
 
+## What run may return
+`run` is our own code (T-009, T-010). It must give back plain data that it has built itself: an answer that JSON can hold and a cost as a number, never an object of the SDK or anything with getters. The guards here are a second line of defence for mistakes in that code, such as a missing cost or no answer. Code that tries to trick this function on purpose is not something it protects against, because such code could also call the service directly.
+
 ## The migration
 `0004_spending.sql` changed several times before it landed. No copy of the database has ever kept an earlier version: on 26 December 2026 `schema_migrations` of `dev` held 0001 to 0003, and `production` was empty. From the day it lands it never changes again.
 

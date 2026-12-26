@@ -1038,3 +1038,41 @@ describe("round 6: nothing returned or thrown stops settlement", () => {
     expect(await spent()).toEqual({ total: 140, today: 140 });
   });
 });
+
+describe("round 7: result.then is not read a second time", () => {
+  it("settles a result whose then throws on the second read", async () => {
+    const request = randomUUID();
+    let thenReads = 0;
+    const tricky = {
+      answer: "One",
+      cost: 40,
+      get then() {
+        if (++thenReads >= 2) throw new Error("second then read");
+        return undefined;
+      },
+    };
+    run.mockImplementationOnce(() => Promise.resolve(tricky) as unknown as Promise<{ answer: string; cost: number }>);
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+
+  it("settles a result whose then becomes a function on the second read", async () => {
+    const request = randomUUID();
+    let thenReads = 0;
+    const tricky = {
+      answer: "One",
+      cost: 40,
+      get then() {
+        if (++thenReads >= 2) return () => {};
+        return undefined;
+      },
+    };
+    run.mockImplementationOnce(() => Promise.resolve(tricky) as unknown as Promise<{ answer: string; cost: number }>);
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(await ask({ request })).toStrictEqual({ state: "finished", answer: "One" });
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+});

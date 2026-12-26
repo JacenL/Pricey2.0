@@ -141,7 +141,13 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   // down: the same request is "busy", then "lost". A late answer or error is written down when it comes.
   const limit = Math.ceil(call.seconds * 1_000);
   const signal = AbortSignal.timeout(limit);
-  const outcome = (async () => call.run(signal))().then((result) => () => finished(result), (error: unknown) => () => failed(error));
+  let started: Promise<unknown>;
+  try {
+    started = Promise.resolve(call.run(signal));
+  } catch (error: unknown) {
+    started = Promise.reject(error);
+  }
+  const outcome = started.then((result) => () => finished(result), (error: unknown) => () => failed(error));
   const writeDown = await within(outcome, limit + GRACE);
   if (writeDown) return writeDown();
   call.later(outcome.then((late) => late()));
