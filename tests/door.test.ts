@@ -46,12 +46,21 @@ const wrong = async (address: string, times: number) => {
 };
 /** Fast tries: the slow password check is tested once, not a hundred times. */
 const start = async (address: string) => (await db.query<{ try_id: string | null; blocked: number | null; must_wait: boolean }>("select try_id::text, blocked_seconds as blocked, must_wait from begin_password_try($1)", [address]))[0]!;
-const finish = async (id: string, isWrong: boolean) => (await db.query<{ finished: boolean }>("select finish_password_try($1, $2) as finished", [id, isWrong]))[0]!.finished;
+const finish = async (id: string, isWrong: boolean) => (await db.query<{ finished: boolean }>("select finish_password_try($1, $2, (select version from door)) as finished", [id, isWrong]))[0]!.finished;
 const begin = async (address: string) => {
   const row = await start(address);
   expect(row.must_wait).toBe(false);
   if (row.try_id) expect(await finish(row.try_id, true)).toBe(true);
   return row.blocked;
+};
+
+/** Runs a step in the database, with v as the current version, and fails when that reads all of password_tries. */
+const withoutFullScan = async (step: string, on = db) => {
+  const scans = "select coalesce(sum(seq_scan), 0)::int from pg_stat_xact_user_tables where relname = 'password_tries'";
+  await on.query(`do $$ declare before int := (${scans}); v uuid := (select version from door); begin
+    ${step};
+    if (${scans}) <> before then raise exception 'the whole table was read'; end if;
+  end $$`);
 };
 
 describe("passwords", () => {
@@ -330,13 +339,7 @@ describe("tries (S6.2)", () => {
     await db.query("insert into password_tries (address, tried_at, wrong) select 'old-' || n, statement_timestamp() - interval '25 hours', true from generate_series(1, 400) n");
     await db.query("insert into password_tries (address, tried_at) select 'left-' || n, statement_timestamp() - interval '1 minute' from generate_series(1, 200) n");
     await db.query("analyze password_tries");
-    const scans = "select coalesce(sum(seq_scan), 0)::int from pg_stat_xact_user_tables where relname = 'password_tries'";
-    const call = async (what: string) => {
-      await db.query(`do $$ declare before int := (${scans}); v uuid := (select version from door); begin
-        perform ${what};
-        if (${scans}) <> before then raise exception 'the whole table was read'; end if;
-      end $$`);
-    };
+    const call = (what: string) => withoutFullScan(`perform ${what}`);
     await call("check_session(v)");
     expect(await tries()).toBe(20_200);
     await call("check_session(v)");
@@ -350,6 +353,25 @@ describe("tries (S6.2)", () => {
     await db.query("insert into password_tries (address) select 'many-' || n from generate_series(1, 20000) n");
     await db.query("analyze password_tries");
     await call("begin_password_try('a third')");
+  });
+
+  it("clears a flood of old tries in small steps, also when the database still expects them to be there", async () => {
+    // A new database, because one that has answered this before may reuse an older and better plan.
+    const own = await testDb();
+    const add = (name: string, hours: number, times: number) => own.query("insert into password_tries (address, tried_at, wrong) select $1::text || n, statement_timestamp() - make_interval(hours => $2::int), true from generate_series(1, $3::int) n", [name, hours, times]);
+    const left = async () => (await own.query<{ n: number }>("select count(*)::int as n from password_tries"))[0]!.n;
+    const call = (what: string, times = 1) => withoutFullScan(`for i in 1..${times} loop perform ${what}; end loop`, own);
+    await own.query("select set_password($1)", [hash]);
+    await add("old-", 25, 9_000);
+    await add("fresh-", 22, 1_000);
+    await own.query("analyze password_tries");
+    await call("check_session(v)");
+    expect(await left()).toBe(9_500);
+    await call("check_session(v)", 17);
+    expect(await left()).toBe(1_000);
+    await call("check_session(v)", 3);
+    await call("begin_password_try('new')");
+    expect(await left()).toBe(1_001);
   });
 
   it("makes the next try wait for a slow answer to the tenth, also when that one is just about to run out", async () => {
@@ -369,6 +391,13 @@ describe("tries (S6.2)", () => {
       await db.query("drop trigger slow on password_tries");
       await db.query("drop function slow()");
     }
+  });
+
+  it("does not let an old password in when it changes during the check", async () => {
+    const change = async () => void (await db.query("select set_password($1)", [await hashPassword("a new one")]));
+    await expect(tryPassword(db, "a", password, change)).rejects.toThrow("could not be finished");
+    expect(await tries()).toBe(0);
+    expect((await tryPassword(db, "a", "a new one", none)).result).toBe("ok");
   });
 
   it("lets nobody in while no password is set", async () => {
@@ -436,6 +465,20 @@ describe("the door (S6.1)", () => {
     for (const path of ["/", "/api/health"]) expect((await proxy(ask(path, cookie))).status).toBe(503);
     vi.stubEnv("SESSION_KEY", "k".repeat(43));
     expect(log.mock.calls.map((call) => call.join(" "))).toEqual([expect.stringContaining("DATABASE_URL is missing"), ...Array(2).fill(expect.stringContaining("SESSION_KEY is missing"))]);
+    log.mockRestore();
+  });
+
+  it("clears old tries on the password page too, and opens it without a database", async () => {
+    const cookie = await cookieFor(await version());
+    await db.query("insert into password_tries (address, tried_at, wrong) values ('old', now() - interval '25 hours', true)");
+    expect(opened(await proxy(ask("/password")))).toBe(true);
+    expect(await tries()).toBe(1);
+    expect(opened(await proxy(ask("/password", cookie)))).toBe(true);
+    expect(await tries()).toBe(0);
+    state.db = undefined;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(opened(await proxy(ask("/password", cookie)))).toBe(true);
+    expect(log).toHaveBeenCalledOnce();
     log.mockRestore();
   });
 

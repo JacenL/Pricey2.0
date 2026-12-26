@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { currentSession, refused, unavailable } from "@/server/auth/door";
+import { currentSession, logProblem, refused, unavailable } from "@/server/auth/door";
 import { cookieName, readSession } from "@/server/auth/session";
 
 /** The door (S6.1): without the password there is only the password page. Anything new is closed unless listed here. */
@@ -8,6 +8,8 @@ const previewOpen = (pathname: string) => process.env.VERCEL_ENV === "preview" &
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+  // This also clears old tries. The page opens whatever the answer is.
+  if (pathname === "/password") await currentSession(request).catch(logProblem);
   if (open.has(pathname) || previewOpen(pathname)) return NextResponse.next();
   try {
     if (pathname.startsWith("/api/")) {

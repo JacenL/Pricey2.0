@@ -34,7 +34,7 @@ export async function tryPassword(db: Db, address: string, password: string, wai
     compared = true;
   } finally {
     // Only a password that was compared and wrong counts; the visitor learns nothing unless finish succeeds.
-    const [done] = await db.query<{ finished: boolean }>("select finish_password_try($1, $2) as finished", [row.try_id, compared && wrong]);
+    const [done] = await db.query<{ finished: boolean }>("select finish_password_try($1, $2, $3) as finished", [row.try_id, compared && wrong, row.version]);
     if (!done?.finished) throw new Error("The password try could not be finished");
   }
   return wrong ? { result: "wrong" } : { result: "ok", version: row.version };

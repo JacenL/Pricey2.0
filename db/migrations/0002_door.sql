@@ -40,13 +40,17 @@ language sql stable as $$
   where t.tried_at - t.ninth_before < interval '15 minutes'
 $$;
 
--- Tries are kept for one day. "any(array(...))" makes the database look up only these rows. With "in" it may read
--- the whole table. Rows that another request is working on are skipped, so nobody waits.
+-- The functions a visitor calls have enable_seqscan off. They search tries by index only, whatever the database
+-- expects to find, so stored tries never slow down a page.
+
+-- Tries are kept for one day. Each call removes the 500 oldest, so clearing up after a flood never holds up a page.
+-- Rows that another request is working on are skipped, so nobody waits.
 create function public.forget_old_tries(checked_at timestamptz) returns void
 language sql as $$
   delete from password_tries where id = any(array(
     select p.id from password_tries p
     where p.tried_at < checked_at - interval '1 day'
+    order by p.tried_at limit 500
     for update skip locked
   ))
 $$;
@@ -56,7 +60,7 @@ $$;
 -- Removes tries older than one day, and tries from any address still "being compared" after 40 seconds.
 create function public.begin_password_try(from_address text)
 returns table (try_id bigint, password_hash text, version uuid, blocked_seconds integer, tries_everywhere integer, must_wait boolean)
-language plpgsql as $$
+language plpgsql set enable_seqscan = off as $$
 declare
   checked_at timestamptz;
   blocked_until timestamptz;
@@ -69,6 +73,7 @@ begin
   delete from password_tries where id = any(array(
     select p.id from password_tries p
     where not p.wrong and p.tried_at <= checked_at - interval '40 seconds'
+    order by p.tried_at limit 500
     for update skip locked
   ));
 
@@ -102,9 +107,10 @@ begin
 end $$;
 
 -- Finishes a reserved try: marks it wrong, or removes it. Returns true only if it was still waiting and under 40 seconds old.
+-- A right password must also still be the current one, because it may have changed during the check.
 -- It takes the same lock as begin_password_try, so the next try from this address sees either all of this or nothing.
-create function public.finish_password_try(p_try_id bigint, was_wrong boolean) returns boolean
-language plpgsql as $$
+create function public.finish_password_try(p_try_id bigint, was_wrong boolean, tried_version uuid) returns boolean
+language plpgsql set enable_seqscan = off as $$
 declare
   from_address text := (select address from password_tries where id = p_try_id);
   checked_at timestamptz;
@@ -119,12 +125,12 @@ begin
     delete from password_tries where id = p_try_id and not wrong and tried_at > checked_at - interval '40 seconds';
   end if;
   get diagnostics finished = row_count;
-  return finished = 1;
+  return finished = 1 and (was_wrong or exists (select 1 from door d where d.version = tried_version));
 end $$;
 
 -- Checks whether a session's key version is still current, and clears tries older than one day.
 create function public.check_session(session_version uuid) returns boolean
-language plpgsql as $$
+language plpgsql set enable_seqscan = off as $$
 begin
   perform forget_old_tries(statement_timestamp());
   return exists (select 1 from door where version = session_version);
