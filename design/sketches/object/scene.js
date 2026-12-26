@@ -7,9 +7,8 @@
   const PHOTO = { w: 2353, h: 1568 };
   const STEP = 1 / 240;
   const GRAVITY = 4300;
-  const REST_YAW = -0.2;
-  const REST_PITCH = -0.1;
   const LINKS = 5;
+  const OVERLAP = 9;
   const STUB = [0, (TEAR + H) / 2 - HOLE_Y];
 
   // Everything on the desk. Names, prices, dates and shops are made up.
@@ -169,16 +168,15 @@
     const random = T.randomFrom(seed);
     const waves = [1, 2, 3, 4, 6].map((f) => [f, random() * 6.28, (random() * 0.7 + 0.5) / f ** 0.35]);
     const start = Math.floor(count * at);
-    const over = 9;
     const out = [];
-    for (let i = 0; i < count + over; i++) {
+    for (let i = 0; i < count + OVERLAP; i++) {
       const j = (start + i) % count;
       const q = soft[(j + 3) % count];
       const r = soft[(j - 3 + count) % count];
       const length = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1;
       const turn = (i / count) * Math.PI * 2;
       const wobble = waves.reduce((sum, [f, phase, size]) => sum + Math.sin(turn * f + phase) * size, 0);
-      const tail = i < over ? 1 - i / over : i > count ? (i - count) / over : 0;
+      const tail = i < OVERLAP ? 1 - i / OVERLAP : i > count ? (i - count) / OVERLAP : 0;
       out.push({ p: soft[j], n: [(q[1] - r[1]) / length, -(q[0] - r[0]) / length], wobble, ends: 15 * tail ** 1.4 });
     }
     return out;
@@ -235,8 +233,8 @@
     const hole = { x: 0, y: 0, px: 0, py: 0, w: 0.06 };
     const low = { x: 0, y: 0, px: 0, py: 0, w: 0.02 };
     const bodies = [...rope, hole, low];
-    const yaw = spring(REST_YAW, 14.5, 0.36);
-    const pitch = spring(REST_PITCH, 15, 0.22);
+    const yaw = spring(-0.11, 14.5, 0.36);
+    const pitch = spring(-0.05, 15, 0.22);
     const bend = spring(0.0002, 21, 0.2);
     const size = spring(1, 20, 0.9);
     const wide = spring(0, 15, 0.7);
@@ -257,12 +255,17 @@
     let tiedAt = 0;
     let renamed = null;
 
+    // It never hangs quite straight on, so its edge shows. With more to read it turns further towards you.
+    let reading = true;
+    const restYaw = () => (reading ? -0.11 : -0.2) + turns * Math.PI;
+    const restPitch = () => (reading ? -0.05 : -0.1);
+
     const later = (seconds, run, wait = false) => queue.push({ at: now + seconds, run, wait });
     const cancel = () => (queue = []);
 
     // ---- places ----
     function fullSize() {
-      return Math.min(1, (width - 44) / W, (height - 176) / H);
+      return Math.min(1, (width - 44) / W, (height - 232) / H);
     }
     function priceSize() {
       return Math.min(0.68, (width - 100) / W, (height * 0.56 - 90) / (H - HOLE_Y));
@@ -374,10 +377,12 @@
       prints[sideUp()] = make(page, big);
       revision++;
     }
-    function turnTo(page, big) {
+    function turnTo(page, big = false) {
       turns += 1;
+      reading = big;
+      pitch.to = restPitch();
       prints[sideUp()] = make(page, big);
-      yaw.to = REST_YAW + turns * Math.PI;
+      yaw.to = restYaw();
       yaw.speed += 9;
       bend.speed += 0.006;
       revision++;
@@ -422,8 +427,8 @@
         hole.y += ey * (1 - share * 0.6);
         low.x += ex * share;
         low.y += ey * share;
-        yaw.to = REST_YAW + turns * Math.PI + clamp(-grip.x * 0.0022 + (grip.tx - grip.x0) * 0.0024, -0.7, 0.7);
-        pitch.to = REST_PITCH + clamp((grip.ty - grip.y0) * 0.0016, -0.35, 0.35);
+        yaw.to = restYaw() + clamp(-grip.x * 0.0022 + (grip.tx - grip.x0) * 0.0024, -0.7, 0.7);
+        pitch.to = restPitch() + clamp((grip.ty - grip.y0) * 0.0016, -0.35, 0.35);
         bend.to = clamp((grip.ty - grip.y0) * 0.000012, -0.0011, 0.0016);
       }
       const link = length / LINKS;
@@ -513,6 +518,7 @@
       goTo(frame, 0.42);
 
       shown = true;
+      reading = false;
       slip = 0;
       turns = 0;
       prints = [null, null];
@@ -527,12 +533,12 @@
         b.py -= 1500 * STEP;
         b.px -= clamp((width / 2 - ax) * 2.4, -420, 420) * STEP;
       }
-      yaw.v = REST_YAW - 1.75;
-      yaw.to = REST_YAW;
+      yaw.v = restYaw() - 1.75;
+      yaw.to = restYaw();
       yaw.speed = 0;
       pitch.v = -0.5;
       pitch.speed = 0;
-      pitch.to = REST_PITCH;
+      pitch.to = restPitch();
       bend.v = 0.0012;
       bend.speed = 0;
       bend.to = 0.0002;
@@ -562,7 +568,7 @@
         later(2.3, () => {
           mode = "price";
           wide.to = 0;
-          pitch.to = REST_PITCH;
+          pitch.to = restPitch();
           hangAt(frame, priceHole(), 0.3);
           turnTo(pages.price(id, thing));
           spoken = `${thing.name}, ${thing.price.replace("\n", " ")}. ${thing.about}`;
@@ -726,8 +732,8 @@
     function up() {
       const moved = Boolean(grip && grip.moved);
       grip = null;
-      yaw.to = REST_YAW + turns * Math.PI;
-      pitch.to = mode === "checking" ? -0.34 : REST_PITCH;
+      yaw.to = restYaw();
+      pitch.to = mode === "checking" ? -0.34 : restPitch();
       bend.to = 0.0002;
       afterwards();
       return moved;
@@ -917,9 +923,12 @@
         ctx.save();
         ctx.globalAlpha = loop.fade;
         const e = easeInOut(loop.drawn);
-        T.drawThread(ctx, loopPoints(id, 0, e), "cotton", 4.2);
+        // Pulled tight, the two loose ends are gone and the loop closes where they crossed.
+        const cut = clamp(1 - loop.loose.v, 0, 1) * (OVERLAP / 2 - 0.5) / loop.line.length;
+        const to = Math.min(e, 1 - cut);
+        T.drawThread(ctx, loopPoints(id, Math.min(cut, to), to), "cotton", 4.2);
         if (loop.dye > 0) {
-          const all = loopPoints(id);
+          const all = loopPoints(id, cut, 1 - cut);
           const n = all.length;
           const reach = Math.ceil(easeOut(loop.dye) * n);
           const middle = Math.floor(loop.dyeAt * n);

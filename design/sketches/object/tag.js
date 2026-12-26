@@ -17,7 +17,7 @@
   const COLOR = {
     board: "#F4D06F",
     ink: "#2A1520",
-    beet: "#A3244A",
+    beet: "#971C42",
     cotton: "#FFF4DC",
   };
   const THREAD = {
@@ -196,7 +196,7 @@
       const d = brightness(pose, 0, 0, side, y) - 0.815; // 0.815 is the light at rest
       fall.addColorStop(
         i / 6,
-        d > 0 ? `rgba(255,250,225,${Math.min(0.4, d * 1.1)})` : `rgba(74,26,30,${Math.min(0.62, -d * 0.72)})`,
+        d > 0 ? `rgba(255,250,225,${Math.min(0.2, d * 0.8)})` : `rgba(74,26,30,${Math.min(0.62, -d * 0.72)})`,
       );
     }
     const z = (THICK / 2) * side;
@@ -439,13 +439,13 @@
       ctx.fillRect(0, TEAR, W, H - TEAR);
     }
     ctx.lineCap = "round";
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 260; i++) {
       const x = random() * W;
       const y = random() * H;
       const a = random() * Math.PI * 2;
-      const length = 2 + random() * 8;
+      const length = 1.5 + random() * 5;
       const pick = random();
-      ctx.strokeStyle = pick < 0.5 ? "rgba(255,252,235,.42)" : pick < 0.86 ? "rgba(150,90,30,.17)" : "rgba(163,36,74,.3)";
+      ctx.strokeStyle = pick < 0.5 ? "rgba(255,252,235,.36)" : pick < 0.88 ? "rgba(150,90,30,.15)" : "rgba(163,36,74,.24)";
       ctx.lineWidth = 0.4 + random() * 0.5;
       ctx.beginPath();
       ctx.moveTo(x, y);
