@@ -149,6 +149,15 @@ describe("looking and tapping", () => {
       for (const x of [0.2, 0.32, 0.44]) tapped.push(await eyes.tap(camera, { x: x + by, y: 0.5 }));
       expect((await eyes.look(camera)).map(({ id }) => id)).toEqual(tapped.map((tap) => ("thing" in tap ? tap.thing.id : 0)));
     }
+    // After a jump, the cup on the left stands nearest to where the one on the right was. The look gives it that number, so the
+    // tap on the right one may not.
+    const jump = eyesOn([row("Cup", boxAt(0.3, 0.5, 0.1)), row("Cup", boxAt(0.42, 0.5, 0.1))]);
+    await jump.look(camera);
+    jump.scene.whole = [row("Cup", boxAt(0.37, 0.5, 0.1)), row("Cup", boxAt(0.49, 0.5, 0.1))];
+    const right = await jump.tap(camera, { x: 0.49, y: 0.5 });
+    const shown = (await jump.look(camera)).find(({ box }) => Math.abs(box.x + box.w / 2 - 0.49) < 0.02);
+    expect(right).toMatchObject({ thing: { id: shown!.id } });
+
     eyes.scene.whole = [row("Watch", boxAt(0.7, 0.5, 0.05))];
     const tap = await eyes.tap(camera, { x: 0.7, y: 0.5 });
     expect(tap).toMatchObject({ thing: { id: (await eyes.look(camera)).find(({ category }) => category === "watch")!.id } });

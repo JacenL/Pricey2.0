@@ -100,6 +100,17 @@ describe("following", () => {
     expect(numbered).toBeGreaterThan(5000);
   });
 
+  it("keeps the number of a weak thing that was tapped while the picture stands still", () => {
+    const { follow, idOf } = startFollowing();
+    const picture = [seen("Watch", boxAt(0.5, 0.5, 0.1), 0.35)];
+    follow(picture);
+    // The closer look gives it a slightly different box, and is surer.
+    const tapped = seen("Watch", boxAt(0.505, 0.5, 0.1), 0.8);
+    const id = idOf(tapped, picture);
+    for (let i = 0; i < 6; i++) expect(follow(picture)).toEqual([]);
+    expect(idOf(tapped, picture)).toBe(id);
+  });
+
   // Shares of the picture per frame, for a watch that is 0.1 wide.
   const speeds = Array.from({ length: 11 }, (_, i) => i / 100);
   it.each([1, 2, 3].flatMap((gap) => speeds.map((speed) => [speed, gap] as const)))("keeps the number of a watch that moves %s per frame, was seen twice, and is missing in %i", (speed, gap) => {

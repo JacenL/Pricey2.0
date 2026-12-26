@@ -76,7 +76,8 @@ describe("settle", () => {
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6, ["Dog", 0.4])])[0]!.doubt).toBe(true);
     const two = settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.4)]);
     expect(two).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: true }, { kind: kindOf("Dog"), doubt: false }]);
-    // A faint one is no reason to doubt.
+    // A faint one is no reason to doubt, and an animal itself is never doubted.
+    expect(settle([row("Dog", boxAt(0.5, 0.5), 0.6), row("Cat", boxAt(0.5, 0.5), 0.2)], FAINT).map(({ doubt }) => doubt)).toEqual([false, false]);
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.6), row("Dog", boxAt(0.5, 0.5), 0.2)], FAINT)).toMatchObject([{ kind: kindOf("Stuffed Toy"), doubt: false }]);
     expect(settle([row("Stuffed Toy", boxAt(0.5, 0.5), 0.4, ["Dog", 0.6])])[0]).toMatchObject({ kind: kindOf("Dog"), doubt: false });
   });
