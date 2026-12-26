@@ -74,10 +74,11 @@ I looked at pictures of every moment at 402 x 874, in all three themes and on bo
 | "Details" and the storage sizes were too close to tap safely | "Details" moved up beside the reason, and every target has its own 44 points |
 | A gap was left when the range became one price | The underline is drawn there |
 | Changing the paper by keyboard threw you back to the first button | You stay on the small tag you chose |
+| Turned over, the tag swung so far on that the details were gone again at 0.3 s | The air holds a fast sheet: the details can be read from 0.2 s on |
 | The first swing was so wide that the price was hard to read | It swings less, and the price is easy to read 0.5 s after the tap |
 
 ## Measured
-- **One frame while the tag swings**: 2.6 ms typical, 95 of 100 frames under 3.1 ms. This counts the script and the wait for the graphics chip, in a WebKit browser on this Mac, 402 x 800 at two pixels a point. In four runs from first visit to "Not right?", one frame went over 8 ms: 9.0 ms, while the page was still loading. It has not been measured on an iPhone.
+- **One frame while the tag swings**: about 3 ms, 95 of 100 frames under 3.9 ms. This counts the script and the wait for the graphics chip, in a WebKit browser on this Mac, 402 x 800 at two pixels a point. In the last three runs from first visit to "Not right?", no frame went over 8 ms. In four runs before those there was one, 9.0 ms, while the page was still loading. It has not been measured on an iPhone.
 - **At rest** nothing is drawn. The tag blinks now and then and sleeps again. While you look around, the picture moves a little, as in a hand.
 - **Contrast**, from the pixels of the finished pictures, all themes, both photos: the lowest is 5.2 to 1 (blue words on Kraft). The small names on the bunch are 8 to 1 or better.
 - **The price** "$79" is 230 x 102 points. In "object" it is 194 x 99.
@@ -85,7 +86,7 @@ I looked at pictures of every moment at 402 x 874, in all three themes and on bo
 
 ## Good to know
 - Drag a corner, push the tag up, or sweep it sideways to turn it over. Tearing the stub works with a pull or a tap. Everything a drag does, a tap does too.
-- Mouse: one price. Laptop: not sure first, then a range that narrows. Chair: used only. A tap on nothing asks you to move closer.
+- Mouse: one price. Laptop: not sure first, then a range that narrows. Chair: new and used prices on the back. A tap on nothing asks you to move closer.
 - `index.html?photo=bright` shows the other photo. `?calm` acts as if "reduce motion" is on. `?cost` measures the frames.
 - `index.html#price@0.5` stops half a second after the tap, for pictures. Others: `#hello`, `#looking`, `#checking`, `#range`, `#narrowed`, `#details`, `#wrong`, `#thanks`, `#lifted`, `#turning`. Add `?theme=night` or `?theme=kraft`.
 

@@ -1098,6 +1098,9 @@
         }
         if (through) goThrough(dt);
         else {
+          // The faster a sheet turns, the more the air holds it. So it settles soon after it is turned over,
+          // and still trembles for a while from a small touch.
+          yaw.c = 2 * 10.5 * (0.24 + 0.42 * clamp((Math.abs(yaw.speed) - 1.5) / 5, 0, 1));
           for (const s of [size, length, yaw]) pull(s, dt);
           if (leaving) {
             // It is wound up into the line it came from.
