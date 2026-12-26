@@ -17,6 +17,10 @@ describe("where the picture lies", () => {
     expect(photo.y).toBeCloseTo((874 - 301.5) / 2);
   });
 
+  it("shows no box without a size, inside or outside the screen", () => {
+    expect(inView([thing(1, 0.5, 0.5, 0, 0), thing(2, -0.5, -0.5, 0, 0), thing(3, 0.5, 0.5, 0.1, 0.1)], whole, phone).map(({ id }) => id)).toEqual([3]);
+  });
+
   it("does not break before there is a picture", () => {
     expect(lay({ width: 0, height: 0 }, phone, "cover")).toEqual({ x: 0, y: 0, w: 402, h: 874 });
   });
