@@ -3,3 +3,4 @@ src/server/look.ts
 src/server/nearest.ts
 src/app/api/look/
 tests/look
+.env.example
