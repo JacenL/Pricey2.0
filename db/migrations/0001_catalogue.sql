@@ -1,0 +1,135 @@
+-- The catalogue: looks, versions, prices, look-alikes, reference pictures and fingerprints.
+-- The words are explained in SPEC.md, the reasons in docs/decisions/0005-database.md.
+create extension if not exists vector;
+
+-- The same name in different spellings gives the same key: "WH-1000XM5" and "wh1000 xm5".
+-- What tells products apart stays: "S24" and "S24+", "Model O" and "Model O-", "1 2" and "12".
+create function public.name_key(name text) returns text
+language sql immutable strict parallel safe as $$
+  select regexp_replace(regexp_replace(regexp_replace(
+    translate(lower(normalize(name, NFKC)), U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''),
+    '([0-9])[-\s]+(?=[0-9])', '\1_', 'g'),
+    '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g'),
+    '\s+', '', 'g')
+$$;
+
+create function public.version_key(details jsonb) returns text
+language sql immutable strict parallel safe as $$
+  select coalesce(string_agg(d.key || '=' || public.name_key(d.value), ';' order by d.key collate "C"), '')
+  from jsonb_each_text(details) as d
+$$;
+
+-- https only, with a normal host name: no sign-in part, port or bare number address.
+create function public.is_web_link(url text) returns boolean
+language sql immutable parallel safe as $$
+  select coalesce(length(url) <= 2000 and url ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9](/\S*)?$', false)
+$$;
+
+create function public.are_web_links(urls text[]) returns boolean
+language sql immutable parallel safe as $$
+  select coalesce(bool_and(public.is_web_link(u.url)), true) from unnest(urls) as u(url)
+$$;
+
+create table looks (
+  id bigint generated always as identity primary key,
+  category text not null check (category in
+    ('phone', 'laptop', 'tablet', 'keyboard', 'headphones', 'console', 'camera', 'watch', 'sneaker', 'car', 'other')),
+  maker text not null check (length(maker) <= 60),
+  model text not null check (length(model) <= 120),
+  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key <> ''),
+  model_key text not null generated always as (public.name_key(model)) stored check (model_key <> ''),
+  created_at timestamptz not null default now(),
+  checked_at timestamptz,       -- someone confirmed the name; empty means discovered
+  twins_checked_at timestamptz, -- someone looked for near twins; empty means nobody knows
+  unique (maker_key, model_key)
+);
+
+create table versions (
+  id bigint generated always as identity primary key,
+  look_id bigint not null references looks on delete cascade,
+  -- For example {"storage": "256 GB"}. Empty means the version is not known.
+  details jsonb not null default '{}'
+    check (jsonb_typeof(details) = 'object' and not jsonb_path_exists(details, 'strict $.* ? (@.type() != "string")')),
+  details_key text not null generated always as (public.version_key(details)) stored,
+  created_at timestamptz not null default now(),
+  checked_at timestamptz,
+  unique (look_id, details_key)
+);
+
+create table prices (
+  id bigint generated always as identity primary key,
+  version_id bigint not null references versions on delete cascade,
+  condition text not null check (condition in ('new', 'used')),
+  low_cents integer not null check (low_cents > 0), -- US dollars
+  high_cents integer not null,
+  basis text not null check (basis in ('retail', 'listings', 'guides')),
+  evidence_count integer not null, -- shops, sellers or price guides behind the price
+  source_url text not null check (public.is_web_link(source_url)),
+  source_name text not null check (source_name ~ '\S'),
+  source_credit text,
+  more_source_urls text[] not null default '{}' check (public.are_web_links(more_source_urls)),
+  provider text not null default 'web' check (provider in ('web', 'auto.dev')), -- so one provider's prices can go at once
+  priced_on date not null,
+  created_at timestamptz not null default now(),
+  checked_at timestamptz,
+  unique (version_id, condition),
+  check (high_cents >= low_cents),
+  check ((condition = 'new') = (basis = 'retail')),
+  -- "Typical used price" in SPEC.md: five sellers, or two independent guides with a link to each.
+  check (evidence_count >= case basis when 'retail' then 1 when 'listings' then 5 else 2 end),
+  check (basis <> 'guides' or cardinality(more_source_urls) >= 1)
+);
+
+-- Two looks people could mix up, stored once. A look cannot be deleted while it is here:
+-- the other one would seem to have no twin and get instant answers it should not.
+create table look_twins (
+  look_id bigint not null references looks on delete restrict,
+  twin_id bigint not null references looks on delete restrict,
+  primary key (look_id, twin_id),
+  check (look_id < twin_id)
+);
+create index on look_twins (twin_id);
+
+-- Near twins we have no entry for.
+create table outside_twins (
+  look_id bigint not null references looks on delete cascade,
+  name text not null check (length(name) <= 180),
+  name_key text not null generated always as (public.name_key(name)) stored check (name_key <> ''),
+  source_url text not null check (public.is_web_link(source_url)),
+  primary key (look_id, name_key)
+);
+
+-- Links only. The pictures themselves are never stored.
+create table reference_pictures (
+  id bigint generated always as identity primary key,
+  look_id bigint not null references looks on delete cascade,
+  url text not null check (public.is_web_link(url)),
+  credit text,
+  sha256 text not null unique check (sha256 ~ '^[0-9a-f]{64}$'), -- one picture cannot stand for two looks
+  width integer not null check (width > 0),
+  height integer not null check (height > 0),
+  created_at timestamptz not null default now()
+);
+create index on reference_pictures (look_id);
+
+-- One table for each model release, so fingerprints of different models are never compared (S5.6).
+create table fingerprints_models_1 (
+  picture_id bigint primary key references reference_pictures on delete cascade,
+  numbers vector(512) not null check (abs(vector_norm(numbers) - 1) < 0.001)
+);
+
+-- "Known" and the twin state are always worked out, never set by hand.
+create view known_looks as
+select l.id as look_id, l.category, l.maker, l.model,
+  case
+    when exists (select from look_twins t where l.id in (t.look_id, t.twin_id))
+      or exists (select from outside_twins o where o.look_id = l.id) then 'present'
+    when l.twins_checked_at is not null then 'none'
+    else 'unknown'
+  end as twins
+from looks l
+where l.checked_at is not null
+  and exists (select from versions v join prices p on p.version_id = v.id
+              where v.look_id = l.id and v.checked_at is not null and p.checked_at is not null)
+  and exists (select from reference_pictures r join fingerprints_models_1 f on f.picture_id = r.id
+              where r.look_id = l.id);

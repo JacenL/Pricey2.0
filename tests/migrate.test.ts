@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { applyMigrations } from "@/db/migrate";
+import { emptyDb, migrations } from "./test-db";
+
+describe("applyMigrations", () => {
+  it("applies each migration once", async () => {
+    const db = await emptyDb();
+    expect(await applyMigrations(db, migrations)).toEqual(migrations.map((m) => m.name));
+    expect(await applyMigrations(db, migrations)).toEqual([]);
+    expect(await applyMigrations(db, [...migrations, { name: "9999_next.sql", sql: "create table later (id int)" }])).toEqual(["9999_next.sql"]);
+  });
+
+  it("refuses a migration that was changed after it was applied", async () => {
+    const db = await emptyDb();
+    await applyMigrations(db, [{ name: "0001_a.sql", sql: "create table a (id int)" }]);
+    await expect(applyMigrations(db, [{ name: "0001_a.sql", sql: "create table a (id text)" }])).rejects.toThrow("0001_a.sql was changed after it was applied");
+  });
+
+  it("leaves nothing behind when a migration fails halfway", async () => {
+    const db = await emptyDb();
+    await expect(applyMigrations(db, [{ name: "0001_a.sql", sql: "create table a (id int); select 1 / 0;" }])).rejects.toThrow("division by zero");
+    expect(await db.query("select to_regclass('a') as a, (select count(*)::int from schema_migrations) as recorded")).toEqual([{ a: null, recorded: 0 }]);
+  });
+
+  it.each([["1_a.sql", ""], ["0001_a'.sql", ""], ["0001_a.sql", "select $run$x$run$"], ["0001_a.sql", "select $migration$x$migration$"]])("refuses the unsafe migration %j %j", async (name, sql) => {
+    await expect(applyMigrations(await emptyDb(), [{ name, sql }])).rejects.toThrow(name);
+  });
+});

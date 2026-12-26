@@ -15,12 +15,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "next": "^16.5.3",
     "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
     "@neon/config": "^1.18.2",
     "@neon/env": "^2.1.31",
     "@types/node": "^26.6.12",

@@ -1,0 +1,27 @@
+# 0005: The database
+Status: accepted, 25 December 2026. Codex planned it separately first, and the best parts of both plans are here.
+
+## Decision
+Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code talks to it through `src/db/client.ts`. Rules about names, versions and prices live in `src/catalogue/types.ts`, and the database checks most of them again.
+
+## The catalogue (`0001_catalogue.sql`)
+- **looks → versions → prices.** Fingerprints belong to a look, prices to a version (SPEC.md, "Words used here").
+- **Nothing is marked "known" by hand.** The view `known_looks` works it out: checked name, a checked price on a checked version, and a fingerprint.
+- **Near twins** are products that look almost the same. A look's twins are `none` only after someone checked, `present` if any is recorded, and otherwise `unknown`. Unknown is treated like present: no instant answer.
+- A twin we have an entry for goes in `look_twins`, any other in `outside_twins`. A look with a recorded twin cannot be deleted, or the other one would seem safe. The cleanup of old discovered items must first turn the pair into an outside twin.
+- **Names** are compared by a key that ignores capitals, spaces and hyphens inside words, but keeps what tells products apart: "S24+" is not "S24", and "Model O-" is not "Model O".
+- **One fingerprint table for each model release** (`fingerprints_models_1`), so numbers from different models can never be compared (S5.6). A new release adds a table and changes the view.
+- **Reference pictures** are links with a check code and size. The pictures are not stored (0003).
+- Each price names its provider, so all of Auto.dev's can be deleted at once (0003).
+
+## What only the app checks
+The database does not know which price is sensible for a category, that the amount was stated in dollars, that a date is not in the future, or that two price guides are really two different sites. Every price must pass `priceInput` before it is saved.
+
+## Copies
+- `production` is for the real site. `dev` is for building and trying things out.
+- `scripts/migrate.mjs` changes a copy only when it is named and `.env.local` points at it. Try a migration on `dev` first.
+- Never edit a migration that was applied. The script refuses it. Add a new one.
+- Tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is a newer Postgres than Neon's, so try each migration on `dev` as well.
+
+## Later parts
+The password door, matching, the spending record and the automatic cleanup each get their own migration.
