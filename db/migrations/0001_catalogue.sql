@@ -21,6 +21,10 @@ begin
   return translate(regexp_replace(k, '\s+', '', 'g'), '~', '-');
 end $$;
 
+-- For warnings only: also the same without hyphens, and wherever the maker ends and the model begins. One warning too many is safe.
+create function public.loose_key(maker text, model text) returns text
+language sql immutable strict parallel safe as $$ select translate(public.name_key(maker) || public.name_key(model), '-_', '') $$;
+
 -- Written as JSON, so a value can never be read as another field.
 create function public.version_key(details jsonb) returns text
 language sql immutable strict parallel safe as $$
@@ -70,7 +74,7 @@ create table looks (
   model text not null check (length(model) <= 120 and not public.has_contact(model)),
   maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
   model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
-  full_key text not null generated always as (public.name_key(maker || ' ' || model)) stored, -- to compare with outside_twins
+  loose_key text not null generated always as (public.loose_key(maker, model)) stored, -- to compare with outside_twins
   created_at timestamptz not null default now(),
   checked_at timestamptz,       -- someone confirmed the name; empty means discovered
   twins_checked_at timestamptz, -- someone looked for near twins; empty means nobody knows
@@ -136,15 +140,18 @@ create table look_twins (
 );
 create index on look_twins (twin_id);
 
--- Near twins we had no entry for, by maker and model. If one gets an entry later, the warning counts for both.
+-- Near twins we had no entry for. If one gets an entry later, the warning counts for both.
 create table outside_twins (
   look_id bigint not null references looks on delete cascade,
-  name text not null check (length(name) <= 180 and not public.has_contact(name)),
-  name_key text not null generated always as (public.name_key(name)) stored check (name_key ~ '[[:alnum:]]'),
+  maker text not null check (length(maker) <= 60 and not public.has_contact(maker)),
+  model text not null check (length(model) <= 120 and not public.has_contact(model)),
+  maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key ~ '[[:alnum:]]'),
+  model_key text not null generated always as (public.name_key(model)) stored check (model_key ~ '[[:alnum:]]'),
+  loose_key text not null generated always as (public.loose_key(maker, model)) stored,
   source_url text not null check (public.is_web_link(source_url)),
-  primary key (look_id, name_key)
+  primary key (look_id, maker_key, model_key)
 );
-create index on outside_twins (name_key);
+create index on outside_twins (loose_key);
 
 -- Links only. The pictures themselves are never stored.
 create table reference_pictures (
@@ -170,7 +177,7 @@ create table fingerprints_models_1 (
 create function public.keep_facts() returns trigger language plpgsql as $$
 declare
   -- What may change is listed at each trigger. The keys are worked out from the rest.
-  free constant text[] := tg_argv::text[] || '{maker_key,model_key,full_key,details_key,name_key}'::text[];
+  free constant text[] := tg_argv::text[] || '{maker_key,model_key,loose_key,details_key}'::text[];
 begin
   if to_jsonb(new) - free is distinct from to_jsonb(old) - free then
     raise exception 'What was checked cannot be replaced. Delete it and add a new one.';
@@ -192,7 +199,7 @@ declare
   gone constant jsonb := to_jsonb(old); -- empty when the whole table was emptied
 begin
   update public.looks set twins_checked_at = null
-  where twins_checked_at is not null and (tg_op = 'TRUNCATE' or id in ((gone ->> 'look_id')::bigint, (gone ->> 'twin_id')::bigint) or full_key = gone ->> 'name_key');
+  where twins_checked_at is not null and (tg_op = 'TRUNCATE' or id in ((gone ->> 'look_id')::bigint, (gone ->> 'twin_id')::bigint) or loose_key = gone ->> 'loose_key');
   return null;
 end $$;
 create trigger forget_twins_check after delete on look_twins for each row execute function public.forget_twins_check();
@@ -206,7 +213,7 @@ select l.id as look_id, l.category, l.maker, l.model,
   case
     when exists (select from look_twins t where l.id in (t.look_id, t.twin_id))
       or exists (select from outside_twins o where o.look_id = l.id)
-      or exists (select from outside_twins o where o.name_key = l.full_key) then 'present'
+      or exists (select from outside_twins o where o.loose_key = l.loose_key) then 'present'
     when l.twins_checked_at is not null then 'none'
     else 'unknown'
   end as twins
