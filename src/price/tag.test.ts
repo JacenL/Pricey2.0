@@ -256,6 +256,95 @@ describe("priceTag", () => {
     });
   });
 
+  it("shows the oldest checked date when multiple prices share a source link", () => {
+    const versions = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB" },
+        prices: [
+          makePrice({
+            sourceUrl: "https://example.com/shared",
+            sourceName: "Shared Store",
+            sourceCredit: "Credit S",
+            pricedOn: "2026-12-25",
+          }),
+        ],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB" },
+        prices: [
+          makePrice({
+            sourceUrl: "https://example.com/shared",
+            sourceName: "Later Duplicate",
+            pricedOn: "2026-05-01",
+          }),
+        ],
+      }),
+    ];
+
+    expect(priceTag(versions, "2026-12-25").lines[0]).toMatchObject({
+      age: "last known price",
+      sources: [
+        {
+          name: "Shared Store",
+          url: "https://example.com/shared",
+          credit: "Credit S",
+          checked: "May 1, 2026",
+        },
+      ],
+    });
+  });
+
+  it("returns null dependsOn when versions only differ by missing conditions", () => {
+    const partialUsed = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB" },
+        prices: [
+          makePrice({ condition: "new", lowCents: 99900, highCents: 99900 }),
+          makePrice({ condition: "used", lowCents: 50000, highCents: 60000 }),
+        ],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB" },
+        prices: [makePrice({ condition: "new", lowCents: 99900, highCents: 99900 })],
+      }),
+    ];
+    expect(priceTag(partialUsed, "2026-12-25").dependsOn).toBeNull();
+
+    const disjointConditions = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB" },
+        prices: [makePrice({ condition: "new", lowCents: 18000, highCents: 24000 })],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB" },
+        prices: [makePrice({ condition: "used", lowCents: 12000, highCents: 15000 })],
+      }),
+    ];
+    expect(priceTag(disjointConditions, "2026-12-25").dependsOn).toBeNull();
+  });
+
+  it("returns null dependsOn when prices round to the same shown amount", () => {
+    const versions = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB" },
+        prices: [makePrice({ lowCents: 129910, highCents: 129910 })],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB" },
+        prices: [makePrice({ lowCents: 129940, highCents: 129940 })],
+      }),
+    ];
+    expect(priceTag(versions, "2026-12-25").dependsOn).toBeNull();
+  });
+
   it("produces the same answer in America/New_York and Asia/Tokyo", () => {
     const script = `
       import { priceTag } from "./src/price/tag.ts";
@@ -277,16 +366,28 @@ describe("priceTag", () => {
         {
           id: "v2",
           details: { storage: "256 GB" },
-          prices: [{
-            condition: "used",
-            lowCents: 12000,
-            highCents: 15000,
-            basis: "listings",
-            pricedOn: "2026-06-27",
-            sourceUrl: "https://example.com/b",
-            sourceName: "Store B",
-            sourceCredit: "Credit B",
-          }],
+          prices: [
+            {
+              condition: "new",
+              lowCents: 28000,
+              highCents: 32000,
+              basis: "retail",
+              pricedOn: "2026-12-20",
+              sourceUrl: "https://example.com/c",
+              sourceName: "Store C",
+              sourceCredit: null,
+            },
+            {
+              condition: "used",
+              lowCents: 12000,
+              highCents: 15000,
+              basis: "listings",
+              pricedOn: "2026-06-27",
+              sourceUrl: "https://example.com/b",
+              sourceName: "Store B",
+              sourceCredit: "Credit B",
+            },
+          ],
         },
       ];
       console.log(JSON.stringify(priceTag(versions, "2026-12-25")));
@@ -306,10 +407,11 @@ describe("priceTag", () => {
       lines: [
         {
           condition: "new",
-          amount: "$180 to $240",
+          amount: "$180 to $320",
           age: "31 days old",
           sources: [
             { name: "Store A", url: "https://example.com/a", credit: null, checked: "Nov 24, 2026" },
+            { name: "Store C", url: "https://example.com/c", credit: null, checked: "Dec 20, 2026" },
           ],
         },
         {

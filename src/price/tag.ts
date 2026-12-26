@@ -71,12 +71,13 @@ function parseDateParts(dateStr: string): { year: number; month: number; day: nu
   return { year, month, day };
 }
 
+function toUtcDay(dateStr: string): number {
+  const { year, month, day } = parseDateParts(dateStr);
+  return Date.UTC(year, month - 1, day);
+}
+
 function daysOld(pricedOn: string, today: string): number {
-  const p = parseDateParts(pricedOn);
-  const t = parseDateParts(today);
-  const diff = Math.round(
-    (Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(p.year, p.month - 1, p.day)) / MS_PER_DAY,
-  );
+  const diff = Math.round((toUtcDay(today) - toUtcDay(pricedOn)) / MS_PER_DAY);
   return diff < 0 ? 0 : diff;
 }
 
@@ -120,26 +121,37 @@ function detailLabel(key: string): string {
   return DETAIL_LABELS[key] ?? key;
 }
 
-function conditionRange(prices: Price[], condition: "new" | "used"): string {
+function conditionAmount(prices: Price[], condition: "new" | "used"): string | null {
   const matching = prices.filter((p) => p.condition === condition);
-  if (matching.length === 0) return "none";
+  if (matching.length === 0) return null;
   let low = Infinity;
   let high = -Infinity;
   for (const p of matching) {
     if (p.lowCents < low) low = p.lowCents;
     if (p.highCents > high) high = p.highCents;
   }
-  return `${low}-${high}`;
+  return formatRange(low, high);
 }
 
-function priceSignature(version: Version): string {
-  return `${conditionRange(version.prices, "new")}|${conditionRange(version.prices, "used")}`;
+function amountsDiffer(
+  a: Record<"new" | "used", string | null>,
+  b: Record<"new" | "used", string | null>,
+): boolean {
+  for (const condition of CONDITIONS) {
+    if (a[condition] !== null && b[condition] !== null && a[condition] !== b[condition]) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function computeDependsOn(pricedVersions: Version[]): string | null {
   if (pricedVersions.length <= 1) return null;
 
-  const signatures = pricedVersions.map(priceSignature);
+  const amounts = pricedVersions.map((version) => ({
+    new: conditionAmount(version.prices, "new"),
+    used: conditionAmount(version.prices, "used"),
+  }));
   const orderedKeys: string[] = [];
   const seenKeys = new Set<string>();
   for (const version of pricedVersions) {
@@ -154,7 +166,9 @@ function computeDependsOn(pricedVersions: Version[]): string | null {
   const differingKeys = new Set<string>();
   for (let i = 0; i < pricedVersions.length; i++) {
     for (let j = i + 1; j < pricedVersions.length; j++) {
-      if (signatures[i] === signatures[j]) continue;
+      const aAmounts = amounts[i];
+      const bAmounts = amounts[j];
+      if (!aAmounts || !bAmounts || !amountsDiffer(aAmounts, bAmounts)) continue;
       const a = pricedVersions[i];
       const b = pricedVersions[j];
       if (!a || !b) continue;
@@ -205,22 +219,31 @@ function buildLine(
   let lowCents = Infinity;
   let highCents = -Infinity;
   let maxAge = 0;
-  const seenUrls = new Set<string>();
-  const sources: Line["sources"] = [];
+  const sourceByUrl = new Map<
+    string,
+    { source: Line["sources"][number]; oldestUtcDay: number }
+  >();
 
   for (const price of prices) {
     if (price.lowCents < lowCents) lowCents = price.lowCents;
     if (price.highCents > highCents) highCents = price.highCents;
     const age = daysOld(price.pricedOn, today);
     if (age > maxAge) maxAge = age;
-    if (!seenUrls.has(price.sourceUrl)) {
-      seenUrls.add(price.sourceUrl);
-      sources.push({
-        name: price.sourceName,
-        url: price.sourceUrl,
-        credit: price.sourceCredit,
-        checked: formatCheckedDate(price.pricedOn),
+    const utcDay = toUtcDay(price.pricedOn);
+    const existing = sourceByUrl.get(price.sourceUrl);
+    if (!existing) {
+      sourceByUrl.set(price.sourceUrl, {
+        source: {
+          name: price.sourceName,
+          url: price.sourceUrl,
+          credit: price.sourceCredit,
+          checked: formatCheckedDate(price.pricedOn),
+        },
+        oldestUtcDay: utcDay,
       });
+    } else if (utcDay < existing.oldestUtcDay) {
+      existing.oldestUtcDay = utcDay;
+      existing.source.checked = formatCheckedDate(price.pricedOn);
     }
   }
 
@@ -228,7 +251,7 @@ function buildLine(
     condition,
     amount: formatRange(lowCents, highCents),
     age: formatAge(maxAge),
-    sources,
+    sources: Array.from(sourceByUrl.values(), (entry) => entry.source),
   };
 }
 
