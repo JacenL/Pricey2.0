@@ -45,7 +45,11 @@ const file = new Blob(["a photo"]);
 describe("photos that nobody waits for any more", () => {
   it("say nothing about the models, however many there were while these were loading", async () => {
     camera = false;
+<<<<<<< land/T-021
+    let ready: (models: typeof vision) => void = () => {};
+=======
     let ready = (_: unknown) => {};
+>>>>>>> lead/camera-preview
     world.start.mockReturnValue(new Promise((go) => { ready = go; }));
     const screen = await open();
     for (let i = 0; i < 4; i++) {
