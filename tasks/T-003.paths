@@ -7,3 +7,6 @@ tests/test-db.ts
 tsconfig.json
 src/catalogue/types.ts
 scripts/fingerprint-names.py
+src/db/whole.ts
+src/db/whole.test.ts
+src/db/copy.ts
