@@ -149,20 +149,28 @@ function readNumbers(numbers: unknown): { vector?: string; problem?: string } {
   }
 }
 
+/** The rules for a price of this category, and those for each of its fields alone. */
+function priceRules(category: Category | undefined, today: string) {
+  const rules = priceInput(category ?? "other", today);
+  return { category, today, rules, fields: z.strictObject(rules.shape) };
+}
+type PriceRules = ReturnType<typeof priceRules>;
+
 /**
  * Reads a price. When a field cannot be read, the rules for the price as a whole are judged as if that field had the
  * value that makes the least trouble. A rule that is broken even then is broken whatever the field should have said.
  */
-function readPrice(raw: unknown, category: Category | undefined, today: string): { condition?: string | undefined; price?: PriceInput | undefined; issues: Issue[] } {
-  const rules = priceInput(category ?? "other", today);
-  const { values, issues } = readFields(z.strictObject(rules.shape), raw);
+function readPrice(raw: unknown, { category, today, rules, fields }: PriceRules): { condition?: string | undefined; price?: PriceInput | undefined; issues: Issue[] } {
+  const { values, issues } = readFields(fields, raw);
   if (!isObject(raw)) return { issues };
   const given = Array.isArray(raw.moreSourceUrls) ? raw.moreSourceUrls : [];
-  const links = given.flatMap((link) => webLink.safeParse(link).data ?? []);
+  const readable = given.flatMap((link) => webLink.safeParse(link).data ?? []);
+  // The rules look only at the site of a link. One of each is enough, and a list that is too long can still be judged.
+  const links = [...new Map(readable.map((link) => [new URL(link).hostname, link])).values()].slice(0, 18);
   const lowest = categories[category ?? "other"].dollars[0] * 100;
   const kindest = {
     currency: "USD", sourceName: "Unknown", evidenceCount: 1_000_000, provider: "auto.dev", pricedOn: today, sourceUrl: "https://one.invalid/",
-    moreSourceUrls: given.length > 0 && links.length === given.length ? links : [...links, "https://two.invalid/", "https://three.invalid/"],
+    moreSourceUrls: given.length > 0 && readable.length === given.length ? links : [...links, "https://two.invalid/", "https://three.invalid/"],
     lowCents: values.highCents ?? lowest, highCents: values.lowCents ?? lowest,
   };
   const bases = values.basis ? [values.basis] : values.condition === "new" ? ["retail"] : values.condition ? ["listings", "guides"] : ["retail", "listings", "guides"];
@@ -196,6 +204,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
   if (raw.different !== undefined && !values.different) entry.unreadDifferent = Infinity;
   const refuse = (part: string, reason: string) => entry.refused.push(`${label}, ${part}: ${reason}`);
 
+  const rules = priceRules(category, today);
   for (const [i, rawVersion] of (values.versions ?? []).entries()) {
     const version = readFields(versionFields, rawVersion);
     let part = `version ${i + 1} of the file`;
@@ -207,7 +216,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     const prices: PriceInput[] = [];
     const seen = new Set<string>();
     for (const rawPrice of version.values.prices ?? []) {
-      const { condition, price, issues } = readPrice(rawPrice, category, today);
+      const { condition, price, issues } = readPrice(rawPrice, rules);
       if (issues.length > 0) refuse(`${part}, price`, sentence(issues));
       if (condition && seen.has(condition)) refuse(`${part}, ${condition} price`, TWICE);
       if (condition) seen.add(condition);
