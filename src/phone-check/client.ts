@@ -1,7 +1,8 @@
-import type { Found, Sample } from "./engine";
-import models from "./models.json";
-import { downloads, sizesKnown, totalMegabytes } from "./numbers";
-import type { Answer, Started } from "./worker";
+import type { Found, Sample } from "../vision/engine";
+import models from "../vision/models.json";
+import { downloads } from "../vision/numbers";
+import type { Answer, Started } from "../vision/worker";
+import { sizesKnown, totalMegabytes } from "./numbers";
 
 export type Client = {
   megabytes: number;
@@ -22,7 +23,7 @@ const QUIET_LIMIT = 60_000;
 /** Loads the models in a background worker, so the page stays smooth. Time counts from the first moment. */
 export async function startClient(onMegabytes: (total: number) => void): Promise<Client> {
   const began = performance.now();
-  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("../vision/worker.ts", import.meta.url), { type: "module" });
   const waiting = new Map<number, { done(result: unknown): void; fail(error: unknown): void }>();
   let next = 0;
   let bytes = 0;

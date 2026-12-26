@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const models = JSON.parse(readFileSync("src/phone-check/models.json", "utf8"));
+const models = JSON.parse(readFileSync("src/vision/models.json", "utf8"));
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const folders = process.argv.slice(2);
 mkdirSync("public/models", { recursive: true });

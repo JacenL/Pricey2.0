@@ -1,6 +1,6 @@
 import type * as Ort from "onnxruntime-web";
 import models from "./models.json";
-import { BOX_ROWS, boxesWork, type Box } from "./numbers";
+import { BOX_ROWS, boxesWork, type ModelBox } from "./numbers";
 
 /**
  * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
@@ -71,7 +71,7 @@ export const madeUp = {
 
 /** Called with the size of each piece of a runtime or model file as it arrives. */
 export type OnProgress = (bytes: number) => void;
-export type Sample = { fingerprint: number[]; boxes: Box[] };
+export type Sample = { fingerprint: number[]; boxes: ModelBox[] };
 
 /** Loads both models on the graphics chip. Made for a worker, but nothing here needs one. */
 export async function startEngine(onProgress: OnProgress) {
@@ -121,13 +121,13 @@ export async function startEngine(onProgress: OnProgress) {
     return Array.from(only((await fingerprint.run({ pixel_values: picture })).embeds).data as Float32Array);
   }
   /** Every possible box, surest first. A score above 0 means more than 50% sure. */
-  async function allBoxes(picture: Ort.Tensor): Promise<Box[]> {
+  async function allBoxes(picture: Ort.Tensor): Promise<ModelBox[]> {
     const answer = await boxes.run({ pixel_values: picture });
     const logits = only(answer.logits);
     const places = only(answer.pred_boxes).data as Float32Array;
     const [, rows = 0, kinds = 0] = logits.dims;
     const scores = logits.data as Float32Array;
-    const found: Box[] = [];
+    const found: ModelBox[] = [];
     for (let row = 0; row < rows; row++) {
       let best = -Infinity;
       for (let kind = 0; kind < kinds; kind++) best = Math.max(best, scores[row * kinds + kind]!);

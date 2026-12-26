@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { followCamera, type Camera } from "../../phone-check/camera";
+import { followCamera, type Camera } from "../../vision/camera";
 import { startClue } from "../../phone-check/clue";
 import { startClient, type Client } from "../../phone-check/client";
 import { measure, report, TEST_SECONDS } from "../../phone-check/run";

@@ -1,8 +1,8 @@
-import type { Camera } from "./camera";
+import type { Camera } from "../vision/camera";
+import { agreement, BOX_ROWS, boxesWork, boxGap, type ModelBox } from "../vision/numbers";
+import reference from "../vision/reference.json";
 import type { Client } from "./client";
-import { agreement, BOX_ROWS, boxesWork, boxGap, fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
-import type { Box } from "./numbers";
-import reference from "./reference.json";
+import { fingerprintWorks, percentile, updatesPerSecond } from "./numbers";
 
 export const TEST_SECONDS = 30;
 const TAP_EVERY = 2000;
@@ -95,7 +95,7 @@ export function report(client: Client, m: Measured, ended: string | undefined, d
   const same = fingerprintWorks(client.sample.fingerprint, reference.fingerprint.length)
     ? agreement(client.sample.fingerprint, reference.fingerprint) : NaN;
   const gap = boxesWork(client.sample.boxes, BOX_ROWS)
-    ? boxGap(client.sample.boxes, reference.boxes as Box[]) : { score: NaN, place: NaN };
+    ? boxGap(client.sample.boxes, reference.boxes as ModelBox[]) : { score: NaN, place: NaN };
   const proven = m.seconds.length > 0 && m.mostBoxes > 0 && m.withBoxes >= ENOUGH;
   return [
     `Box updates per second: ${rate(m.seconds)}. ${proven ? "Goal: 10" : "NOT PROVEN, too few pictures had a box. Try again with more things in view."}`,
