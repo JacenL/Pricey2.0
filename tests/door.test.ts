@@ -1,0 +1,236 @@
+import { NextRequest } from "next/server";
+import { SignJWT } from "jose";
+import { unstable_doesMiddlewareMatch as proxyRuns } from "next/experimental/testing/server";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Db } from "@/db/client";
+import { POST } from "@/app/api/password/route";
+import { config, proxy } from "@/proxy";
+import { addressOf } from "@/server/auth/address";
+import { delayFor, tryPassword } from "@/server/auth/door";
+import { hashPassword, isPassword } from "@/server/auth/password";
+import { cookieName, readSession, sessionCookie } from "@/server/auth/session";
+import { testDb } from "./test-db";
+
+const state = vi.hoisted(() => ({ db: undefined as Db | undefined }));
+vi.mock("@/server/db", () => ({
+  appDb: () => {
+    if (!state.db) throw new Error("DATABASE_URL is missing");
+    return state.db;
+  },
+}));
+
+const site = "https://pricey.example";
+const password = "made up for this test";
+const none = async () => {};
+let db: Db;
+let hash: string;
+
+beforeAll(async () => {
+  vi.stubEnv("SESSION_KEY", "k".repeat(43));
+  db = await testDb();
+  hash = await hashPassword(password);
+});
+beforeEach(async () => {
+  state.db = db;
+  await db.query("truncate door, password_tries");
+  await db.query("select set_password($1)", [hash]);
+});
+
+const version = async () => (await db.query<{ version: string }>("select version from door"))[0]!.version;
+const cookieFor = async (v: string) => (await sessionCookie(v)).split(";")[0]!;
+const ask = (path: string, cookie?: string) => new NextRequest(new URL(path, site), { headers: cookie ? { cookie } : {} });
+const tries = async () => (await db.query<{ n: number }>("select count(*)::int as n from password_tries"))[0]!.n;
+const age = (minutes: number) => db.query("update password_tries set tried_at = tried_at - make_interval(secs => $1::int)", [minutes * 60]);
+const wrong = async (address: string, times: number) => {
+  for (let i = 0; i < times; i++) expect((await tryPassword(db, address, "wrong", none)).result).toBe("wrong");
+};
+/** Fast tries: the slow password check is tested once, not a hundred times. */
+const begin = async (address: string) => (await db.query<{ blocked: number | null }>("select blocked_seconds as blocked from begin_password_try($1)", [address]))[0]!.blocked;
+
+describe("passwords", () => {
+  it("keeps only a slow hash that is different each time", async () => {
+    const again = await hashPassword(password);
+    expect(again).not.toBe(hash);
+    expect(again).not.toContain(password);
+    expect(await isPassword(password, again)).toBe(true);
+    expect(await isPassword(`${password} `, again)).toBe(false);
+    await expect(isPassword(password, "plain")).rejects.toThrow("unknown form");
+  });
+});
+
+describe("tries (S6.2)", () => {
+  it("lets the right password in and does not count it", async () => {
+    expect(await tryPassword(db, "a", password, none)).toEqual({ result: "ok", version: await version() });
+    expect(await tries()).toBe(0);
+  });
+
+  it("refuses even the right password after ten wrong tries, for 15 minutes, from that address only", async () => {
+    await wrong("a", 1);
+    for (let i = 0; i < 9; i++) expect(await begin("a")).toBeNull();
+    const answer = await tryPassword(db, "a", password, none);
+    expect(answer).toMatchObject({ result: "blocked" });
+    expect((answer as { seconds: number }).seconds).toBeGreaterThan(14 * 60);
+    expect((await tryPassword(db, "b", password, none)).result).toBe("ok");
+    await age(14.5);
+    expect((await tryPassword(db, "a", password, none)).result).toBe("blocked");
+    await age(0.6);
+    expect((await tryPassword(db, "a", password, none)).result).toBe("ok");
+  });
+
+  it("counts the 15 minutes from the tenth try, not from the first", async () => {
+    for (let i = 0; i < 9; i++) await begin("a");
+    await age(14);
+    expect(await begin("a")).toBeNull();
+    await age(14);
+    expect(await begin("a")).toBeGreaterThan(0);
+  });
+
+  it("does not block ten wrong tries spread over a longer time", async () => {
+    for (let i = 0; i < 30; i++) {
+      expect(await begin("a")).toBeNull();
+      await age(2);
+    }
+  });
+
+  it("lets exactly ten of forty tries at the same moment through", async () => {
+    const answers = await Promise.all(Array.from({ length: 40 }, () => begin("a")));
+    expect(answers.filter((blocked) => blocked === null)).toHaveLength(10);
+    expect(await tries()).toBe(10);
+  });
+
+  it("slows everyone's tries down when many addresses guess", async () => {
+    expect([0, 50, 51, 80, 100, 9_999].map(delayFor)).toEqual([0, 0, 100, 3_000, 5_000, 5_000]);
+    await db.query("insert into password_tries (address) select 'x' || n from generate_series(1, 79) n");
+    const wait = vi.fn(none);
+    expect((await tryPassword(db, "new", password, wait)).result).toBe("ok");
+    expect(wait).toHaveBeenCalledExactlyOnceWith(3_000);
+  });
+
+  it("lets nobody in while no password is set", async () => {
+    await db.query("truncate door");
+    await expect(tryPassword(db, "a", "", none)).rejects.toThrow("No password has been set");
+  });
+});
+
+describe("sessions", () => {
+  it("are signed cookies that scripts and other sites cannot use", async () => {
+    const cookie = await sessionCookie(await version());
+    expect(cookie).toMatch(/; Path=\/; Max-Age=15552000; HttpOnly; SameSite=Lax/);
+    expect(await readSession(cookie.slice(cookieName.length + 1).split(";")[0])).toMatchObject({ version: await version() });
+  });
+
+  it("refuses changed, foreign, unsigned and expired ones", async () => {
+    const v = await version();
+    const token = (await cookieFor(v)).slice(cookieName.length + 1);
+    const make = (key: string, expires: string) => new SignJWT({ version: v }).setProtectedHeader({ alg: "HS256" }).setJti(crypto.randomUUID()).setExpirationTime(expires).sign(new TextEncoder().encode(key));
+    const [head, body] = token.split(".");
+    const unsigned = `${Buffer.from('{"alg":"none"}').toString("base64url")}.${body}.`;
+    expect(await readSession(await make("k".repeat(43), "1 day"))).not.toBeNull();
+    for (const bad of [undefined, "", "x", `${head}.${body}.`, unsigned, `${token.slice(0, -4)}AAAA`, await make("z".repeat(43), "1 day"), await make("k".repeat(43), "-1 day")]) {
+      expect(await readSession(bad)).toBeNull();
+    }
+  });
+
+  it("does not work without a long key", async () => {
+    vi.stubEnv("SESSION_KEY", "short");
+    await expect(sessionCookie(await version())).rejects.toThrow("SESSION_KEY");
+    await expect(readSession("x")).rejects.toThrow("SESSION_KEY");
+    vi.stubEnv("SESSION_KEY", "k".repeat(43));
+  });
+});
+
+describe("the door (S6.1)", () => {
+  const opened = (response: Response) => response.headers.get("x-middleware-next") === "1";
+  const pages = ["/", "/phone-check", "/anything/new", "/models/a.onnx", "/password/x", "/PASSWORD", "/_next/image?url=x"];
+
+  it("runs for every address except the compiled page code", () => {
+    for (const url of [...pages, "/password", "/api/health", "/api/password", "/_next/data/x/index.json", "/_next/static"]) expect(proxyRuns({ config, nextConfig: {}, url })).toBe(true);
+    expect(proxyRuns({ config, nextConfig: {}, url: "/_next/static/chunks/a.js" })).toBe(false);
+  });
+
+  it("shows strangers only the password page", async () => {
+    for (const page of pages) expect((await proxy(ask(page))).headers.get("location")).toBe(`${site}/password`);
+    expect((await proxy(ask("/api/health"))).status).toBe(401);
+    expect(opened(await proxy(ask("/password")))).toBe(true);
+  });
+
+  it("lets a signed-in phone through, until the password changes", async () => {
+    const cookie = await cookieFor(await version());
+    for (const page of [...pages, "/api/health"]) expect(opened(await proxy(ask(page, cookie)))).toBe(true);
+    await db.query("select set_password($1)", [hash]);
+    for (const page of pages) expect((await proxy(ask(page, cookie))).status).toBe(307);
+  });
+
+  it("stays shut when the database or the key is missing", async () => {
+    const cookie = await cookieFor(await version());
+    state.db = undefined;
+    expect((await proxy(ask("/", cookie))).status).toBe(503);
+    vi.stubEnv("SESSION_KEY", "");
+    for (const path of ["/", "/api/health"]) expect((await proxy(ask(path, cookie))).status).toBe(503);
+    vi.stubEnv("SESSION_KEY", "k".repeat(43));
+  });
+});
+
+describe("every server route", () => {
+  const files = import.meta.glob<Record<string, unknown>>("../src/app/**/route.{ts,tsx,js,jsx,mjs}");
+  const routes = Object.keys(files).filter((file) => file !== "../src/app/api/password/route.ts");
+  const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+  it("is found by this test", () => expect(routes).toContain("../src/app/api/health/route.ts"));
+
+  it.each(routes)("%s refuses strangers and old sessions by itself", async (file) => {
+    const route = await files[file]!();
+    const handlers = methods.filter((method) => typeof route[method] === "function");
+    expect(handlers.length).toBeGreaterThan(0);
+    const old = await cookieFor(await version());
+    await db.query("select set_password($1)", [hash]);
+    for (const method of handlers) {
+      for (const cookie of [undefined, old]) {
+        const request = new NextRequest(site, { method, headers: { origin: site, host: "pricey.example", ...(cookie && { cookie }) } });
+        expect((await (route[method] as (r: NextRequest) => Promise<Response>)(request)).status).toBe(401);
+      }
+    }
+  });
+});
+
+describe("the password form", () => {
+  const send = (value: string | null, headers: Record<string, string> = {}) => {
+    const body = new URLSearchParams(value === null ? {} : { password: value }).toString();
+    return POST(new NextRequest(`${site}/api/password`, { method: "POST", body, headers: { origin: site, host: "pricey.example", "content-type": "application/x-www-form-urlencoded", "content-length": String(body.length), ...headers } }));
+  };
+
+  it("signs a phone in with the right password", async () => {
+    const response = await send(password);
+    expect([response.status, response.headers.get("location")]).toEqual([303, "/"]);
+    const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
+    expect((await proxy(ask("/", cookie))).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("says when it is wrong, blocked or not working, and gives no cookie", async () => {
+    const where = async (response: Response) => (expect(response.headers.get("set-cookie")).toBeNull(), response.headers.get("location"));
+    expect(await where(await send("wrong"))).toBe("/password?problem=wrong");
+    expect(await where(await send(null))).toBe("/password?problem=wrong");
+    for (let i = 0; i < 9; i++) await begin("local");
+    expect(await where(await send(password))).toBe("/password?problem=blocked&minutes=15");
+    state.db = undefined;
+    expect(await where(await send(password))).toBe("/password?problem=down");
+  });
+
+  it("refuses other sites and huge forms without counting a try", async () => {
+    for (const origin of ["https://evil.example", "null", ""]) expect((await send("wrong", { origin })).status).toBe(403);
+    expect((await send("wrong", { "content-length": "5000" })).status).toBe(413);
+    expect(await tries()).toBe(0);
+  });
+});
+
+describe("addressOf", () => {
+  const from = (value: string | null, env: Record<string, string> = { VERCEL: "1" }) => addressOf(new Headers({ "x-forwarded-for": "6.6.6.6", ...(value !== null && { "x-vercel-forwarded-for": value }) }), env);
+
+  it.each([
+    ["203.0.113.9", "203.0.113.9"], ["::ffff:203.0.113.9", "203.0.113.9"], [null, "unknown"], ["not an address", "unknown"],
+    ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"], ["2001:DB8:1:2::9", "2001:db8:1:2::/64"], ["2001:0db8:0001:0002::", "2001:db8:1:2::/64"],
+    ["2001:db8::1", "2001:db8:0:0::/64"], ["::1", "0:0:0:0::/64"],
+  ])("reads %j as %j", (value, address) => expect(from(value)).toBe(address));
+
+  it("trusts the header only on Vercel", () => expect(from("203.0.113.9", {})).toBe("local"));
+});
