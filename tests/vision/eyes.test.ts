@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
+import { isNever, kinds, PERSON } from "@/vision/kinds";
 import type { Box, Row } from "@/vision/things";
-import { boxAt, row } from "./helpers";
+import { boxAt, row, type KindName } from "./helpers";
 
 type Picture = { width: number; height: number; part?: Box };
 /** Models that always see the same: `whole` in the whole picture, `closer` in any part of it. */
@@ -66,6 +67,35 @@ describe("looking and tapping", () => {
     expect(await eyes.look(camera)).toEqual([]);
     expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "nothing" });
     expect(eyes.asked).not.toContain("print");
+  });
+
+  describe.each(kinds.filter((_, kind) => isNever(kind)))("%s", (name) => {
+    // The finger is on the part of it that sticks out from under something surer, in almost the same place.
+    const place = boxAt(0.5, 0.5, 0.4);
+    const shifted = boxAt(0.55, 0.5, 0.4);
+    const edge = { x: 0.32, y: 0.5 };
+    const hidden: [string, Row[]][] = [
+      ...(["Book", "Stuffed Toy", "Cell Phone", "Chair", "Dog", "Person", "Notepaper"] as const).filter((other) => other !== name)
+        .map((other): [string, Row[]] => [`under a surer ${other}`, [row(name, place, 0.85), row(other, shifted, 0.9)]]),
+      ["as the second guess of a row that is dropped", [row("Book", place, 0.85, [name, 0.6]), row("Book", shifted, 0.9)]],
+      ["as the second guess of a row that stays", [row("Book", place, 0.85, [name, 0.6])]],
+      ["just above the threshold", [row(name, place, 0.31), row("Book", shifted, 0.9)]],
+    ];
+
+    it.each(hidden)("is never hidden %s", async (_, scene) => {
+      // A person may hold a laptop, so for them something nobody holds is behind.
+      const backgrounds: KindName[] = kinds.indexOf(name) === PERSON ? ["Car", "Refrigerator"] : ["Laptop", "Car", "Refrigerator"];
+      for (const background of backgrounds) {
+        const eyes = eyesOn([row(background, boxAt(0.5, 0.5, 1), 0.95), ...scene]);
+        expect(await eyes.tap(camera, edge)).toEqual({ result: "nothing" });
+        expect(eyes.asked).not.toContain("print");
+      }
+      // The same when only the closer look sees it. The finger is in the middle of that look.
+      const closer = scene.map((one): Row => ({ ...one, box: [one.box[0], one.box[1] + 0.18, one.box[2], one.box[3], one.box[4]] }));
+      const eyes = eyesOn([row("Refrigerator", boxAt(0.5, 0.5, 1), 0.95)], closer);
+      expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "nothing" });
+      expect(eyes.asked).toEqual(["whole", "part"]);
+    });
   });
 
   it("still finds what a person wears or holds: by its box, or in the closer look when the first one was weak", async () => {
