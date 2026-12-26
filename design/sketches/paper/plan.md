@@ -9,7 +9,7 @@ There is **one tag, and it is the same one the whole time**.
 - The tag itself hangs from whatever you tapped, with the torn edge still showing. It is far or near, front or back. No panel ever comes in.
 
 ## Lean: sleek
-The paper, the string and the light do the work. They are worked out for real, in a small shader: thin paper with fibres, a die-cut edge, a punched hole, two-ply twine, graphite that shines a little when the tag swings through the light. The rest is left empty.
+The paper, the string and the light do the work. They are worked out for real, in a small shader: thin paper with fibres, a die-cut edge, a punched hole, two-ply twine, graphite that shines a little while the tag swings through the light and never at rest. The rest is left empty.
 
 ## Colour
 The first theme, Snow:
@@ -26,7 +26,7 @@ Night is black paper, white pencil and grey twine. Kraft is brown wrapping paper
 ## Type
 - **Klee One** (SIL Open Font License), 400 and 600, for all words. It is the neat pencil handwriting of Japanese schoolbooks: exact, but clearly from a hand. Cut down to the letters we need.
 - **The numbers of prices** are drawn for this app, one stroke each, so the pencil can really write them. They are as wide as the tag allows, in full strokes.
-- Left aligned, as people write. Only the face sits in the middle, under the hole.
+- Words are left aligned, as people write. The face sits in the middle, under the hole, and so do the few words on the stub and on the small tags.
 
 ## Layout
 ```
@@ -58,3 +58,39 @@ Tap. The outline is plucked like a string and pulls tight, the tag drops out of 
 
 ## Made up
 All names, makers (Pellowick, Tambrel, Quorlet, Huxabee), shops (Thimblemart, Rummagely), prices, dates and counts are invented. Links go to example.com. The things in the photo are real products, and the names on the tag are not theirs.
+
+## What I looked at critically, and what I changed
+I looked at pictures of every moment at 402 x 874, in all three themes and on both photos.
+
+| What was wrong in the first version | What it is now |
+| --- | --- |
+| The price looked like stitched leather, because the shine followed the paper fibres | Real pencil: three passes with more pressure in the middle, and grain where the paper has a dip |
+| The outlines looked like a white marker | Thinner, with grain and changing pressure, and the ends run past each other |
+| Words at the lower right went grey from the shine | The shine exists only while the tag moves |
+| Going through the hole, the words of the tag were gone | The stub and the tag shared one drawing. The words now stay whole and fly past |
+| While the tag turned edge-on, the strings of the small tags ended in the air | They all run up to the same knot, as a bunch does |
+| The small tags tilted against their swing | They follow their string |
+| The corners of small shadows stuck out | Each side fades by itself, so the corners round off |
+| "Details" and the storage sizes were too close to tap safely | "Details" moved up beside the reason, and every target has its own 44 points |
+| A gap was left when the range became one price | The underline is drawn there |
+| Changing the paper by keyboard threw you back to the first button | You stay on the small tag you chose |
+| The first swing was so wide that the price was hard to read | It swings less, and the price is easy to read 0.5 s after the tap |
+
+## Measured
+- **One frame while the tag swings**: 2.6 ms typical, 95 of 100 frames under 3.1 ms. This counts the script and the wait for the graphics chip, in a WebKit browser on this Mac, 402 x 800 at two pixels a point. In four runs from first visit to "Not right?", one frame went over 8 ms: 9.0 ms, while the page was still loading. It has not been measured on an iPhone.
+- **At rest** nothing is drawn. The tag blinks now and then and sleeps again. While you look around, the picture moves a little, as in a hand.
+- **Contrast**, from the pixels of the finished pictures, all themes, both photos: the lowest is 5.2 to 1 (blue words on Kraft). The small names on the bunch are 8 to 1 or better.
+- **The price** "$79" is 230 x 102 points. In "object" it is 194 x 99.
+- **Fonts**: 24 KB together.
+
+## Good to know
+- Drag a corner, push the tag up, or sweep it sideways to turn it over. Tearing the stub works with a pull or a tap. Everything a drag does, a tap does too.
+- Mouse: one price. Laptop: not sure first, then a range that narrows. Chair: used only. A tap on nothing asks you to move closer.
+- `index.html?photo=bright` shows the other photo. `?calm` acts as if "reduce motion" is on. `?cost` measures the frames.
+- `index.html#price@0.5` stops half a second after the tap, for pictures. Others: `#hello`, `#looking`, `#checking`, `#range`, `#narrowed`, `#details`, `#wrong`, `#thanks`, `#lifted`, `#turning`. Add `?theme=night` or `?theme=kraft`.
+
+## Not perfect
+- On a very narrow phone (320 points) "Keep looking" touches the first small tag on the details, and the small print is small.
+- It needs WebGL 2. Without it there is only a line that says so.
+- The outlines are drawn by hand for these two photos. In the app they would come from the model that finds the things.
+- I have not tried it on an iPhone or with VoiceOver itself. The buttons, names and spoken lines are there, and the keyboard has been tried.

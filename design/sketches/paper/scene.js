@@ -129,7 +129,6 @@
     const point = (w) => ({ x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, w });
     const rope = Array.from({ length: LINKS + 1 }, () => point(1));
     const hole = point(0.07), low = point(0.022);
-    const bodies = [...rope, hole, low];
     const yaw = spring(-0.09, 10.5, 0.24);
     const size = spring(1, 19, 0.86);
     const length = spring(100, 17, 0.95);
@@ -177,7 +176,7 @@
     // ---- places ----
     const near = () => Math.min(1.12, (width - 44) / W, (height - 236) / (H + 10));
     const far = () => Math.min(0.87, (width - 100) / W, (height * 0.55 - 60) / LONG);
-    const slipSize = () => (mode === "looking" || mode === "opening" ? 0.8 : mode === "price" || mode === "checking" ? 0.7 : 0.62);
+    const slipSize = () => (mode === "looking" || mode === "opening" ? 0.8 : mode === "price" || mode === "checking" ? 0.7 : clamp((width - 202) / W, 0.44, 0.62)); // beside the bunch
     const slipTop = () => height - foot - 20 - 84 * slipSize();
     const farHole = () => Math.min(height * 0.37, slipTop() - 26 - LONG * far());
     const nearHole = () => slipTop() - 34 - LONG * near();
@@ -382,7 +381,7 @@
 
       yaw.to = restYaw();
       if (grip) {
-        const dx = grip.x - grip.x0, dy = grip.y - grip.y0;
+        const dx = grip.x - grip.x0;
         // Sideways turns the tag over, the way you sweep a hanging sign around. It also comes along a little.
         const turn = dx / (W * size.v * 0.62);
         yaw.to += clamp(turn * 1.57, -3.1, 3.1);
@@ -1196,7 +1195,6 @@
       const s = p.s;
       const flat = through ? Math.max(0, 1 - through * 4) : 1;
       const thick = through ? 4.6 : 3.9 * clamp(s, 0.5, 1.15);
-      const knot = rope[LINKS];
       const line = rope.map((b) => project([b.x, b.y, b.z]));
       const slipping = through ? -height * 1.5 * through * through * 6 : 0;
       for (const q of line) q[1] += slipping;
