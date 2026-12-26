@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { neonDb, withoutAddress } from "./client";
+import { neonDb, parsers, withoutAddress } from "./client";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -98,4 +98,11 @@ describe("never repeats a good address either", () => {
     expect((error as Error).message).toContain("(database address)");
     expect(everything(error)).not.toContain("hidden-word");
   });
+});
+
+it("reads bytes as the database sends them by default, and refuses the older form instead of losing them", () => {
+  const read = parsers[17]!;
+  expect(read("\\x414243")).toEqual(new Uint8Array([65, 66, 67]));
+  expect(read("\\x")).toEqual(new Uint8Array());
+  expect(() => read("ABC")).toThrow("bytes in a form");
 });
