@@ -86,3 +86,131 @@ describe("second holdout", () => {
     expect(leaked.length, JSON.stringify(leaked)).toBeLessThanOrEqual(other.length * 0.05);
   });
 });
+
+describe("last small round", () => {
+  it.each([
+    ["IWC", "Pilot's Watch Mark XX"],
+    ["Example", "Diver's Watch 300M"],
+    ["Example", "Driver's Chronograph Watch"],
+    ["Example", "Captain's Smartwatch Pro"],
+    ["Example", "Men's Watch Classic"],
+    ["Example", "Women's Watch Petite"],
+    ["Example", "Kid's Watch Digital"],
+  ])("accepts job or common-noun possessive %s %s", (maker, model) => {
+    expect(photo.safeParse(maker + " " + model).success).toBe(true);
+    expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
+  });
+
+  it.each([
+    ["Dell", "XPS 15 9530 (2023)"],
+    ["Dell", "XPS 17 9730 (2023)"],
+    ["Dell", "Precision 16 5680 (2023)"],
+    ["Example", "Notebook 14 7420 (2022)"],
+    ["Example", "Ultrabook 10 1020 (2024)"],
+    ["Example", "Studio 18 8800 (2025)"],
+  ])("accepts size-model-year laptop %s %s", (maker, model) => {
+    expect(photo.safeParse(maker + " " + model).success).toBe(true);
+    expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
+  });
+
+  it.each([
+    "000 12 3456",
+    "000 12 (2020)",
+    "(212) 555-0142",
+    "Kim's phone",
+    "Model 09 9530 (2023)",
+    "Model 19 9530 (2023)",
+  ])("still refuses %s", (line) => {
+    expect(problemWith(line)).toBeDefined();
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each([
+    "Sample Rd 34",
+    "Example Avenue 12 Springfield",
+    "Oak Street 42b",
+    "Maple Lane 7 Testville",
+    "Pine Blvd 101",
+    "Cedar Drive 18",
+  ])("refuses street word before house number %s", (line) => {
+    expect(problemWith(line)).toBeDefined();
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each([
+    "Road Runner",
+    "Example Avenue",
+    "External Hard Drive 2 TB",
+    "Samsung Solid State Drive 4 TB",
+    "Square 2",
+    "Trail 3",
+  ])("accepts street-like product name %s", (line) => {
+    expect(photo.safeParse(line).success).toBe(true);
+  });
+
+  it.each([
+    "2FA code 482113",
+    "code 482113 expires",
+    "MFA code 918273",
+    "OTP code 551029",
+    "Code: 482113",
+    "code is 739104",
+  ])("refuses security code %s", (line) => {
+    expect(problemWith(line)).toBeDefined();
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each([
+    "Code Vein",
+    "Code Geass",
+    "Dress Code",
+    "Time Code Pro",
+    "Code 3",
+  ])("accepts code-like product name %s", (line) => {
+    expect(photo.safeParse(line).success).toBe(true);
+  });
+
+  it.each([
+    "property of Kim Example",
+    "if found call Kim",
+    "if found return to",
+    "Property of Example School",
+    "if found please message",
+    "If found, text owner",
+  ])("refuses owner note %s", (line) => {
+    expect(problemWith(line)).toBeDefined();
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each([
+    "Call of Duty",
+    "Found Audio",
+    "Found Studio Monitor",
+    "Lost and Found",
+    "Foundational Speaker",
+  ])("accepts owner-note-like product name %s", (line) => {
+    expect(photo.safeParse(line).success).toBe(true);
+  });
+
+  it.each([
+    "pass phrase demo",
+    "my pass phrase",
+    "pass-phrase: test",
+    "Pass Phrase",
+    "passphrase demo",
+    "WiFi pass phrase",
+  ])("refuses pass phrase %s", (line) => {
+    expect(problemWith(line)).toBeDefined();
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each([
+    "Pass Labs XA25",
+    "All-Access Pass",
+    "Season Pass Edition",
+    "Phrase Synthesizer",
+    "Pass Through Adapter",
+  ])("accepts pass/phrase-like product name %s", (line) => {
+    expect(photo.safeParse(line).success).toBe(true);
+  });
+});

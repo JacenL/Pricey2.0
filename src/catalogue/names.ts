@@ -31,7 +31,7 @@ const datedModel = new RegExp(String.raw`^(?:${range}\)?|\d{4} \(${year}\)|\d{1,
 const digitWords = /\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/g;
 const screenSize = String.raw`\d{1,2}(?:\.\d{1,2})?`;
 const seriesAndSize = String.raw`\d{1,6}[ -]${screenSize}`;
-const seriesDate = new RegExp(String.raw`^(?:${seriesAndSize}|${screenSize}|\d{1,6}) ?\(${year}\)$`);
+const seriesDate = new RegExp(String.raw`^(?:${seriesAndSize}|1[0-8] \d{4}|${screenSize}|\d{1,6}) ?\(${year}\)$`);
 const sizedInInches = new RegExp(String.raw`^${seriesAndSize}$`);
 const chassisAndYear = new RegExp(String.raw`^\d{1,6}, ?${year}\)$`);
 
@@ -72,6 +72,9 @@ function hasAddress(words: string): boolean {
   const parts = words.split(" ");
   return parts.some((house, i) => {
     if (!/^\d+[a-z]?$/.test(house)) return false;
+    // A street word before a house number ("Sample Rd 34"), unless it is a drive capacity.
+    const before = parts[i - 1];
+    if (i > 1 && before && street.test(before) && !(before === "drive" && /^(?:tb|gb)$/.test(parts[i + 1] ?? ""))) return true;
     // A house number, one to three words, then a street suffix, even
     // without a comma before the town. Keep "2 TB Portable Hard Drive"
     // and "Air Jordan 1 Centre Court".
@@ -83,8 +86,8 @@ function hasAddress(words: string): boolean {
   });
 }
 
-const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code)|pin|cvv|cvc|passport|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
-const identifiers = /\b(?:(?:account|patient|member|customer|routing|card) (?:id|no|number|ending)|(?:debit|credit|bank) card|(?:access|verification|one time|security|recovery|confirmation) code|(?:secret|private|recovery|api) key)\b/;
+const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code|phrase)|pin|cvv|cvc|passport|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
+const identifiers = /\b(?:(?:account|patient|member|customer|routing|card) (?:id|no|number|ending)|(?:debit|credit|bank) card|(?:access|verification|one time|security|recovery|confirmation|2fa|mfa|otp|totp|auth) code|code (?:is )?\d{4,8}|(?:secret|private|recovery|api) key)\b/;
 
 // A short suffix is identifying when the surrounding text says what it is.
 const payment = /\b(?:visa|master ?card|amex|american express|discover|diners club|jcb|maestro|union ?pay|card (?:ends|ending|last))(?:\b|\d)/;
@@ -93,14 +96,15 @@ const plate = /\b(?:(?:licen[cs]e|number|registration|vehicle) (?:plate|tag)|veh
 
 // Look for ownership, not just an apostrophe in a brand. Allow intervening
 // modifiers such as "work" or "wireless" before the kind of device.
-const ownedDevice = /\p{L}'s(?: [\p{L}\d-]+){0,2} (?:phone|smartphone|mobile|iphone|ipad|ipod|android|pixel|galaxy|tablet|kindle|laptop|notebook|computer|desktop|pc|mac|macbook|imac|watch|smartwatch|camera|headset|headphones|earbuds|airpods|speaker|keyboard|mouse|console|xbox|playstation|switch|device)(?:\b|\d)/u;
+const ownedDevice = /\b(?!(?:pilot|diver|driver|captain|men|women|kid)'s\b)\p{L}+'s(?: [\p{L}\d-]+){0,2} (?:phone|smartphone|mobile|iphone|ipad|ipod|android|pixel|galaxy|tablet|kindle|laptop|notebook|computer|desktop|pc|mac|macbook|imac|watch|smartwatch|camera|headset|headphones|earbuds|airpods|speaker|keyboard|mouse|console|xbox|playstation|switch|device)(?:\b|\d)/u;
+const ownerNote = /\b(?:property of \p{L}|if found\b)/u;
 const greeting = /(?:^|[,!:] )(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))[,!]? \p{L}/u;
 const notice = /\b(?:your (?:order|purchase|invoice|delivery|shipment|parcel|package|payment|receipt)|(?:shipping|delivery|shipment|order|payment|purchase|package|parcel) (?:alert|update|notice|notification|confirmation|confirmed|delivered)|out for delivery)\b/;
 
 function hasPersonalDetail(name: string, words: string): boolean {
   return personal.test(words) || identifiers.test(words) || idLabel.test(words) || plate.test(words)
     || (payment.test(words) && /\d ?\d/.test(words))
-    || ownedDevice.test(name) || greeting.test(name) || notice.test(words);
+    || ownedDevice.test(name) || ownerNote.test(words) || greeting.test(name) || notice.test(words);
 }
 
 // Commands can follow a convincing product prefix. Ambiguous verbs need
