@@ -226,6 +226,18 @@ describe("round three database boundaries", () => {
   });
 });
 
+it("keeps a hyphen that ends a part of the name, also before brackets or a small number", async () => {
+  for (const [plain, suffix] of [["Model O (2023)", "Model O- (2023)"], ["Model O 2", "Model O- 2"], ["Model O (Wireless)", "Model O- (Wireless)"], ["Model O", "Model O-"], ["Model 3 (2023)", "Model 3- (2023)"], ["Model O, 2023", "Model O-, 2023"]]) {
+    expect(await db.query("select name_key($1) = name_key($2) as same", [plain, suffix]), suffix).toEqual([{ same: false }]);
+  }
+  expect(await db.query("select name_key('Model O- (Wireless)') = name_key('Model O- Wireless') as same")).toEqual([{ same: true }]);
+});
+
+it("lists names that differ only in a hyphen between digits", async () => {
+  const look = await addLook("Acme", "910-005620");
+  expect(await db.query("select look_id from similar_looks('Acme', '910005620')")).toEqual([{ look_id: look }]);
+});
+
 it("refuses punctuation-only names in the database too", async () => {
   const look = await addLook("Acme", "One");
   for (const name of ["-", "+", "(-)", "'", "///"]) {
