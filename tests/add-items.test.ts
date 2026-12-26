@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addItems, checkItems, formatReport } from "@/catalogue/add";
@@ -448,5 +451,185 @@ describe("scripts/add-items.mjs", () => {
     const noFile = await run(process.execPath, ["scripts/add-items.mjs", "add", "dev"]).catch((e: { code: number; stderr: string }) => e);
     expect((noFile as { code: number }).code).toBe(1);
     expect((noFile as { stderr: string }).stderr.trim().length).toBeGreaterThan(5);
+  });
+
+  it("writes the whole report (>200,000 bytes) through a pipe before exiting with code 1", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
+    const itemsFile = join(dir, "big.json");
+    const bigItems = Array.from({ length: 1_500 }, (_, i) => ({
+      category: "phone",
+      maker: `bad@example-${i}.invalid`,
+      model: `Model ${i} ${"x".repeat(120)}`,
+      twins: [],
+      versions: [],
+    }));
+    writeFileSync(itemsFile, JSON.stringify(bigItems));
+    try {
+      const code = await run(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { readFileSync } from "node:fs";
+           import { addItems, formatReport } from "./src/catalogue/add.ts";
+           const items = JSON.parse(readFileSync(${JSON.stringify(itemsFile)}, "utf8"));
+           const report = await addItems({ query: async () => [], together: async () => [] }, items, "${TODAY}");
+           console.log(formatReport(report));
+           if (report.refused.length > 0) process.exitCode = 1;`,
+        ],
+        { maxBuffer: 10 * 1024 * 1024 },
+      ).catch((e: { code: number; stdout: string; stderr: string }) => e);
+      const res = code as { code: number; stdout: string };
+      expect(res.code).toBe(1);
+      expect(res.stdout.length).toBeGreaterThan(200_000);
+      expect(res.stdout).toContain("Model 1499");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Round 2 fixes", () => {
+  it("1. handles concurrent add and check in both orders", async () => {
+    const pic0 = goodPicture(0);
+    const pic1 = goodPicture(1);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    // Order A: add adds pic1 just before check's transaction runs -> check must NOT confirm the look.
+    let firedA = false;
+    const racingCheckDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedA) {
+          firedA = true;
+          await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const checkReport = await checkItems(racingCheckDb, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(checkReport.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+
+    // Order B: check confirms the look just before add's transaction runs -> add must clear checked_at and twins_checked_at.
+    let firedB = false;
+    const pic2 = goodPicture(2);
+    const racingAddDb: WritingDb = {
+      query: db.query,
+      together: async (steps) => {
+        if (!firedB) {
+          firedB = true;
+          await checkItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
+        }
+        return db.together(steps);
+      },
+    };
+    const addReport = await addItems(racingAddDb, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
+    expect(addReport.refused).toEqual([]);
+    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
+      { checked_at: null, twins_checked_at: null },
+    ]);
+  });
+
+  it("2. refuses to check the look when any picture is refused or contradictory, while checking valid versions/prices", async () => {
+    const pic0 = goodPicture(0);
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+
+    const badPicReport = await checkItems(
+      db,
+      [goodItem({ pictures: [pic0, goodPicture(1, { url: "http://example.com/bad.jpg" })] })],
+      TODAY,
+    );
+    expect(badPicReport.refused.some((r) => r.includes("picture"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+    expect(await db.query("select checked_at is not null as ok from versions")).toEqual([{ ok: true }]);
+    expect(await db.query("select checked_at is not null as ok from prices")).toEqual([{ ok: true }]);
+
+    const contraReport = await checkItems(
+      db,
+      [goodItem({ pictures: [pic0], wrongPictures: [pic0.sha256] })],
+      TODAY,
+    );
+    expect(contraReport.refused.some((r) => r.includes("both pictures and wrongPictures"))).toBe(true);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+  });
+
+  it("4. removes the outside_twins row when the twin gets its own entry", async () => {
+    const first = goodItem({
+      maker: "Apple",
+      model: "iPhone 15 Pro",
+      twins: [{ maker: "Apple", model: "iPhone 14 Pro", sourceUrl: "https://example.com/14pro" }],
+      pictures: [goodPicture(0)],
+    });
+    const second = goodItem({
+      maker: "Apple",
+      model: "iPhone 14 Pro",
+      twins: [],
+      pictures: [goodPicture(1)],
+    });
+    await addItems(db, [first], TODAY);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 1 }]);
+
+    await addItems(db, [second], TODAY);
+    const reAdd = await addItems(db, [first], TODAY);
+    expect(reAdd.refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+
+    const checked = await checkItems(db, [first], TODAY);
+    expect(checked.refused).toEqual([]);
+    expect(checked.checked).toContain("Apple iPhone 15 Pro, twins check");
+  });
+
+  it("5. never lets a database address or password appear in the report", async () => {
+    const secretUrl = "postgres://user:super-secret@db.example.com/prod";
+    const report = await addItems(
+      db,
+      [goodItem({ maker: secretUrl, model: "Leaky" }), goodItem({ pictures: [goodPicture(0, { url: secretUrl })] })],
+      TODAY,
+    );
+    expect(report.refused.length).toBeGreaterThanOrEqual(2);
+    expect(formatReport(report)).not.toContain("super-secret");
+    expect(report.refused.join("\n")).not.toContain("super-secret");
+  });
+
+  it("6. refuses a picture with width or height above 100,000 and names the field", async () => {
+    const report = await addItems(
+      db,
+      [
+        goodItem({
+          pictures: [
+            goodPicture(0, { width: 100_001 }),
+            goodPicture(1, { height: 200_000 }),
+            goodPicture(2),
+          ],
+        }),
+      ],
+      TODAY,
+    );
+    expect(report.refused).toHaveLength(2);
+    expect(report.refused.some((r) => r.includes("width"))).toBe(true);
+    expect(report.refused.some((r) => r.includes("height"))).toBe(true);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+  });
+
+  it("7. refreshes a picture with a new link and credit and clears the look check", async () => {
+    const pic0 = goodPicture(0, { url: "https://example.com/old.jpg", credit: "Old Credit" });
+    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 1 }]);
+
+    const updatedPic = goodPicture(0, { url: "https://example.com/new.jpg", credit: "New Credit" });
+    const report = await addItems(db, [goodItem({ pictures: [updatedPic] })], TODAY);
+    expect(report.refused).toEqual([]);
+    expect(report.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(await db.query("select url, credit from reference_pictures")).toEqual([
+      { url: "https://example.com/new.jpg", credit: "New Credit" },
+    ]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
+      { checked_at: null, twins_checked_at: null },
+    ]);
+    expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
   });
 });

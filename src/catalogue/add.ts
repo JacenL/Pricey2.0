@@ -11,7 +11,7 @@ type ParsedPicture = { url: string; credit?: string; sha256: string; width: numb
 type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
 type ParsedItem = {
   label: string; look: LookInput; different: string[]; versions: ParsedVersion[];
-  pictures: ParsedPicture[]; twins: ParsedTwin[] | null; twinsValid: boolean; wrongPictures: string[];
+  pictures: ParsedPicture[]; picturesValid: boolean; twins: ParsedTwin[] | null; twinsValid: boolean; wrongPictures: string[];
 };
 type ExistingLook = { id: number; category: string; maker: string; model: string; checked_at: string | null; twins_checked_at: string | null };
 type ExistingVersion = { id: number; details_key: string; checked_at: string | null };
@@ -41,7 +41,7 @@ function firstIssue(error: z.ZodError): string {
   const issue = error.issues[0];
   if (!issue) return "is not valid";
   const field = issue.path.join(".");
-  return field ? `${field} ${issue.message}` : issue.message;
+  return withoutAddress(field ? `${field} ${issue.message}` : issue.message);
 }
 
 const itemShape = z.strictObject({
@@ -56,14 +56,16 @@ const versionShape = z.strictObject({ details: z.record(z.string(), z.unknown())
 const twinShape = z.strictObject({ maker: z.unknown(), model: z.unknown(), sourceUrl: webLink.optional() });
 const pictureShape = z.strictObject({
   url: webLink, credit: credit(200).optional(), sha256: sha256Schema,
-  width: z.int().positive(), height: z.int().positive(), fingerprint: z.array(z.number()),
+  width: z.int().positive().max(100_000, "must be at most 100,000"),
+  height: z.int().positive().max(100_000, "must be at most 100,000"),
+  fingerprint: z.array(z.number()),
 });
 
 function rawName(raw: unknown, index: number): string {
   if (typeof raw === "object" && raw !== null) {
     const { maker, model } = raw as { maker?: unknown; model?: unknown };
     const text = `${typeof maker === "string" ? maker : ""} ${typeof model === "string" ? model : ""}`.trim();
-    if (text) return text;
+    if (text) return withoutAddress(text);
   }
   return `Item ${index + 1}`;
 }
@@ -114,16 +116,18 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
   }
 
   const pictures: ParsedPicture[] = [];
+  let picturesValid = true;
   const seenShas = new Set<string>();
   for (const rawPic of shape.data.pictures ?? []) {
     const pShape = pictureShape.safeParse(rawPic);
-    if (!pShape.success) { refused.push(`${label}, picture: ${firstIssue(pShape.error)}.`); continue; }
-    if (seenShas.has(pShape.data.sha256)) { refused.push(`${label}, picture: Appears twice in this item.`); continue; }
+    if (!pShape.success) { picturesValid = false; refused.push(`${label}, picture: ${firstIssue(pShape.error)}.`); continue; }
+    if (seenShas.has(pShape.data.sha256)) { picturesValid = false; refused.push(`${label}, picture: Appears twice in this item.`); continue; }
     seenShas.add(pShape.data.sha256);
     try {
       const vector = storedFingerprint(pShape.data.fingerprint);
       pictures.push({ url: pShape.data.url, ...(pShape.data.credit ? { credit: pShape.data.credit } : {}), sha256: pShape.data.sha256, width: pShape.data.width, height: pShape.data.height, vector });
     } catch (error) {
+      picturesValid = false;
       refused.push(`${label}, picture: fingerprint ${errorText(error)}.`);
     }
   }
@@ -141,7 +145,7 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
     }
   }
 
-  return { ok: true, item: { label, look, different: shape.data.different ?? [], versions, pictures, twins, twinsValid, wrongPictures: shape.data.wrongPictures ?? [] }, refused };
+  return { ok: true, item: { label, look, different: shape.data.different ?? [], versions, pictures, picturesValid, twins, twinsValid, wrongPictures: shape.data.wrongPictures ?? [] }, refused };
 }
 
 /** Loads what is currently saved for a look, including similar names. */
@@ -234,9 +238,12 @@ async function saveTwins(db: WritingDb, pending: { lookId: number; label: string
         if (savedTwin) {
           if (savedTwin.id === entry.lookId) { report.refused.push(`${tLabel}: An item cannot be its own twin.`); continue; }
           const [low, high] = entry.lookId < savedTwin.id ? [entry.lookId, savedTwin.id] : [savedTwin.id, entry.lookId];
-          const existing = await db.query("select 1 from look_twins where look_id = $1 and twin_id = $2", [low, high]);
-          if (existing.length > 0) report.unchanged.push(tLabel);
-          else { await db.query("insert into look_twins (look_id, twin_id) values ($1, $2)", [low, high]); report.added.push(tLabel); }
+          const results = await db.together([
+            ["insert into look_twins (look_id, twin_id) values ($1, $2) on conflict (look_id, twin_id) do nothing returning look_id", [low, high]],
+            ["delete from outside_twins where look_id = $1 and maker_key = name_key($2) and model_key = name_key($3) returning look_id", [entry.lookId, twin.maker, twin.model]],
+          ]);
+          if ((results[0]?.length ?? 0) > 0) report.added.push(tLabel);
+          else report.unchanged.push(tLabel);
         } else {
           if (!twin.sourceUrl) { report.refused.push(`${tLabel}: An outside twin needs a source link.`); continue; }
           const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
@@ -273,8 +280,10 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
 
     const steps: Step[] = [];
     const pending = emptyReport();
-    if (saved.exact) pending.unchanged.push(item.label);
-    else {
+    if (saved.exact) {
+      steps.push(["select id from looks where id = $1 for update", [saved.exact.id]]);
+      pending.unchanged.push(item.label);
+    } else {
       steps.push(["insert into looks (category, maker, model) values ($1, $2, $3) on conflict (maker_key, model_key) do nothing", [item.look.category, item.look.maker, item.look.model]]);
       pending.added.push(item.label);
     }
@@ -319,34 +328,47 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
       }
     }
 
-    let addedPicture = false;
+    let touchedPicture = false;
     for (const pic of item.pictures) {
       const pLabel = `${item.label}, picture`;
-      const [savedPic] = await db.query<{ look_id: number; has_fp: boolean }>(
-        "select r.look_id, exists(select from fingerprints_models_1 f where f.picture_id = r.id) as has_fp from reference_pictures r where r.sha256 = $1",
+      const [savedPic] = await db.query<{ look_id: number; url: string; credit: string | null; has_fp: boolean }>(
+        "select r.look_id, r.url, r.credit, exists(select from fingerprints_models_1 f where f.picture_id = r.id) as has_fp from reference_pictures r where r.sha256 = $1",
         [pic.sha256],
       );
       if (savedPic && (!saved.exact || savedPic.look_id !== saved.exact.id)) {
         report.refused.push(`${pLabel}: This picture is already used by another item.`);
         continue;
       }
-      if (savedPic && savedPic.has_fp) { pending.unchanged.push(pLabel); continue; }
-      if (!savedPic) {
-        steps.push([
-          "insert into reference_pictures (look_id, url, credit, sha256, width, height) select id, $3, $4, $5, $6, $7 from looks where maker_key = name_key($1) and model_key = name_key($2) on conflict (sha256) do nothing",
-          [item.look.maker, item.look.model, pic.url, pic.credit ?? null, pic.sha256, pic.width, pic.height],
-        ]);
-        addedPicture = true;
+      const picCredit = pic.credit ?? null;
+      if (savedPic && savedPic.has_fp && savedPic.url === pic.url && savedPic.credit === picCredit) {
+        pending.unchanged.push(pLabel);
+        continue;
+      }
+      if (savedPic && (savedPic.url !== pic.url || savedPic.credit !== picCredit)) {
+        steps.push(
+          ["delete from reference_pictures where sha256 = $1 and look_id = $2", [pic.sha256, savedPic.look_id]],
+          ["insert into reference_pictures (look_id, url, credit, sha256, width, height) values ($1, $2, $3, $4, $5, $6)", [savedPic.look_id, pic.url, picCredit, pic.sha256, pic.width, pic.height]],
+        );
+        pending.refreshed.push(pLabel);
+        touchedPicture = true;
+      } else {
+        if (!savedPic) {
+          steps.push([
+            "insert into reference_pictures (look_id, url, credit, sha256, width, height) select id, $3, $4, $5, $6, $7 from looks where maker_key = name_key($1) and model_key = name_key($2) on conflict (sha256) do nothing",
+            [item.look.maker, item.look.model, pic.url, picCredit, pic.sha256, pic.width, pic.height],
+          ]);
+        }
+        pending.added.push(pLabel);
+        touchedPicture = true;
       }
       steps.push([
         "insert into fingerprints_models_1 (picture_id, numbers) select id, $2::vector from reference_pictures where sha256 = $1 on conflict (picture_id) do nothing",
         [pic.sha256, pic.vector],
       ]);
-      pending.added.push(pLabel);
     }
 
-    if (addedPicture && saved.exact?.checked_at) {
-      steps.push(["update looks set checked_at = null where id = $1", [saved.exact.id]]);
+    if (touchedPicture) {
+      steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
     if (steps.length > 0) await db.together(steps);
     report.added.push(...pending.added);
@@ -367,26 +389,43 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
   return forEachItem(db, input, today, async (item, saved, report) => {
     if (!saved.exact) { report.refused.push(`${item.label}: Not found in the database.`); return; }
 
-    const steps: Step[] = [];
+    const steps: Step[] = [["select id from looks where id = $1 for update", [saved.exact.id]]];
     const pending = emptyReport();
     const filePics = new Map(item.pictures.map((p) => [p.sha256, p.url]));
     const toDelete = new Set<string>();
+    let picturesValid = item.picturesValid;
     for (const sha of new Set(item.wrongPictures)) {
       const pLabel = `${item.label}, picture ${sha.slice(0, 8)}`;
-      if (filePics.has(sha)) report.refused.push(`${pLabel}: Listed in both pictures and wrongPictures.`);
-      else if (!saved.picturesBySha.has(sha)) report.refused.push(`${pLabel}: Is not saved for this item.`);
-      else { toDelete.add(sha); pending.removed.push(pLabel); }
+      if (filePics.has(sha)) {
+        picturesValid = false;
+        report.refused.push(`${pLabel}: Listed in both pictures and wrongPictures.`);
+      } else if (!saved.picturesBySha.has(sha)) {
+        report.refused.push(`${pLabel}: Is not saved for this item.`);
+      } else {
+        toDelete.add(sha);
+      }
     }
+    const deleteIdx = toDelete.size > 0 ? steps.length : -1;
     if (toDelete.size > 0) {
-      steps.push(["delete from reference_pictures where look_id = $1 and sha256 = any($2::text[])", [saved.exact.id, [...toDelete]]]);
+      steps.push(["delete from reference_pictures where look_id = $1 and sha256 = any($2::text[]) returning sha256", [saved.exact.id, [...toDelete]]]);
     }
 
+    let checkLookIdx = -1;
     if (saved.exact.checked_at) pending.unchanged.push(item.label);
+    else if (!picturesValid) report.refused.push(`${item.label}, pictures: Some picture entries are invalid or contradictory.`);
     else {
-      const remaining = [...saved.picturesBySha.values()].filter((p) => !toDelete.has(p.sha256));
-      const picturesMatch = remaining.length === filePics.size && remaining.every((pic) => filePics.get(pic.sha256) === pic.url);
-      if (!picturesMatch) report.refused.push(`${item.label}, pictures: Saved pictures do not match the file.`);
-      else { steps.push(["update looks set checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(item.label); }
+      const shas = item.pictures.map((p) => p.sha256);
+      const urls = item.pictures.map((p) => p.url);
+      checkLookIdx = steps.length;
+      steps.push([
+        `update looks l set checked_at = now()
+         where l.id = $1 and l.checked_at is null
+           and (select count(*) from reference_pictures r where r.look_id = l.id) = $2::int
+           and (select count(*) from reference_pictures r join unnest($3::text[], $4::text[]) as f(sha256, url)
+                on r.sha256 = f.sha256 and r.url = f.url where r.look_id = l.id) = $2::int
+         returning l.id`,
+        [saved.exact.id, item.pictures.length, shas, urls],
+      ]);
     }
 
     const seenKeys = new Set<string>();
@@ -431,10 +470,18 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       }
     }
 
-    if (steps.length > 0) await db.together(steps);
+    const results = await db.together(steps);
+    if (deleteIdx >= 0) {
+      for (const row of (results[deleteIdx] ?? []) as { sha256: string }[]) {
+        report.removed.push(`${item.label}, picture ${row.sha256.slice(0, 8)}`);
+      }
+    }
+    if (checkLookIdx >= 0) {
+      if ((results[checkLookIdx]?.length ?? 0) > 0) report.checked.push(item.label);
+      else report.refused.push(`${item.label}, pictures: Saved pictures do not match the file.`);
+    }
     report.checked.push(...pending.checked);
     report.unchanged.push(...pending.unchanged);
-    report.removed.push(...pending.removed);
   });
 }
 
@@ -445,6 +492,6 @@ export function formatReport(report: Report): string {
   ];
   return sections
     .filter(([, entries]) => entries.length > 0)
-    .map(([title, entries]) => `${title} (${entries.length}):\n${entries.map((entry) => `  - ${entry}`).join("\n")}`)
+    .map(([title, entries]) => `${title} (${entries.length}):\n${entries.map((entry) => `  - ${withoutAddress(entry)}`).join("\n")}`)
     .join("\n\n");
 }

@@ -27,7 +27,7 @@ try {
   const report = command === "add" ? await addItems(db, items, today) : await checkItems(db, items, today);
   const text = formatReport(report);
   if (text) console.log(text);
-  if (report.refused.length > 0) process.exit(1);
+  if (report.refused.length > 0) process.exitCode = 1;
 } catch (error) {
   console.error(withoutAddress(error instanceof Error ? error.message : String(error)));
   process.exit(1);
