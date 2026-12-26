@@ -94,6 +94,8 @@ describe("match (S3.1)", () => {
     await db.query("insert into look_twins values ($1, $2)", [a, b]);
     expect(names(await match(db, version, tap))).toEqual(["One", "Two"]);
     await db.query("truncate look_twins");
+    expect(names(await match(db, version, tap))).toEqual(["One", "Two"]); // someone has to look for twins again first
+    await db.query("update looks set twins_checked_at = now()");
     expect(names(await match(db, version, tap))).toBe("One");
     await db.query("update looks set twins_checked_at = null");
     expect(names(await match(db, version, tap))).toEqual(["One", "Two"]);
