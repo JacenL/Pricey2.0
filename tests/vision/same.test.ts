@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
 import { GAP, startFollowing } from "@/vision/follow";
 import { alike, categoryOf, isBig, isNever, isPortable, kinds } from "@/vision/kinds";
@@ -9,6 +9,9 @@ import { boxAt, kindOf, row, seen, type KindName } from "./helpers";
  * Pictures that are changed in a way that must not matter. The two answers are compared, so these rules need no
  * list of what is right for each picture, and find the rare picture nobody thought of.
  */
+// Thousands of pictures for each rule, on machines of any speed. These rules say what is right, not how fast it is.
+vi.setConfig({ testTimeout: 30_000 });
+
 type Picture = { width: number; height: number; part?: Box };
 const camera: Picture = { width: 1280, height: 720 };
 /** Half of each side is looked at closer, so places in fractions of 64 stay exact and many things are equally near. */
