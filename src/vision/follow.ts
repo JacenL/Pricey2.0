@@ -36,6 +36,8 @@ type Track = {
   picked: boolean;
   /** Whether a clear person already stood in the same place when this thing was seen. */
   withPerson: boolean;
+  /** Whether a whole look has seen this track since it was made. */
+  inWhole: boolean;
   /** A person, an animal or a paper is there now. No box, but the number stays for a moment, as for anything missing. */
   hidden?: boolean;
 };
@@ -266,7 +268,7 @@ export function startFollowing() {
   }
 
   function add({ kind, sure, box }: Seen, boxed: boolean, withPerson = false): Track {
-    const track = { id: next++, kind, sure, last: box, shown: box, pace: { x: 0, y: 0 }, missed: 0, boxed, picked: false, withPerson };
+    const track = { id: next++, kind, sure, last: box, shown: box, pace: { x: 0, y: 0 }, missed: 0, boxed, picked: false, withPerson, inWhole: true };
     tracks.push(track);
     return track;
   }
@@ -287,6 +289,7 @@ export function startFollowing() {
     track.shown = smooth(track.shown, seen.box);
     track.missed = 0;
     track.hidden = false;
+    track.inWhole = true;
     track.boxed ||= isShown(seen);
   }
 
@@ -351,12 +354,13 @@ export function startFollowing() {
       if (seenBefore) return seenBefore.id;
       const taken = new Set(matched.values());
       for (const used of usedByTap) if (!samePlace(used.thing, tapped)) taken.add(used.track);
-      const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one);
+      const candidates = tracks.filter((other) => !taken.has(other) && (other.inWhole || samePlace({ kind: other.kind, box: other.last }, one) || samePlace({ kind: other.kind, box: other.shown }, one)));
+      const track = matchBest([one], candidates).get(one);
       if (track) {
         usedByTap.push({ thing: one, track });
         return track.id;
       }
-      const made: Track = { id: next++, kind: one.kind, sure: one.sure, last: one.box, shown: one.box, pace: { x: 0, y: 0 }, missed: 0, boxed: false, picked: false, withPerson: false };
+      const made: Track = { id: next++, kind: one.kind, sure: one.sure, last: one.box, shown: one.box, pace: { x: 0, y: 0 }, missed: 0, boxed: false, picked: false, withPerson: false, inWhole: false };
       fresh.push({ thing: one, track: made });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
       if (place) place.track ??= made;

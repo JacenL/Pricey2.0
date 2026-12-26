@@ -59,7 +59,7 @@ const hasScreen = (kind: number) => {
 
 /** Whether a held thing beats the smallest person box under the finger. Both boxes must be in the same coordinates. */
 function fitsPerson(kind: number, box: Box, person?: Box): boolean {
-  if (!canBeHeld(kind)) return false;
+  if (!isPortable(kind)) return false;
   if (!person) return true;
   return area(box) <= area(person) * 2 || (hasScreen(kind) && cover(box, person) >= 0.65);
 }
@@ -154,7 +154,7 @@ function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const held = clear.some(fits);
   // On it, or clearly smaller than it. A bottle beside a chair, both about as large, says nothing about the chair.
   const isUnder = (big: Seen) => isBig(big.kind) && clear.some(({ kind, box }) => !isNever(kind) && !isBig(kind) && (area(box) * ALIKE < area(big.box) || cover(big.box, box) >= 0.65));
-  const left = here.filter((one) => !(held && one.kind === PERSON) && !isUnder(one) && !(smallestPerson && canBeHeld(one.kind) && !fits(one)));
+  const left = here.filter((one) => !(held && one.kind === PERSON) && !isUnder(one) && !(smallestPerson && isPortable(one.kind) && !fits(one)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
   const small = left.filter(({ box }) => area(box) <= smallest * ALIKE).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
@@ -223,8 +223,8 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     if (unclear.length) return unclear.some(theirs) ? "closer" : "nothing";
     return found && theirs(found) ? inWhole(found) : "nothing";
   }
-  // Parts of the big thing itself are no tie: all are big, and one is called what the first look called it.
-  if (unclear.length && !(hit && isBig(hit.kind) && unclear.every(({ kind }) => isBig(kind)) && unclear.some(({ kind }) => alike(kind, hit.kind)))) return "closer";
+  // Parts of the big thing itself are no tie: all are called like the first look called it.
+  if (unclear.length && !(hit && isBig(hit.kind) && unclear.every(({ kind }) => alike(kind, hit.kind)))) return "closer";
   if (hit) {
     // Something small on or in front of something big. When we cannot tell what, the big thing is not sent without asking.
     const unsure = { ...hit, doubt: true };

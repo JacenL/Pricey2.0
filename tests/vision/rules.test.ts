@@ -168,6 +168,14 @@ describe("known faults", () => {
     eyes.scene.whole = [row("Person", place, 0.9)];
     expect(await eyes.look(camera)).toEqual([]);
   });
+
+  it("4. a clear book on a person seen only in the closer look gives ask, never item", async () => {
+    const at = { x: 0.5, y: 0.5 };
+    const person = row("Person", boxAt(0.5, 0.5, 0.8), 0.9);
+    const book = row("Book", boxAt(0.5, 0.5, 0.35), 0.9);
+    const tap = await eyesOn([person], [book]).tap(camera, at);
+    expect(tap.result).toBe("ask");
+  });
 });
 
 const SCENES = 5000;
@@ -600,6 +608,171 @@ describe("random scene rules", () => {
       const back = follow([s]);
       if (back.some((t) => t.id === oldId)) {
         failures.push(`R9-reused seed=${i} fromTap=${fromTap} gap=${gap} oldId=${oldId} k=${k}`);
+      }
+      if (failures.length >= 10) break;
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R10 (S2.3): big thing behind, two clear boxes of different kinds of similar size with tap in middle never returns an item", async () => {
+    const rng = makeRng(10010);
+    const failures: string[] = [];
+    const bigKinds = kinds.filter((_, k) => isBig(k));
+    const distinctPool: KindName[] = [
+      "Chair", "Bicycle", "Monitor/TV", "Refrigerator", "Oven", "Piano", "Toilet", "Sink", "Bathtub", "Scooter",
+      "Cup", "Bottle", "Watch", "Cell Phone", "Laptop", "Camera", "Keyboard", "Head Phone", "Sneakers", "Hat",
+      "Book", "Wallet/Purse", "Desk", "Bed", "Couch", "Coffee Table",
+    ];
+    for (let i = 0; i < 400; i++) {
+      const bgKind = pickOne(rng, bigKinds);
+      const bgBox = boxAt(0.5, 0.5, randBetween(rng, 0.85, 0.98), randBetween(rng, 0.85, 0.98));
+      const whole = [row(bgKind, bgBox, randBetween(rng, 0.7, 0.98))];
+
+      const at = { x: randBetween(rng, 0.35, 0.65), y: randBetween(rng, 0.35, 0.65) };
+      const look = closerWindow(at, camera);
+      const spot = { x: (at.x - look.x) / look.w, y: (at.y - look.y) / look.h };
+
+      const k1 = pickOne(rng, distinctPool);
+      let k2 = pickOne(rng, distinctPool);
+      while (k2 === k1 || (categoryOf(kinds.indexOf(k1)) !== null && categoryOf(kinds.indexOf(k1)) !== "other" && categoryOf(kinds.indexOf(k1)) === categoryOf(kinds.indexOf(k2)))) {
+        k2 = pickOne(rng, distinctPool);
+      }
+
+      // In closer-look coordinates, place two boxes of similar size side by side (or stacked) with the tap in the middle between them.
+      const size = randBetween(rng, 0.22, 0.38);
+      const size2 = size * randBetween(rng, 0.92, 1.08);
+      const maxOffset = Math.min(size, size2) * 0.45;
+      const offset = randBetween(rng, Math.min(size, size2) * 0.25, maxOffset);
+      const vertical = rng() < 0.5;
+      const b1 = vertical ? boxAt(spot.x, spot.y - offset, size) : boxAt(spot.x - offset, spot.y, size);
+      const b2 = vertical ? boxAt(spot.x, spot.y + offset, size2) : boxAt(spot.x + offset, spot.y, size2);
+      if (b1.x < 0.02 || b1.y < 0.02 || b1.x + b1.w > 0.98 || b1.y + b1.h > 0.98) continue;
+      if (b2.x < 0.02 || b2.y < 0.02 || b2.x + b2.w > 0.98 || b2.y + b2.h > 0.98) continue;
+      if (overlap(b1, b2) > 0.6) continue;
+
+      const closer = [row(k1, b1, randBetween(rng, 0.6, 0.98)), row(k2, b2, randBetween(rng, 0.6, 0.98))];
+      const eyes = eyesOn(whole, closer);
+      const res = await eyes.tap(camera, at);
+      if (res.result === "item" || res.result === "ask") {
+        failures.push(`R10 seed=${i} bg=${bgKind} k1=${k1} k2=${k2} res=${res.result} ${fmtScene(i, whole, closer, at, res.thing)}`);
+        if (failures.length >= 10) break;
+      }
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R11 (S2.6): person and held/portable thing give the same answer from the whole picture or only the closer look", async () => {
+    const rng = makeRng(11011);
+    const failures: string[] = [];
+    // Every kind the app shows or asks about that is portable (not living/paper/big/surface/car/sign/fixed).
+    const portableKinds = kinds.filter((_, k) => isPortable(k));
+    expect(portableKinds.length).toBeGreaterThan(200);
+
+    for (let i = 0; i < 400; i++) {
+      const k = pickOne(rng, portableKinds);
+      const at = { x: randBetween(rng, 0.35, 0.65), y: randBetween(rng, 0.35, 0.65) };
+      const look = closerWindow(at, camera);
+      const personSize = randBetween(rng, 0.55, 0.85);
+      const personBox = boxAt(at.x, at.y, Math.min(personSize, 2 * Math.min(at.x, 1 - at.x)), Math.min(personSize, 2 * Math.min(at.y, 1 - at.y)));
+      const personRow = row("Person", personBox, randBetween(rng, 0.7, 0.98));
+
+      // Place the thing fully inside both the person box and the closer look window, smaller than the person.
+      const maxW = Math.min(look.w * 0.6, personBox.w * 0.55);
+      const maxH = Math.min(look.h * 0.6, personBox.h * 0.55);
+      const w = randBetween(rng, maxW * 0.35, maxW * 0.85);
+      const h = randBetween(rng, maxH * 0.35, maxH * 0.85);
+      const cx = at.x + randBetween(rng, -w * 0.15, w * 0.15);
+      const cy = at.y + randBetween(rng, -h * 0.15, h * 0.15);
+      const thingWholeBox = boxAt(cx, cy, w, h);
+      const thingCloserBox = {
+        x: (thingWholeBox.x - look.x) / look.w,
+        y: (thingWholeBox.y - look.y) / look.h,
+        w: thingWholeBox.w / look.w,
+        h: thingWholeBox.h / look.h,
+      };
+      // Ensure it is not cut off by the closer look edges.
+      if (thingCloserBox.x <= 0.03 || thingCloserBox.y <= 0.03 || thingCloserBox.x + thingCloserBox.w >= 0.97 || thingCloserBox.y + thingCloserBox.h >= 0.97) continue;
+
+      const sure = randBetween(rng, 0.6, 0.98);
+      const expected = categoryOf(kinds.indexOf(k)) !== null ? "item" : "ask";
+      const wholeAns = await eyesOn([personRow, row(k, thingWholeBox, sure)], []).tap(camera, at);
+      const closerAns = await eyesOn([personRow], [row(k, thingCloserBox, sure)]).tap(camera, at);
+      if (wholeAns.result !== expected || closerAns.result !== expected) {
+        failures.push(`R11 seed=${i} kind=${k} cat=${categoryOf(kinds.indexOf(k))} canBeHeld=${canBeHeld(kinds.indexOf(k))} expected=${expected} whole=${wholeAns.result} closer=${closerAns.result}`);
+        if (failures.length >= 10) break;
+      }
+    }
+    if (failures.length) console.log(failures.join("\n"));
+    expect(failures).toEqual([]);
+  });
+
+  it("R12: 2 to 5 standing non-overlapping things of the same kind seen only in closer looks keep their numbers across random taps and empty looks", async () => {
+    const rng = makeRng(12012);
+    const failures: string[] = [];
+    const pool: KindName[] = ["Watch", "Cup", "Cell Phone", "Camera", "Bottle"];
+
+    for (let i = 0; i < 400; i++) {
+      const k = pickOne(rng, pool);
+      const count = 2 + Math.floor(rng() * 4);
+      const size = 0.07;
+      // Place `count` non-overlapping things near each other so closer-look proximity would otherwise confuse them.
+      const centers: Point[] = [];
+      for (let attempt = 0; attempt < 100 && centers.length < count; attempt++) {
+        const pt = { x: randBetween(rng, 0.25, 0.75), y: randBetween(rng, 0.25, 0.75) };
+        const ok = centers.every((o) => Math.abs(o.x - pt.x) >= size * 1.15 || Math.abs(o.y - pt.y) >= size * 1.15);
+        if (ok) centers.push(pt);
+      }
+      if (centers.length < 2) continue;
+
+      const closerFor = (at: Point, target: Point): Row => {
+        const look = closerWindow(at, camera);
+        return row(k, boxAt((target.x - look.x) / look.w, (target.y - look.y) / look.h, size / look.w, size / look.h), 0.9);
+      };
+
+      const eyes = eyesOn([], []);
+      // Track each thing's assigned id across up to GAP empty looks in total (since a track only survives GAP missed looks).
+      const idFor = new Map<number, number>();
+      let emptyLooks = 0;
+
+      const steps = 6 + Math.floor(rng() * 5);
+      let failed = false;
+      for (let s = 0; s < steps && !failed; s++) {
+        // Occasionally run empty looks, keeping the total <= GAP so every tracked thing survives.
+        if (emptyLooks < GAP && rng() < 0.45) {
+          const blanks = 1 + Math.floor(rng() * (GAP - emptyLooks));
+          for (let b = 0; b < blanks; b++) {
+            eyes.scene.whole = [];
+            await eyes.look(camera);
+            emptyLooks += 1;
+          }
+        }
+        const idx = Math.floor(rng() * centers.length);
+        const pt = centers[idx]!;
+        eyes.scene.whole = [];
+        eyes.scene.closer = [closerFor(pt, pt)];
+        const res = await eyes.tap(camera, pt);
+        if (res.result !== "item" && res.result !== "ask") {
+          failures.push(`R12-noitem seed=${i} step=${s} res=${res.result}`);
+          failed = true;
+          break;
+        }
+        const id = res.thing.id;
+        const prev = idFor.get(idx);
+        if (prev !== undefined && prev !== id) {
+          failures.push(`R12-changed seed=${i} step=${s} kind=${k} thing=${idx} expected=${prev} got=${id} emptyLooks=${emptyLooks}`);
+          failed = true;
+          break;
+        }
+        for (const [otherIdx, otherId] of idFor) {
+          if (otherIdx !== idx && otherId === id) {
+            failures.push(`R12-shared seed=${i} step=${s} kind=${k} thing=${idx} shares id=${id} with thing=${otherIdx}`);
+            failed = true;
+            break;
+          }
+        }
+        idFor.set(idx, id);
       }
       if (failures.length >= 10) break;
     }

@@ -246,7 +246,7 @@ describe("deciding a tap", () => {
     expect(decide([person], at, look, watch(0.8))).toMatchObject({ kind: kindOf("Watch") });
     expect(decide([person], at, look, watch(0.45))).toBe("nothing");
     expect(decide([person], at, look, watch(0.8, true))).toBe("nothing");
-    expect(decide([person], at, look, [seen("Book", boxAt(0.5, 0.5))])).toBe("nothing");
+    expect(decide([person], at, look, [seen("Book", boxAt(0.5, 0.5))])).toMatchObject({ kind: kindOf("Book") });
     expect(decide([person], at, look, [])).toBe("nothing");
   });
 
@@ -313,9 +313,10 @@ describe("deciding a tap", () => {
     }
   });
 
-  it("still takes the big thing when the closer look sees two parts of it", () => {
+  it("takes the big thing when the closer look sees two parts of it, and asks to move closer when one is another kind", () => {
     const fridge = seen("Refrigerator", boxAt(0.5, 0.5, 0.9));
-    expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Oven", boxAt(0.5625, 0.5, 0.25))])).toBe(fridge);
+    expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Oven", boxAt(0.5625, 0.5, 0.25))])).toBe("closer");
+    expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Refrigerator", boxAt(0.5625, 0.5, 0.25))])).toBe(fridge);
   });
 
   it("asks to move closer when two other big things stand before a big one", () => {
