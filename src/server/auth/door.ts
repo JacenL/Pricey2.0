@@ -19,9 +19,14 @@ export async function tryPassword(db: Db, address: string, password: string, wai
   if (row.blocked_seconds !== null) return { result: "blocked", seconds: row.blocked_seconds };
   if (!row.password_hash || !row.version) throw new Error("No password has been set");
   await wait(delayFor(row.tries_everywhere ?? 0));
-  if (!(await isPassword(password, row.password_hash))) return { result: "wrong" };
-  await db.query("delete from password_tries where id = $1", [row.try_id]);
-  return { result: "ok", version: row.version };
+  let wrong = false;
+  try {
+    wrong = !(await isPassword(password, row.password_hash));
+  } finally {
+    // Only a wrong password counts, not one we could not compare.
+    if (!wrong) await db.query("delete from password_tries where id = $1", [row.try_id]);
+  }
+  return wrong ? { result: "wrong" } : { result: "ok", version: row.version };
 }
 
 /** The signed-in phone behind a request, or null. Asks the database, so a changed password works at once. */

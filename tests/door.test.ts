@@ -64,6 +64,16 @@ describe("tries (S6.2)", () => {
     expect(await tries()).toBe(0);
   });
 
+  it("counts only passwords that were compared and are wrong", async () => {
+    await db.query("truncate door");
+    for (let i = 0; i < 11; i++) await expect(tryPassword(db, "a", password, none)).rejects.toThrow("No password has been set");
+    await db.query("select set_password('not a hash')");
+    for (let i = 0; i < 11; i++) await expect(tryPassword(db, "a", password, none)).rejects.toThrow("unknown form");
+    expect(await tries()).toBe(0);
+    await db.query("select set_password($1)", [hash]);
+    expect((await tryPassword(db, "a", password, none)).result).toBe("ok");
+  });
+
   it("refuses even the right password after ten wrong tries, for 15 minutes, from that address only", async () => {
     await wrong("a", 1);
     for (let i = 0; i < 9; i++) expect(await begin("a")).toBeNull();

@@ -45,8 +45,10 @@ begin
     return;
   end if;
 
-  insert into password_tries (address) values (from_address) returning id into try_id;
-  select count(*) into tries_everywhere from password_tries p where p.tried_at > clock_timestamp() - interval '15 minutes';
   select d.password_hash, d.version into begin_password_try.password_hash, begin_password_try.version from door d;
+  if found then -- without a password there is nothing to try
+    insert into password_tries (address) values (from_address) returning id into try_id;
+    select count(*) into tries_everywhere from password_tries p where p.tried_at > clock_timestamp() - interval '15 minutes';
+  end if;
   return next;
 end $$;
