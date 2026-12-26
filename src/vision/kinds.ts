@@ -42,7 +42,7 @@ export const kinds = [
 ] as const;
 
 type KindName = (typeof kinds)[number];
-type Group = Exclude<Category, "other"> | "living" | "paper" | "flat" | "surface" | "big";
+type Group = Exclude<Category, "other"> | "living" | "paper" | "flat" | "sign" | "surface" | "big" | "fixed";
 
 /** What each kind is to us. To correct one, move its name. A kind that is in no list here is `other`: known, but without a category of its own. */
 const groups: Record<Group, KindName[]> = {
@@ -68,12 +68,14 @@ const groups: Record<Group, KindName[]> = {
   // A box, but always ask before a picture is sent. The model has no kind for documents, mail or bank cards and answers with one of these:
   // a made-up bank card came back as a traffic sign, 80% sure, and a letter as a book or a flag.
   flat: [
-    "None", "Picture/Frame", "Book", "Flag", "Blackboard/Whiteboard", "Napkin", "Traffic Sign", "Stop Sign", "Speed Limit Sign", "Crosswalk Sign",
-    "Folder", "Tissue", "Wallet/Purse", "Poker Card",
+    "Picture/Frame", "Book", "Flag", "Napkin", "Folder", "Tissue", "Wallet/Purse", "Poker Card",
   ],
+  // The same, but nobody holds these. On a person they are a sign behind them or a card in their hand, and a tap gives nothing.
+  sign: ["None", "Traffic Sign", "Stop Sign", "Speed Limit Sign", "Crosswalk Sign"],
   // A box, but always ask, because a letter or a card on it would be in the picture too. A closer look first checks whether something on it was meant.
   surface: [
     "Desk", "Cabinet/shelf", "Bench", "Stool", "Couch", "Carpet", "Bed", "Dinning Table", "Nightstand", "Coffee Table", "Side Table",
+    "Blackboard/Whiteboard",
   ],
   // Things without a category of their own that people ride in or stand in front of. Here too, a closer look checks for something smaller.
   big: [
@@ -83,6 +85,11 @@ const groups: Record<Group, KindName[]> = {
     "Washing Machine/Drying Machine", "Hot-air balloon", "Ambulance", "Helicopter", "Induction Cooker", "Rickshaw", "Formula 1", "Dishwasher",
     "Urinal", "Treadmill",
   ],
+  // Smaller things without a category of their own that stay where they are, so nobody holds or wears them.
+  fixed: [
+    "Street Lights", "Traffic Light", "Fire Hydrant", "Parking meter", "Surveillance Camera", "Power outlet", "Faucet", "Showerhead", "Hurdle",
+    "Trash bin Can",
+  ],
 };
 
 const groupOf: (Group | "other")[] = kinds.map((name) => (Object.keys(groups) as Group[]).find((group) => groups[group].includes(name)) ?? "other");
@@ -91,8 +98,8 @@ export const PERSON = kinds.indexOf("Person");
 /** Our category, or null when the kind does not say enough to send a picture without asking. */
 export function categoryOf(kind: number): Category | null {
   const group = groupOf[kind];
-  if (!group || group === "living" || group === "paper" || group === "flat" || group === "surface") return null;
-  return group === "big" ? "other" : group;
+  if (!group || group === "living" || group === "paper" || group === "flat" || group === "sign" || group === "surface") return null;
+  return group === "big" || group === "fixed" ? "other" : group;
 }
 /** Two answers for what may be one thing: the same kind, or both a car. */
 export function alike(a: number, b: number): boolean {
@@ -103,5 +110,7 @@ export function alike(a: number, b: number): boolean {
 export const isNever = (kind: number) => groupOf[kind] === "living" || groupOf[kind] === "paper";
 /** Something on it or in front of it may have been meant. */
 export const isBig = (kind: number) => groupOf[kind] === "big" || groupOf[kind] === "surface";
-/** Something a person can hold or wear, so it wins over the person around it. */
-export const canBeHeld = (kind: number) => categoryOf(kind) !== null && !isBig(kind) && groupOf[kind] !== "car";
+/** Something people hold or wear. On a person, an animal or a paper, a tap never goes to anything else. */
+export const isPortable = (kind: number) => !isNever(kind) && !isBig(kind) && groupOf[kind] !== "car" && groupOf[kind] !== "sign" && groupOf[kind] !== "fixed";
+/** The same, and we know what it is, so it wins over the person who holds it even when their box is smaller. */
+export const canBeHeld = (kind: number) => isPortable(kind) && categoryOf(kind) !== null;

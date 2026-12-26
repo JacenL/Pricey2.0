@@ -1,5 +1,5 @@
 import type { Category } from "@/catalogue/types";
-import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
+import { alike, canBeHeld, categoryOf, isBig, isNever, isPortable, PERSON } from "./kinds";
 import type { ModelBox } from "./numbers";
 
 /** Left, top, width and height as shares of the picture, 0 to 1. */
@@ -71,47 +71,68 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
 
 const share = (score: number) => 1 / (1 + Math.exp(-score));
 
-/** Everything in the picture that is at least `least` sure, once each, surest first. */
+/** Surest first. Things that are equally sure get a fixed order too, so the order of the model's answers never matters. */
+const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
+
+/**
+ * Everything in the picture that is at least `least` sure, once each, surest first. A person who fills a chair stays
+ * next to it: they are two things, and a tap there is on the person.
+ */
 export function settle(rows: Row[], least = SEEN): Seen[] {
   const seen: Seen[] = [];
   for (const { box: [, x, y, w, h], thing, never } of rows) {
     const best = never.score >= thing.score ? never : thing;
     const next: Seen = { kind: best.kind, sure: share(best.score), box: clip({ x: x - w / 2, y: y - h / 2, w, h }), doubt: best === thing && share(never.score) >= SEEN };
-    if (next.sure >= least && area(next.box) > 0) seen.push(next);
+    if (next.sure < least || area(next.box) === 0) continue;
+    seen.push(next);
+    if (next.doubt && !isPortable(next.kind)) seen.push({ kind: never.kind, sure: share(never.score), box: next.box, doubt: false });
   }
   const kept: Seen[] = [];
-  for (const next of seen.sort((a, b) => b.sure - a.sure)) {
+  for (const next of seen.sort(inOrder)) {
     const twin = kept.find((other) => samePlace(other, next));
     if (!twin) kept.push(next);
-    else if (isNever(next.kind) && !isNever(twin.kind) && next.sure >= SEEN) twin.doubt = true;
+    else if (isNever(next.kind) && !isNever(twin.kind) && next.sure >= SEEN) {
+      twin.doubt = true;
+      if (!isPortable(twin.kind) && !kept.some((other) => isNever(other.kind) && samePlace(other, next))) kept.push(next);
+    }
   }
   return kept;
 }
 
 const isClear = ({ sure }: Seen) => sure >= SEEN;
-/** Sure enough to get a box of its own. A tap on a person, an animal or a paper never goes to anything less. */
+/** Sure enough to get a box of its own. */
 export const isShown = ({ sure, doubt }: Seen) => sure >= SHOW && !doubt;
 /** Whether the finger is on a person, an animal or a paper. A faint one counts only when nothing there is surer. */
 function neverAt(seen: Seen[], at: Point): boolean {
-  const here = seen.filter(({ box }) => holds(box, at)).sort((a, b) => b.sure - a.sure);
-  return here.some((one, i) => isNever(one.kind) && (i === 0 || isClear(one)));
+  const here = seen.filter(({ box }) => holds(box, at));
+  const surest = Math.max(...here.filter(({ kind }) => !isNever(kind)).map(({ sure }) => sure));
+  return here.some((one) => isNever(one.kind) && (isClear(one) || one.sure >= surest));
 }
+/** What may win a tap on a person, an animal or a paper: something clearly there that people hold or wear. */
+const mayWin = (one: Seen) => isShown(one) && isPortable(one.kind);
+
+/** Two things are equally near when the finger is this much nearer to one middle than to the other, or less, in boxes. */
+const TIE = 0.1;
 
 /**
  * What is under the finger: the smallest box there, or of boxes about as small, the one whose middle is nearest.
  * What a person holds or wears comes before the person, and anything on a bed or a desk before the bed or the desk.
+ * `tied` has all that are about as small and nearly as near, when that is more than one. Two animals are no tie: both give nothing.
  */
-export function under(seen: Seen[], at: Point): Seen | undefined {
+function pick(seen: Seen[], at: Point): { best?: Seen; tied: Seen[] } {
   const never = neverAt(seen, at);
-  const here = seen.filter((one) => holds(one.box, at) && (!never || isNever(one.kind) || isShown(one)));
+  const here = seen.filter((one) => holds(one.box, at) && (!never || isNever(one.kind) || mayWin(one)));
   const clear = here.filter(isShown);
   const held = clear.some(({ kind }) => canBeHeld(kind));
   const onTop = clear.some(({ kind }) => !isNever(kind) && !isBig(kind));
   const left = here.filter(({ kind }) => !(held && kind === PERSON) && !(onTop && isBig(kind)));
   const smallest = Math.min(...left.map(({ box }) => area(box)));
   const away = ({ box }: Seen) => Math.hypot((at.x - middle(box).x) / box.w, (at.y - middle(box).y) / box.h);
-  return left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b))[0];
+  const small = left.filter(({ box }) => area(box) <= smallest * 1.5).sort((a, b) => away(a) - away(b) || Number(isNever(b.kind)) - Number(isNever(a.kind)) || inOrder(a, b));
+  const near = small.filter((one) => away(one) - away(small[0]!) < TIE);
+  return { best: small[0], tied: near.length > 1 && !near.every(({ kind }) => isNever(kind)) ? near : [] };
 }
+export const under = (seen: Seen[], at: Point) => pick(seen, at).best;
 
 /** A square around the tap, half as wide as the picture's shorter side, kept inside the picture. */
 export function around(at: Point, width: number, height: number): Box {
@@ -138,8 +159,8 @@ function hintAt(seen: Seen[], at: Point, look: Box): boolean {
 
 /** Whether the first look settles the tap. If not, `decide` needs a closer look around it. */
 export function needsCloserLook(seen: Seen[], at: Point): boolean {
-  const hit = under(seen.filter(isClear), at);
-  return !hit || hit.kind === PERSON || isBig(hit.kind);
+  const { best: hit, tied } = pick(seen.filter(isClear), at);
+  return !hit || tied.length > 0 || hit.kind === PERSON || isBig(hit.kind);
 }
 
 /**
@@ -147,31 +168,42 @@ export function needsCloserLook(seen: Seen[], at: Point): boolean {
  * `look` has, with places as shares of that area. Both with faint things included.
  */
 export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = []): Seen | "closer" | "nothing" {
-  const hit = under(seen.filter(isClear), at);
-  if (!look) return hit && !isNever(hit.kind) ? hit : "nothing";
+  const { best: hit, tied } = pick(seen.filter(isClear), at);
+  if (!look) return tied.length ? "closer" : hit && !isNever(hit.kind) ? hit : "nothing";
   const spot = { x: (at.x - look.x) / look.w, y: (at.y - look.y) / look.h };
   const inWhole = (one: Seen): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
   const clear = closer.filter(isClear);
-  const found = under(clear, spot);
+  const { best: found, tied: unclear } = pick(clear, spot);
   const never = neverAt(seen, at) || neverAt(closer, spot);
   const hint = hintAt(closer, spot, look) || hintAt(seen, at, WHOLE);
 
+  if (tied.length) {
+    // Seeing only one of them now settles nothing. Something clearly smaller on top of them does.
+    if (!found || isNever(found.kind)) return found ? "nothing" : "closer";
+    const top = inWhole(found);
+    const again = pick([...tied, top], at);
+    return !unclear.length && !cut(found, look) && (!never || mayWin(found)) && again.best === top && !again.tied.length ? top : "closer";
+  }
   if (hit?.kind === PERSON) {
     // Only something they clearly hold or wear.
-    return found && canBeHeld(found.kind) && found.sure >= KNOWN && !found.doubt && !cut(found, look) ? inWhole(found) : "nothing";
+    const theirs = (one: Seen) => canBeHeld(one.kind) && one.sure >= KNOWN && !one.doubt && !cut(one, look);
+    if (unclear.length) return unclear.some(theirs) ? "closer" : "nothing";
+    return found && theirs(found) ? inWhole(found) : "nothing";
   }
+  // Two parts of the big thing itself are no tie.
+  if (unclear.length && !(hit && unclear.every(({ kind }) => isBig(kind)))) return "closer";
   if (hit) {
     // Something small on or in front of something big. When we cannot tell what, the big thing is not sent without asking.
     const unsure = { ...hit, doubt: true };
     if (!found) return hint ? unsure : hit;
-    if (isNever(found.kind) && found.sure >= KNOWN) return "nothing";
-    if (!isNever(found.kind) && !isBig(found.kind) && !cut(found, look) && (!never || isShown(found))) return inWhole(found);
-    if (never && !isShown(hit)) return "nothing";
+    if (!isNever(found.kind) && !isBig(found.kind) && !cut(found, look)) return inWhole(found);
+    // The closer look shows a person, an animal or a paper there, and nothing they hold.
+    if (never) return "nothing";
     return isBig(found.kind) ? hit : unsure;
   }
   if (found) return isNever(found.kind) ? "nothing" : cut(found, look) ? "closer" : inWhole(found);
-  const beside = clear.filter(({ box, ...one }) => !isNever(one.kind) && !cut({ box, ...one }, look) && (!never || isShown({ box, ...one })) &&
-    holds({ x: box.x - SLACK, y: box.y - SLACK, w: box.w + 2 * SLACK, h: box.h + 2 * SLACK }, spot));
+  const beside = clear.filter((one) => !isNever(one.kind) && !cut(one, look) && (!never || mayWin(one)) &&
+    holds({ x: one.box.x - SLACK, y: one.box.y - SLACK, w: one.box.w + 2 * SLACK, h: one.box.h + 2 * SLACK }, spot));
   if (beside.length) return beside.length === 1 ? inWhole(beside[0]!) : "closer";
   return hint ? "closer" : "nothing";
 }

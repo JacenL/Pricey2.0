@@ -54,6 +54,29 @@ describe("following", () => {
     expect(ids(follow([seen("Watch", boxAt(0.35, 0.5, 0.05))]))).toEqual([first!.id]);
   });
 
+  it.each([0.2, 0.5])("keeps the number of a thing that moved from %s, stopped and went missing for three pictures, also near the edge", (from) => {
+    const { follow } = startFollowing();
+    const cup = (step: number) => seen("Cup", boxAt(from + step * 0.08, 0.5, 0.1));
+    const first = ids(follow([cup(0)]));
+    for (let step = 1; step <= 5; step++) expect(ids(follow([cup(step)]))).toEqual(first);
+    for (let i = 0; i < 3; i++) follow([]);
+    expect(ids(follow([cup(5)]))).toEqual(first);
+  });
+
+  it("does not mix up a row of the same things when the camera moves along it", () => {
+    const { follow } = startFollowing();
+    const row = (step: number) => [0.05, 0.2, 0.35].map((x) => seen("Cup", boxAt(x + step, 0.5, 0.1)));
+    const first = ids(follow(row(0)));
+    // Faster and faster, until each stands where the next one was.
+    for (const step of [0.06, 0.16, 0.28, 0.42, 0.57]) expect(ids(follow(row(step).toReversed()))).toEqual(first);
+  });
+
+  it("drops the box at once when a thing that stopped turns out to be a pet", () => {
+    const { follow } = startFollowing();
+    for (let step = 0; step <= 5; step++) follow([seen("Stuffed Toy", boxAt(0.2 + step * 0.08, 0.5, 0.1))]);
+    expect(follow([seen("Dog", boxAt(0.6, 0.5, 0.1))])).toEqual([]);
+  });
+
   it("calms a shaking box and stays close to a moving one", () => {
     const still = startFollowing();
     let [low, high] = [1, 0];

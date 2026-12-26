@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isNever } from "@/vision/kinds";
-import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Seen } from "@/vision/things";
+import { isNever, isPortable } from "@/vision/kinds";
+import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Row } from "@/vision/things";
 import { boxAt, kindOf, row, seen } from "./helpers";
 
 describe("boxes", () => {
@@ -100,6 +100,14 @@ describe("under the finger", () => {
     expect(name([seen("Laptop", boxAt(0.5, 0.5, 0.9)), seen("Cat", boxAt(0.5, 0.5, 0.4))], at)).toBe(kindOf("Cat"));
     expect(name([seen("Bed", boxAt(0.5, 0.5, 0.5)), seen("Laptop", boxAt(0.6, 0.5, 0.5))], at)).toBe(kindOf("Laptop"));
   });
+  it("never takes furniture, a car or anything else too big to hold when a person, an animal or a paper is there", () => {
+    for (const never of ["Person", "Cat", "Notepaper"] as const) {
+      for (const big of ["Chair", "Couch", "Car", "Refrigerator", "Street Lights", "Traffic Sign", "Blackboard/Whiteboard"] as const) {
+        for (const size of [0.5, 0.1]) expect(name([seen(never, boxAt(0.5, 0.5, 0.8), 0.6), seen(big, boxAt(0.5, 0.5, size), 0.99)], at)).toBe(kindOf(never));
+      }
+      for (const small of ["Watch", "Cup", "Book", "Wallet/Purse"] as const) expect(name([seen(never, boxAt(0.5, 0.5, 0.8)), seen(small, boxAt(0.5, 0.5, 0.1))], at)).toBe(kindOf(small));
+    }
+  });
   it("does not let a weak guess win over a person", () => {
     expect(name([seen("Person", boxAt(0.5, 0.5, 0.36)), seen("Necklace", boxAt(0.6, 0.5, 0.35), 0.32)], at)).toBe(kindOf("Person"));
   });
@@ -167,19 +175,102 @@ describe("deciding a tap", () => {
     expect(after(["Refrigerator", boxAt(0.5, 0.5, 1)])).toBe(fridge);
     expect(after(["Clock", boxAt(0.5, 0.5)])).toMatchObject({ kind: kindOf("Clock") });
     expect(after(["Cat", boxAt(0.5, 0.5)])).toBe("nothing");
-    for (const unclear of [after(["Cat", boxAt(0.5, 0.5), 0.4]), after(["Cup", boxAt(0.5, 0.5), 0.2]), after(["Cup", { x: 0, y: 0.3, w: 0.6, h: 0.4 }])]) {
+    expect(after(["Cat", boxAt(0.5, 0.5), 0.4])).toBe("nothing");
+    for (const unclear of [after(["Cup", boxAt(0.5, 0.5), 0.2]), after(["Cup", { x: 0, y: 0.3, w: 0.6, h: 0.4 }])]) {
       if (typeof unclear === "string") throw new Error("expected the fridge");
       expect(unclear.kind).toBe(fridge.kind);
       expect(believed(unclear)).toBeNull();
     }
   });
 
-  it("asks about the big thing, not about a weak guess on it, when a person is there too", () => {
+  it("gives nothing for a person on or in front of something big, with or without a weak guess there", () => {
+    const [sure, behind] = [seen("Person", boxAt(0.5, 0.5, 0.8), 0.99), seen("Chair", boxAt(0.5, 0.5, 0.5), 0.8)];
+    expect(needsCloserLook([sure, behind], at)).toBe(true);
+    expect(decide([sure, behind], at, look, [])).toBe("nothing");
+    expect(decide([sure, behind], at, look, [behind])).toBe("nothing");
+    expect(decide([sure, behind], at, look, [seen("Watch", boxAt(0.5, 0.5))])).toMatchObject({ kind: kindOf("Watch") });
     const chair = seen("Chair", boxAt(0.5, 0.5, 0.5), 0.8);
     const person = seen("Person", boxAt(0.5, 0.5, 0.8));
     for (const guess of [seen("Necklace", boxAt(0.5, 0.5), 0.35), seen("Necklace", boxAt(0.5, 0.5), 0.8, true)]) {
-      expect(decide([person, chair], at, look, [guess])).toMatchObject({ kind: chair.kind, doubt: true });
+      expect(decide([person, chair], at, look, [guess])).toBe("nothing");
       expect(decide([chair], at, look, [guess, person])).toBe("nothing");
+    }
+  });
+
+  it("gives nothing for a person who fills the chair, even when the model is surer of the chair", () => {
+    const place = boxAt(0.5, 0.5, 0.6);
+    for (const rows of [[row("Chair", place), row("Person", place, 0.6), row("Person", place, 0.5)], [row("Chair", place, 0.9, ["Person", 0.6])]]) {
+      const all = settle(rows, FAINT);
+      expect(all).toHaveLength(2);
+      expect(all.find(({ kind }) => kind === kindOf("Chair"))!.doubt).toBe(true);
+      expect(decide(all, at, look, [])).toBe("nothing");
+    }
+  });
+
+  it("cannot tell which of two things was meant when the finger is between them", () => {
+    const cup = seen("Cup", boxAt(0.4375, 0.5, 0.25));
+    const bottle = seen("Bottle", boxAt(0.5625, 0.5, 0.25));
+    const table = seen("Desk", boxAt(0.5, 0.5, 0.9));
+    const ring = seen("Ring", boxAt(0.5, 0.5, 0.1));
+    for (const two of [[cup, bottle], [bottle, cup]]) {
+      // In the closer look, whatever the first look had there.
+      for (const first of [[], [table], two]) expect(decide(first, at, look, two)).toBe("closer");
+      expect(decide([seen("Person", boxAt(0.5, 0.5, 0.9))], at, look, two)).toBe("closer");
+      // In the first look: it is not settled, and seeing only one of them afterwards does not settle it either.
+      expect(needsCloserLook(two, at)).toBe(true);
+      expect(decide(two, at)).toBe("closer");
+      expect(decide(two, at, look, [])).toBe("closer");
+      expect(decide(two, at, look, [seen("Cup", boxAt(0.375, 0.5, 0.5))])).toBe("closer");
+      expect(decide(two, at, look, [seen("Cup", boxAt(0.39, 0.5, 0.5))])).toBe("closer");
+      expect(decide(two, at, look, [seen("Ring", { x: 0, y: 0.4, w: 0.51, h: 0.2 })])).toBe("closer");
+      // Something much smaller on top of both does, and so does a person.
+      expect(decide(two, at, look, [ring])).toMatchObject({ kind: ring.kind });
+      expect(decide(two, at, look, [seen("Person", boxAt(0.5, 0.5, 0.9))])).toBe("nothing");
+    }
+  });
+
+  it("still takes the big thing when the closer look sees two parts of it", () => {
+    const fridge = seen("Refrigerator", boxAt(0.5, 0.5, 0.9));
+    expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Oven", boxAt(0.5625, 0.5, 0.25))])).toBe(fridge);
+  });
+
+  it("can tell again once the finger is clearly nearer to one of them", () => {
+    const [cup, bottle] = [seen("Cup", boxAt(0.4375, 0.5, 0.25)), seen("Bottle", boxAt(0.5625, 0.5, 0.25))];
+    // The difference is twice the way from the middle, in boxes of 0.25 wide: 0.08 and 0.12 of a box.
+    expect(needsCloserLook([cup, bottle], { x: 0.49, y: 0.5 })).toBe(true);
+    expect(decide([cup, bottle], { x: 0.485, y: 0.5 })).toBe(cup);
+    expect(decide([bottle, cup], { x: 0.515, y: 0.5 })).toBe(bottle);
+  });
+
+  it("gives nothing between two animals, and does not guess about weak things on a person", () => {
+    const two = (one: "Cat" | "Watch", other: "Dog" | "Ring", sure: number) => [seen(one, boxAt(0.4375, 0.5, 0.25), sure), seen(other, boxAt(0.5625, 0.5, 0.25), sure)];
+    expect(needsCloserLook(two("Cat", "Dog", 0.9), at)).toBe(false);
+    expect(decide(two("Cat", "Dog", 0.9), at)).toBe("nothing");
+    expect(decide([seen("Person", boxAt(0.5, 0.5, 0.9))], at, look, two("Watch", "Ring", 0.35))).toBe("nothing");
+  });
+
+  it("gives the same answer whatever the order of the model's answers", () => {
+    let seed = 11;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const names = ["Person", "Dog", "Watch", "Cell Phone", "Tablet", "Cup", "Book", "Desk", "Chair"] as const;
+    // Few places, sizes and scores, so that many things are exactly as sure, as small and as near.
+    const some = (...of: number[]) => of[Math.floor(random() * of.length)]!;
+    const scene = () => Array.from({ length: 2 + Math.floor(random() * 4) }, () =>
+      row(names[Math.floor(random() * names.length)]!, boxAt(some(0.4375, 0.5, 0.5625), some(0.4375, 0.5, 0.5625), some(0.25, 0.3, 0.6)), some(0.2, 0.35, 0.6, 0.9)));
+    const answer = (whole: Row[], closer: Row[]) => {
+      const [first, second] = [settle(whole, FAINT), settle(closer, FAINT)];
+      return needsCloserLook(first, at) ? decide(first, at, look, second) : decide(first, at);
+    };
+    const raw = (rows: Row[]) => rows.map(({ thing, never, box: [, x, y, w, h] }) => {
+      const best = never.score >= thing.score ? never : thing;
+      return seen(names.find((one) => kindOf(one) === best.kind)!, boxAt(x, y, w, h), 1 / (1 + Math.exp(-best.score)));
+    });
+    for (let i = 0; i < 5000; i++) {
+      const [whole, closer] = [scene(), scene()];
+      const [whole2, closer2] = [whole.toReversed(), closer.toReversed()];
+      expect(answer(whole2, closer2)).toEqual(answer(whole, closer));
+      // Also without `settle`, which sorts.
+      expect(decide(raw(whole2), at, look, raw(closer2))).toEqual(decide(raw(whole), at, look, raw(closer)));
     }
   });
 
@@ -192,7 +283,7 @@ describe("deciding a tap", () => {
     expect(decide([], at, look, [person, beside(0.8)])).toMatchObject({ kind: kindOf("Cup") });
   });
 
-  it("never lets a weak or doubtful guess win over a surer person, animal or paper, in thousands of made-up scenes", () => {
+  it("lets only something clear that can be held win over a person, an animal or a paper, in thousands of made-up scenes", () => {
     let seed = 7;
     const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
     const names = ["Person", "Dog", "Notepaper", "Watch", "Cell Phone", "Traffic Sign", "Desk", "Chair", "Car"] as const;
@@ -201,13 +292,12 @@ describe("deciding a tap", () => {
       const box = clip(boxAt(0.3 + random() * 0.4, 0.3 + random() * 0.4, 0.05 + random() * 0.9, 0.05 + random() * 0.9));
       return seen(name, box, least + random() * (1 - least), !isNever(kindOf(name)) && random() < 0.3);
     });
-    const surest = (all: Seen[], spot: typeof at) => all.filter(({ box, sure }) => sure >= SEEN && holds(box, spot)).sort((a, b) => b.sure - a.sure)[0];
     let [living, won] = [0, 0];
     for (let i = 0; i < 20_000; i++) {
       const [whole, closer] = [scene(FAINT), scene(FAINT)];
       const tapped = needsCloserLook(whole, at) ? decide(whole, at, look, closer) : decide(whole, at);
-      const [first, second] = [surest(whole, at), needsCloserLook(whole, at) ? surest(closer, at) : undefined];
-      if (![first, second].some((one) => one && isNever(one.kind))) continue;
+      const there = [...whole, ...(needsCloserLook(whole, at) ? closer : [])];
+      if (!there.some(({ kind, box, sure }) => isNever(kind) && sure >= SEEN && holds(box, at))) continue;
       living += 1;
       if (typeof tapped === "string") continue;
       won += 1;
@@ -215,6 +305,7 @@ describe("deciding a tap", () => {
       const source = [...whole, ...closer].find(({ kind, sure }) => kind === tapped.kind && sure === tapped.sure)!;
       expect(source).toMatchObject({ doubt: false });
       expect(source.sure).toBeGreaterThanOrEqual(SHOW);
+      expect(isPortable(source.kind)).toBe(true);
     }
     // Both happen often enough for this to mean something.
     expect(living).toBeGreaterThan(5000);

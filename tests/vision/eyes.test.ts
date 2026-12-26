@@ -8,9 +8,12 @@ type Picture = { width: number; height: number; part?: Box };
 function eyesOn(whole: Row[], closer: Row[] = []) {
   const asked: string[] = [];
   const parts: Box[] = [];
-  const scene = { whole, closer };
+  const scene = { whole, closer, fail: false };
   const models: Models<Picture> = {
-    find: async (_, part) => (asked.push(part.w === 1 ? "whole" : "part"), part.w === 1 ? scene.whole : scene.closer),
+    find: async (_, part) => {
+      if (scene.fail) throw new Error("a useless answer");
+      return (asked.push(part.w === 1 ? "whole" : "part"), part.w === 1 ? scene.whole : scene.closer);
+    },
     print: async (_, part) => (asked.push("print"), parts.push(part), [1, 2, 3]),
     cut: async (picture, part) => ({ ...picture, part }),
   };
@@ -94,6 +97,43 @@ describe("looking and tapping", () => {
     expect(things[0]!.box.x).toBeCloseTo(0.12);
     expect(await eyes.tap(photo, { x: 0.22, y: 0.2 })).toMatchObject({ result: "item", thing: { id: things[0]!.id } });
     expect(await eyes.tap(photo, { x: 0.8, y: 0.2 })).toEqual({ result: "nothing" });
+  });
+
+  it("starts fresh for a chosen photo as large as the camera picture, and again for the first look after it", async () => {
+    const eyes = eyesOn([row("Cup", boxAt(0.5, 0.5)), row("Lamp", boxAt(0.8, 0.8))]);
+    const before = await eyes.look(camera);
+    eyes.scene.whole = [row("Cup", boxAt(0.52, 0.5))];
+    const chosen = await eyes.choose(camera);
+    expect(chosen).toHaveLength(1);
+    // Exactly where the model saw it.
+    expect(chosen[0]!.box.x).toBeCloseTo(0.42, 10);
+    expect(before.map(({ id }) => id)).not.toContain(chosen[0]!.id);
+    for (let i = 0; i < 2; i++) expect(await eyes.tap(camera, { x: 0.52, y: 0.5 })).toMatchObject({ result: "item", thing: { id: chosen[0]!.id } });
+
+    eyes.scene.whole = [row("Cup", boxAt(0.54, 0.5))];
+    const after = await eyes.look(camera);
+    expect(after).toHaveLength(1);
+    expect(after[0]!.box.x).toBeCloseTo(0.44, 10);
+    expect([...before, ...chosen].map(({ id }) => id)).not.toContain(after[0]!.id);
+    expect((await eyes.look(camera))[0]!.id).toBe(after[0]!.id);
+  });
+
+  it("forgets the camera picture even when the chosen photo fails", async () => {
+    const eyes = eyesOn([row("Cup", boxAt(0.5, 0.5))]);
+    const [before] = await eyes.look(camera);
+    eyes.scene.fail = true;
+    await expect(eyes.choose(camera)).rejects.toThrow("useless");
+    eyes.scene.fail = false;
+    expect((await eyes.look(camera))[0]!.id).not.toBe(before!.id);
+  });
+
+  it("makes no fingerprint when the finger is between two things", async () => {
+    const two = [row("Cup", boxAt(0.4375, 0.5, 0.25)), row("Bottle", boxAt(0.5625, 0.5, 0.25))];
+    for (const [whole, closer] of [[two, []], [[], two], [two, two], [two.toReversed(), two]]) {
+      const eyes = eyesOn(whole!, closer);
+      expect(await eyes.tap(camera, { x: 0.5, y: 0.5 })).toEqual({ result: "closer" });
+      expect(eyes.asked).toEqual(["whole", "part"]);
+    }
   });
 
   it("gives nothing for a tap outside the picture", async () => {
