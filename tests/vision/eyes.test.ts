@@ -129,6 +129,45 @@ describe("looking and tapping", () => {
     expect(await eyes.tap(photo, { x: 0.8, y: 0.2 })).toEqual({ result: "nothing" });
   });
 
+  it.each([["Watch", 0], ["Watch", 0.04], ["Watch", 0.08], ["Watch", 0.1], ["Traffic Sign", 0.08]] as const)("gives a %s that moved %s the same number in a tap as in the looks around it", async (name, by) => {
+    const eyes = eyesOn([row(name, boxAt(0.4, 0.5, 0.1))]);
+    const [first] = await eyes.look(camera);
+    eyes.scene.whole = [row(name, boxAt(0.4 + by, 0.5, 0.1))];
+    const at = { x: 0.4 + by, y: 0.5 };
+    expect(await eyes.tap(camera, at)).toMatchObject({ thing: { id: first!.id } });
+    expect((await eyes.look(camera))[0]!.id).toBe(first!.id);
+    expect(await eyes.tap(camera, at)).toMatchObject({ thing: { id: first!.id } });
+  });
+
+  it("does not give a tapped thing the number of its neighbour, or of something else that was there", async () => {
+    // All cups move by almost the distance between them, so each stands where another one was.
+    const cups = (by: number) => [0.2, 0.32, 0.44].map((x) => row("Cup", boxAt(x + by, 0.5, 0.1)));
+    const eyes = eyesOn(cups(0));
+    for (const by of [0, 0.05, 0.1, 0.17, 0.26]) {
+      eyes.scene.whole = cups(by);
+      const tapped = [];
+      for (const x of [0.2, 0.32, 0.44]) tapped.push(await eyes.tap(camera, { x: x + by, y: 0.5 }));
+      expect((await eyes.look(camera)).map(({ id }) => id)).toEqual(tapped.map((tap) => ("thing" in tap ? tap.thing.id : 0)));
+    }
+    eyes.scene.whole = [row("Watch", boxAt(0.7, 0.5, 0.05))];
+    const tap = await eyes.tap(camera, { x: 0.7, y: 0.5 });
+    expect(tap).toMatchObject({ thing: { id: (await eyes.look(camera)).find(({ category }) => category === "watch")!.id } });
+  });
+
+  it("keeps the number of a thing that was tapped before it had a box, and gives it no box of its own", async () => {
+    // Only the closer look finds it.
+    const eyes = eyesOn([], [row("Watch", boxAt(0.5, 0.5))]);
+    const tap = async () => { const tapped = await eyes.tap(camera, { x: 0.5, y: 0.5 }); return "thing" in tapped ? tapped.thing.id : 0; };
+    const id = await tap();
+    expect(await tap()).toBe(id);
+    expect(await eyes.look(camera)).toEqual([]);
+    const place = boxAt(0.5, 0.5, 0.05625, 0.1);
+    eyes.scene.whole = [row("Watch", place, 0.35)];
+    expect(await eyes.look(camera)).toEqual([]);
+    eyes.scene.whole = [row("Watch", place)];
+    expect(await eyes.look(camera)).toMatchObject([{ id }]);
+  });
+
   it("starts fresh for a chosen photo as large as the camera picture, and again for the first look after it", async () => {
     const eyes = eyesOn([row("Cup", boxAt(0.5, 0.5)), row("Lamp", boxAt(0.8, 0.8))]);
     const before = await eyes.look(camera);
