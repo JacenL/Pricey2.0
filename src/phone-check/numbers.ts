@@ -78,10 +78,7 @@ export function boxesWork(boxes: Box[], count: number): boolean {
   );
 }
 
-/** A fingerprint of the wrong length, of nothing but zeros, or with a missing number, matches nothing. */
-export function fingerprintWorks(print: number[], length: number): boolean {
-  return print.length === length && print.every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
-}
+export { fingerprintWorks } from "@/catalogue/fingerprint";
 
 /** One file: its size as sent, and how much really came over the network this time (0 when it was kept from before). */
 export type Download = { url: string; size: number; sent: number };
