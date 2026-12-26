@@ -1076,3 +1076,139 @@ describe("round 7: result.then is not read a second time", () => {
     expect(await spent()).toEqual({ total: 40, today: 40 });
   });
 });
+
+describe("round 8: options are read once before the first await", () => {
+  it("keeps each call's own options when the caller reuses the same options object", async () => {
+    await limits(100, 100);
+    const firstSession = randomUUID();
+    const secondSession = randomUUID();
+    const firstRequest = randomUUID();
+    const secondRequest = randomUUID();
+    const firstRun = vi.fn(async () => ({ answer: "First", cost: 40 }));
+    const secondRun = vi.fn(async () => ({ answer: "Second", cost: 60 }));
+    const options: Parameters<typeof paidCall<string>>[1] = {
+      session: firstSession,
+      request: firstRequest,
+      service: "closer look",
+      model: "model-a",
+      most: 40,
+      seconds: 5,
+      run: firstRun,
+      later,
+    };
+    const firstCall = paidCall(db, options);
+    options.session = secondSession;
+    options.request = secondRequest;
+    options.service = "price search";
+    options.model = "model-b";
+    options.most = 60;
+    options.seconds = 3;
+    options.run = secondRun;
+    const secondCall = paidCall(db, options);
+
+    expect(await firstCall).toStrictEqual({ state: "finished", answer: "First" });
+    expect(await secondCall).toStrictEqual({ state: "finished", answer: "Second" });
+    expect(firstRun).toHaveBeenCalledOnce();
+    expect(secondRun).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    expect(await db.query("select service, model, reserved::int, cost::int from spending order by id")).toEqual([
+      { service: "closer look", model: "model-a", reserved: 40, cost: 40 },
+      { service: "price search", model: "model-b", reserved: 60, cost: 60 },
+    ]);
+    // First session's retry gets its own answer, never the second session's.
+    expect(await paidCall(db, { session: firstSession, request: firstRequest, service: "closer look", model: "model-a", most: 40, seconds: 5, run: vi.fn(), later })).toStrictEqual({ state: "finished", answer: "First" });
+    expect(await paidCall(db, { session: secondSession, request: secondRequest, service: "price search", model: "model-b", most: 60, seconds: 3, run: vi.fn(), later })).toStrictEqual({ state: "finished", answer: "Second" });
+  });
+
+  type OptionName = "session" | "request" | "service" | "model" | "most" | "seconds" | "run" | "later";
+  const optionNames: OptionName[] = ["session", "request", "service", "model", "most", "seconds", "run", "later"];
+
+  it.each(optionNames)("ignores mutating %s right after calling paidCall", async (option) => {
+    const originalSession = randomUUID();
+    const originalRequest = randomUUID();
+    const originalRun = vi.fn(async () => ({ answer: "Original", cost: 40 }));
+    const wrongRun = vi.fn(async () => ({ answer: "Wrong", cost: 90 }));
+    const originalLaterWork: Promise<unknown>[] = [];
+    const wrongLaterWork: Promise<unknown>[] = [];
+    const options: Parameters<typeof paidCall<string>>[1] = {
+      session: originalSession,
+      request: originalRequest,
+      service: "closer look",
+      model: "model-a",
+      most: 100,
+      seconds: 0.05,
+      run: originalRun,
+      later: (work) => { originalLaterWork.push(work); },
+    };
+    const dbToUse: Db = option === "later"
+      ? { query: ((text: string, params?: unknown[]) => (text.includes("finish_paid_call") ? new Promise(() => {}) : db.query(text, params))) as Db["query"] }
+      : db;
+    if (option === "later") {
+      originalRun.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve({ answer: "Late", cost: 40 }), 2_200)));
+    }
+
+    const pending = paidCall(dbToUse, options);
+    if (option === "session") options.session = randomUUID();
+    else if (option === "request") options.request = randomUUID();
+    else if (option === "service") options.service = "price search";
+    else if (option === "model") options.model = "model-b";
+    else if (option === "most") options.most = 1;
+    else if (option === "seconds") options.seconds = 0.001;
+    else if (option === "run") options.run = wrongRun;
+    else if (option === "later") options.later = (work) => { wrongLaterWork.push(work); };
+
+    const result = await pending;
+    if (option === "later") {
+      expect(result).toEqual({ state: "failed" });
+      expect(originalLaterWork).toHaveLength(1);
+      expect(wrongLaterWork).toHaveLength(0);
+    } else {
+      expect(result).toStrictEqual({ state: "finished", answer: "Original" });
+      expect(originalRun).toHaveBeenCalledOnce();
+      expect(wrongRun).not.toHaveBeenCalled();
+      expect(await spent()).toEqual({ total: 40, today: 40 });
+      expect(await db.query("select service, model, reserved::int, cost::int from spending")).toEqual([
+        { service: "closer look", model: "model-a", reserved: 100, cost: 40 },
+      ]);
+      expect(await paidCall(db, { session: originalSession, request: originalRequest, service: "closer look", model: "model-a", most: 100, seconds: 5, run: wrongRun, later })).toStrictEqual({ state: "finished", answer: "Original" });
+      if (option === "most") expect(console.error).not.toHaveBeenCalled();
+    }
+  }, 10_000);
+
+  it("reads every option getter exactly once", async () => {
+    const firstSession = randomUUID();
+    const firstRequest = randomUUID();
+    const firstRun = vi.fn(async () => ({ answer: "First", cost: 40 }));
+    const wrongRun = vi.fn(async () => ({ answer: "Wrong", cost: 90 }));
+    const originalLaterWork: Promise<unknown>[] = [];
+    const wrongLaterWork: Promise<unknown>[] = [];
+    const reads: Record<string, number> = {};
+    const once = <V,>(name: string, first: V, second: V) => ({
+      get() {
+        reads[name] = (reads[name] ?? 0) + 1;
+        return reads[name] === 1 ? first : second;
+      },
+    });
+    const options = Object.defineProperties({}, {
+      session: once("session", firstSession, randomUUID()),
+      request: once("request", firstRequest, randomUUID()),
+      service: once("service", "closer look" as const, "price search" as const),
+      model: once("model", "model-a", "model-b"),
+      most: once("most", 100, 1),
+      seconds: once("seconds", 5, 0.001),
+      run: once("run", firstRun, wrongRun),
+      later: once("later", (work: Promise<unknown>) => { originalLaterWork.push(work); }, (work: Promise<unknown>) => { wrongLaterWork.push(work); }),
+    }) as Parameters<typeof paidCall<string>>[1];
+
+    expect(await paidCall(db, options)).toStrictEqual({ state: "finished", answer: "First" });
+    expect(reads).toEqual({ session: 1, request: 1, service: 1, model: 1, most: 1, seconds: 1, run: 1, later: 1 });
+    expect(firstRun).toHaveBeenCalledOnce();
+    expect(wrongRun).not.toHaveBeenCalled();
+    expect(wrongLaterWork).toHaveLength(0);
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+    expect(await db.query("select service, model, reserved::int, cost::int from spending")).toEqual([
+      { service: "closer look", model: "model-a", reserved: 100, cost: 40 },
+    ]);
+    expect(await paidCall(db, { session: firstSession, request: firstRequest, service: "closer look", model: "model-a", most: 100, seconds: 5, run: wrongRun, later })).toStrictEqual({ state: "finished", answer: "First" });
+  });
+});

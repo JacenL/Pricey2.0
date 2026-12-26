@@ -26,7 +26,7 @@ type Call<T extends Json> = {
 const GRACE = 2_000;
 const WRITE = 1_500;
 /** Before each try to write down the end, in milliseconds. */
-const PAUSES = [0, 100, 400];
+const PAUSES: readonly number[] = [0, 100, 400];
 /** A call may start this late after its reservation was asked for, in milliseconds. */
 const LATEST = 5_000;
 /**
@@ -56,34 +56,36 @@ function unlock(key: Buffer, saved: string): unknown {
 
 /** The only way to make a paid call (S6.3). It never tries again by itself: only a person can ask again (S3.8). */
 export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<Paid<T>> {
-  if (!Number.isSafeInteger(call.most) || call.most <= 0) throw new Error("A paid call needs a highest cost");
-  if (!(call.seconds > 0 && call.seconds <= 300)) throw new Error("A paid call needs a time limit");
-  const key = digest("answer", call);
+  const { session, request, service, model, most, seconds, run, later } = call;
+  if (!Number.isSafeInteger(most) || most <= 0) throw new Error("A paid call needs a highest cost");
+  if (!(seconds > 0 && seconds <= 300)) throw new Error("A paid call needs a time limit");
+  const requestParts = { session, request, service };
+  const key = digest("answer", requestParts);
   // Two clocks: one never goes back, the other also counts the time a stopped server slept.
   const asked = [performance.now(), Date.now()] as const;
   const waited = () => Math.max(performance.now() - asked[0], Date.now() - asked[1]);
   type Begun = { state: "go" | "finished" | "busy" | "lost" | "paused" | "phone limit"; call_id: string; answer: string | null };
-  const requestKey = digest("request", call).toString("hex");
+  const requestKey = digest("request", requestParts).toString("hex");
   const tryId = randomUUID();
   const begin = db.query<Begun>(
     "select state, call_id::text, encode(answer, 'base64') as answer from begin_paid_call($1, $2, $3, $4, $5, $6, $7)",
-    [requestKey, call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + HELD, tryId],
+    [requestKey, session, service, model, most, Math.ceil(seconds) + HELD, tryId],
   );
   let answered: Begun[] | undefined;
   try {
     answered = await within(begin, LATEST);
   } catch (error) {
-    await undo(db, call.later, requestKey, tryId);
+    await undo(db, later, requestKey, tryId);
     throw error;
   }
   if (!answered) {
     begin.catch(() => {});
-    await undo(db, call.later, requestKey, tryId);
+    await undo(db, later, requestKey, tryId);
     return { state: "failed" };
   }
   const [begun] = answered;
   if (!begun) {
-    await undo(db, call.later, requestKey, tryId);
+    await undo(db, later, requestKey, tryId);
     throw new Error("The database did not answer the paid call");
   }
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
@@ -91,7 +93,7 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
 
   const id = begun.call_id;
   if (waited() > LATEST) {
-    await undo(db, call.later, requestKey, tryId);
+    await undo(db, later, requestKey, tryId);
     return { state: "failed" };
   }
   const failed = async (error: unknown): Promise<Paid<T>> => {
@@ -114,7 +116,7 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
     // The answer comes from outside, so the type proves nothing: null would round to zero, and the call would count as free.
     const rounded = costRead && typeof rawCost === "number" && rawCost >= 0 ? Math.ceil(rawCost) : NaN;
     const known = Number.isSafeInteger(rounded);
-    if (!known || rounded > call.most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
+    if (!known || rounded > most) console.error(`Paid call ${id} cost ${known ? "more than its reservation" : "an unknown amount"}`);
 
     let saved: string | null = null;
     let outcome: Paid<T> = { state: "lost" };
@@ -139,18 +141,18 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
 
   // Stopping a call does not prove that it ended. Until it does, it may still have been paid for, so nothing is written
   // down: the same request is "busy", then "lost". A late answer or error is written down when it comes.
-  const limit = Math.ceil(call.seconds * 1_000);
+  const limit = Math.ceil(seconds * 1_000);
   const signal = AbortSignal.timeout(limit);
   let started: Promise<unknown>;
   try {
-    started = Promise.resolve(call.run(signal));
+    started = Promise.resolve(run(signal));
   } catch (error: unknown) {
     started = Promise.reject(error);
   }
   const outcome = started.then((result) => () => finished(result), (error: unknown) => () => failed(error));
   const writeDown = await within(outcome, limit + GRACE);
   if (writeDown) return writeDown();
-  call.later(outcome.then((late) => late()));
+  later(outcome.then((late) => late()));
   return { state: "failed" };
 }
 
