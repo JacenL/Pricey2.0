@@ -66,6 +66,10 @@ beforeEach(async () => {
   await db.query("truncate looks, look_twins cascade");
 });
 
+const NOTHING = "Nothing about this item was changed. Correct what is listed here and run the file again.";
+const everything = () => Promise.all(["looks", "versions", "prices", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1", "look_twins", "outside_twins"]
+  .map(async (table) => [table, await db.query(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`)] as const));
+
 describe("addItems", () => {
   it("adds a good item with version, price, picture and fingerprint", async () => {
     const report = await addItems(db, [goodItem()], TODAY);
@@ -75,7 +79,7 @@ describe("addItems", () => {
         "Apple iPhone 15 Pro",
         "Apple iPhone 15 Pro, 256 GB",
         "Apple iPhone 15 Pro, 256 GB, used price",
-        "Apple iPhone 15 Pro, picture",
+        "Apple iPhone 15 Pro, picture 00000000",
       ]),
     );
     expect(await db.query("select count(*)::int as n from looks where checked_at is null")).toEqual([{ n: 1 }]);
@@ -96,7 +100,7 @@ describe("addItems", () => {
     expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Apple", model: "iPhone 15 Pro" }]);
   });
 
-  it("refuses only each bad part (version, price, twin, picture) and saves the rest", async () => {
+  it("refuses the whole item when any part (version, price, twin, picture) is bad and saves nothing of it", async () => {
     const item = goodItem({
       twins: [
         { maker: "Samsung", model: "Galaxy S24 Ultra" }, // missing sourceUrl for outside twin
@@ -119,16 +123,24 @@ describe("addItems", () => {
     });
     const report = await addItems(db, [item], TODAY);
     expect(report.refused).toHaveLength(5);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused.some((r) => r.includes("version") && r.includes("memory"))).toBe(true);
     expect(report.refused.some((r) => r.includes("price") && r.includes("pricedOn") && r.includes("future"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("url") && r.includes("https"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("fingerprint"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("Galaxy S24 Ultra") && r.includes("source link"))).toBe(true);
-    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
+
+    const badTwin = await addItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24 Ultra" }] })], TODAY);
+    expect(badTwin.refused).toHaveLength(2);
+    expect(badTwin.refused[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
+    expect(badTwin.refused[1]).toContain("Galaxy S24 Ultra");
+    expect(badTwin.refused[1]).toContain("source link");
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
   });
 
   it("refuses unknown fields", async () => {
@@ -166,7 +178,7 @@ describe("addItems", () => {
         "Apple iPhone 15 Pro",
         "Apple iPhone 15 Pro, 256 GB",
         "Apple iPhone 15 Pro, 256 GB, used price",
-        "Apple iPhone 15 Pro, picture",
+        "Apple iPhone 15 Pro, picture 00000000",
       ]),
     );
   });
@@ -182,9 +194,10 @@ describe("addItems", () => {
       [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 40_000, pricedOn: "2026-12-19" })] }] })],
       TODAY,
     );
-    expect(older.refused).toHaveLength(1);
-    expect(older.refused[0]).toContain("used price");
-    expect(older.refused[0]).toContain("same or a newer date");
+    expect(older.refused).toHaveLength(2);
+    expect(older.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(older.refused[1]).toContain("used price");
+    expect(older.refused[1]).toContain("same or a newer date");
     expect(older.refreshed).toEqual([]);
 
     // Same date with different amount -> refused
@@ -193,8 +206,9 @@ describe("addItems", () => {
       [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 40_000, pricedOn: "2026-12-20" })] }] })],
       TODAY,
     );
-    expect(same.refused).toHaveLength(1);
-    expect(same.refused[0]).toContain("used price");
+    expect(same.refused).toHaveLength(2);
+    expect(same.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(same.refused[1]).toContain("used price");
     expect(same.refreshed).toEqual([]);
 
     // Newer date -> refreshed, unchecked, no longer in known_looks
@@ -250,14 +264,14 @@ describe("addItems", () => {
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 2 }]);
   });
 
-  it("saves twins in the same file with smaller ID first, and outside twins only with a link", async () => {
+  it("saves all twins of an item or none, with smaller ID first for look twins", async () => {
     const a = goodItem({
       maker: "Apple",
       model: "iPhone 15 Pro",
       twins: [
         { maker: "Apple", model: "iPhone 14 Pro" },
         { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" },
-        { maker: "Google", model: "Pixel 8 Pro" }, // missing sourceUrl -> refused
+        { maker: "Google", model: "Pixel 8 Pro" }, // missing sourceUrl -> refuses all of a's twins
       ],
       pictures: [goodPicture(0)],
     });
@@ -268,14 +282,15 @@ describe("addItems", () => {
       pictures: [goodPicture(1)],
     });
     const report = await addItems(db, [a, b], TODAY);
-    expect(report.refused).toHaveLength(1);
-    expect(report.refused[0]).toContain("Pixel 8 Pro");
-    expect(report.refused[0]).toContain("source link");
+    expect(report.refused).toHaveLength(2);
+    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: None of its twins were saved. Correct what is listed here and run the file again.");
+    expect(report.refused[1]).toContain("Pixel 8 Pro");
+    expect(report.refused[1]).toContain("source link");
     expect(await db.query("select count(*)::int as n from look_twins where look_id < twin_id")).toEqual([{ n: 1 }]);
-    expect(await db.query("select maker, model from outside_twins")).toEqual([{ maker: "Samsung", model: "Galaxy S24" }]);
+    expect(await db.query("select maker, model from outside_twins")).toEqual([]);
   });
 
-  it("refuses duplicate version, price or picture within the same item and saves the rest", async () => {
+  it("refuses the whole item on duplicate version, price or picture within the same item", async () => {
     const item = goodItem({
       versions: [
         {
@@ -291,12 +306,32 @@ describe("addItems", () => {
     });
     const report = await addItems(db, [item], TODAY);
     expect(report.refused).toHaveLength(3);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused.some((r) => r.includes("used price") && r.includes("twice"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("256 GB") && r.includes("twice"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("twice"))).toBe(true);
-    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 1 }]);
-    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 0 }]);
+
+    const dupVersion = await addItems(
+      db,
+      [
+        goodItem({
+          versions: [
+            { details: { storage: "256 GB" }, prices: [goodPrice()] },
+            { details: { storage: "256GB" }, prices: [goodPrice()] },
+          ],
+        }),
+      ],
+      TODAY,
+    );
+    expect(dupVersion.refused).toHaveLength(2);
+    expect(dupVersion.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(dupVersion.refused[1]).toContain("256 GB");
+    expect(dupVersion.refused[1]).toContain("twice");
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
   });
 
   it("clears the look check when a new picture is added to a checked item", async () => {
@@ -362,16 +397,18 @@ describe("checkItems", () => {
       ],
       TODAY,
     );
-    expect(report.refused).toHaveLength(1);
-    expect(report.refused[0]).toContain("used price");
-    expect(report.refused[0]).toContain("different facts");
+    expect(report.refused).toHaveLength(2);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[1]).toContain("used price");
+    expect(report.refused[1]).toContain("different facts");
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
 
     // Mismatched twins array
     const mismatch = await checkItems(db, [goodItem({ twins: [] })], TODAY);
-    expect(mismatch.refused).toHaveLength(1);
-    expect(mismatch.refused[0]).toContain("twins check");
+    expect(mismatch.refused).toHaveLength(2);
+    expect(mismatch.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(mismatch.refused[1]).toContain("twins check");
     expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
   });
 
@@ -413,15 +450,16 @@ describe("checkItems", () => {
     const missing = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [unknownSha] })], TODAY);
     expect(missing.removed).toEqual([]);
     expect(missing.refused).toHaveLength(2);
-    expect(missing.refused[1]).toContain("invalid or contradictory");
-    expect(missing.refused[0]).toContain(unknownSha.slice(0, 8));
-    expect(missing.refused[0]).toContain("not saved");
+    expect(missing.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(missing.refused[1]).toContain(unknownSha.slice(0, 8));
+    expect(missing.refused[1]).toContain("not saved");
 
     const overlap = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [pic0.sha256] })], TODAY);
     expect(overlap.removed).toEqual([]);
+    expect(overlap.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(overlap.refused.some((r) => r.includes(pic0.sha256.slice(0, 8)) && r.includes("both pictures and wrongPictures"))).toBe(true);
-    expect(overlap.refused.some((r) => r.includes("pictures") && r.includes("invalid or contradictory"))).toBe(true);
     expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: pic0.sha256 }]);
+    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
   });
 
   it("refreshes and checks a price on an already-checked look without pictures in the file", async () => {
@@ -539,9 +577,10 @@ describe("Round 2 fixes", () => {
     ]);
   });
 
-  it("2. refuses to check the look when any picture is refused or contradictory, while checking valid versions/prices", async () => {
+  it("2. checks nothing when any picture is refused or contradictory", async () => {
     const pic0 = goodPicture(0);
     await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
+    const before = await everything();
 
     const badPicReport = await checkItems(
       db,
@@ -549,9 +588,7 @@ describe("Round 2 fixes", () => {
       TODAY,
     );
     expect(badPicReport.refused.some((r) => r.includes("picture"))).toBe(true);
-    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
-    expect(await db.query("select checked_at is not null as ok from versions")).toEqual([{ ok: true }]);
-    expect(await db.query("select checked_at is not null as ok from prices")).toEqual([{ ok: true }]);
+    expect(await everything()).toEqual(before);
 
     const contraReport = await checkItems(
       db,
@@ -559,7 +596,7 @@ describe("Round 2 fixes", () => {
       TODAY,
     );
     expect(contraReport.refused.some((r) => r.includes("both pictures and wrongPictures"))).toBe(true);
-    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
+    expect(await everything()).toEqual(before);
   });
 
   it("4. removes the outside_twins row when the twin gets its own entry", async () => {
@@ -615,10 +652,12 @@ describe("Round 2 fixes", () => {
       ],
       TODAY,
     );
-    expect(report.refused).toHaveLength(2);
+    expect(report.refused).toHaveLength(3);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused.some((r) => r.includes("width"))).toBe(true);
     expect(report.refused.some((r) => r.includes("height"))).toBe(true);
-    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from reference_pictures")).toEqual([{ n: 0 }]);
   });
 
   it("7. refreshes a picture with a new link and credit and clears the look check", async () => {
@@ -630,7 +669,7 @@ describe("Round 2 fixes", () => {
     const updatedPic = goodPicture(0, { url: "https://example.com/new.jpg", credit: "New Credit" });
     const report = await addItems(db, [goodItem({ pictures: [updatedPic] })], TODAY);
     expect(report.refused).toEqual([]);
-    expect(report.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(report.refreshed).toContain("Apple iPhone 15 Pro, picture 00000000");
     expect(await db.query("select url, credit from reference_pictures")).toEqual([
       { url: "https://example.com/new.jpg", credit: "New Credit" },
     ]);
@@ -676,7 +715,7 @@ describe("Round 3 fixes", () => {
         return db.together(steps);
       },
     };
-    const r2 = await checkItems(racingOutDb, [b], TODAY);
+    const r2 = await checkItems(racingOutDb, [goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [{ maker: "Apple", model: "iPhone 15 Pro" }], pictures: [goodPicture(1)] })], TODAY);
     expect(r2.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
     expect(await db.query("select twins_checked_at from looks where model = 'iPhone 14 Pro'")).toEqual([{ twins_checked_at: null }]);
   });
@@ -764,29 +803,31 @@ describe("Round 3 fixes", () => {
     ]);
   });
 
-  it("5. refuses only the malformed entry in different or wrongPictures, and blocks look check on bad wrongPictures", async () => {
+  it("5. refuses the whole item on a malformed entry in different or wrongPictures", async () => {
     const pic0 = goodPicture(0);
     await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [pic0] })], TODAY);
 
-    // Bad entry in `different` does not refuse the item itself or let similar items through.
+    // Bad entry in `different` refuses the whole item before saving.
     const diffReport = await addItems(
       db,
       [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: [123], versions: [], pictures: [] })],
       TODAY,
     );
+    expect(diffReport.refused[0]).toBe(`Glorious Model O- Wireless: ${NOTHING}`);
     expect(diffReport.refused.some((r) => r.includes("different"))).toBe(true);
-    expect(diffReport.refused.some((r) => r.includes("Model O Wireless"))).toBe(true);
+    expect(await db.query("select model from looks")).toEqual([{ model: "Model O Wireless" }]);
 
-    // Bad entry in `wrongPictures` refuses that entry and prevents checking the look, while checking valid version/price.
+    // Bad entry in `wrongPictures` refuses the whole item and checks nothing.
     await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(1)] })], TODAY);
+    const before = await everything();
     const wpReport = await checkItems(
       db,
       [goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(1)], wrongPictures: ["not-a-sha"] })],
       TODAY,
     );
+    expect(wpReport.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(wpReport.refused.some((r) => r.includes("wrongPictures"))).toBe(true);
-    expect(await db.query("select checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ checked_at: null }]);
-    expect(await db.query("select checked_at is not null as ok from versions where look_id = (select id from looks where model = 'iPhone 15 Pro')")).toEqual([{ ok: true }]);
+    expect(await everything()).toEqual(before);
   });
 
   it("6. check does not report unchanged for a previously checked look if checked_at was cleared just before together", async () => {
@@ -822,19 +863,19 @@ describe("Round 4 fixes", () => {
     // Picture missing from file
     const missing = await checkItems(db, [goodItem({ pictures: [] })], TODAY);
     expect(missing.unchanged).not.toContain("Apple iPhone 15 Pro");
-    expect(missing.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(missing.refused.some((r) => r.includes("picture 00000000"))).toBe(true);
     expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
 
     // Extra picture in file
     const extra = await checkItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
     expect(extra.unchanged).not.toContain("Apple iPhone 15 Pro");
-    expect(extra.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(extra.refused.some((r) => r.includes("picture 00000000"))).toBe(true);
     expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
 
     // Changed link
     const changedLink = await checkItems(db, [goodItem({ pictures: [goodPicture(0, { url: "https://example.com/other.jpg" })] })], TODAY);
     expect(changedLink.unchanged).not.toContain("Apple iPhone 15 Pro");
-    expect(changedLink.refused.some((r) => r.includes("pictures"))).toBe(true);
+    expect(changedLink.refused.some((r) => r.includes("picture 00000000"))).toBe(true);
     expect(await db.query("select checked_at is not null as ok from looks")).toEqual([{ ok: true }]);
 
     // Refused picture entry
@@ -927,14 +968,14 @@ describe("Round 5 fixes", () => {
     const report = await addItems(db, [goodItem({ pictures: [picWithoutCredit] })], TODAY);
     expect(report.refused).toEqual([]);
     expect(report.refreshed).toEqual([]);
-    expect(report.unchanged).toContain("Apple iPhone 15 Pro, picture");
+    expect(report.unchanged).toContain("Apple iPhone 15 Pro, picture 00000000");
     expect(await db.query("select credit from reference_pictures")).toEqual([{ credit: "Original Author" }]);
 
     // New link without credit still keeps the saved credit.
     const moved = { ...picWithoutCredit, url: "https://example.com/moved.jpg" };
     const movedReport = await addItems(db, [goodItem({ pictures: [moved] })], TODAY);
     expect(movedReport.refused).toEqual([]);
-    expect(movedReport.refreshed).toContain("Apple iPhone 15 Pro, picture");
+    expect(movedReport.refreshed).toContain("Apple iPhone 15 Pro, picture 00000000");
     expect(await db.query("select url, credit from reference_pictures")).toEqual([
       { url: "https://example.com/moved.jpg", credit: "Original Author" },
     ]);
@@ -1010,39 +1051,45 @@ describe("Round 6 fixes", () => {
     };
   };
 
-  it("1. check does not confirm the look when wrongPictures names a picture that is not saved for this item", async () => {
+  it("1. check confirms nothing when wrongPictures names a picture that is not saved for this item", async () => {
     await addItems(db, [goodItem()], TODAY);
+    const before = await everything();
     const report = await checkItems(db, [goodItem({ wrongPictures: ["f".repeat(64)] })], TODAY);
-    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
-    expect(report.checked).not.toContain("Apple iPhone 15 Pro");
-    expect(report.checked).toContain("Apple iPhone 15 Pro, 256 GB, used price");
+    expect(await everything()).toEqual(before);
+    expect(report.checked).toEqual([]);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
   });
 
   it("2a. check never takes a missing outside twin link as a match", async () => {
     await addItems(db, [goodItem({ twins: [s24] })], TODAY);
     const report = await checkItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24" }] })], TODAY);
-    expect(report.refused).toEqual(["Apple iPhone 15 Pro, twins check: The link of Samsung Galaxy S24 is missing."]);
+    expect(report.refused).toEqual([
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      "Apple iPhone 15 Pro, twins check: The link of Samsung Galaxy S24 is missing.",
+    ]);
     expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
   });
 
-  it("2b. add refuses a twin that stands twice under another spelling and saves the rest", async () => {
+  it("2b. add saves nothing when a twin stands twice under another spelling", async () => {
     const twice = { maker: "samsung", model: "GALAXY  S24", sourceUrl: "https://example.com/other" };
     const pixel = { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/pixel9" };
     const report = await addItems(db, [goodItem({ twins: [s24, twice, pixel] })], TODAY);
-    expect(report.refused).toEqual([expect.stringMatching(/twin samsung GALAXY S24: Appears twice in this item\./i)]);
-    expect(await db.query("select model, source_url from outside_twins order by model")).toEqual([
-      { model: "Galaxy S24", source_url: s24.sourceUrl },
-      { model: "Pixel 9", source_url: pixel.sourceUrl },
+    expect(report.refused).toEqual([
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      expect.stringMatching(/twin samsung GALAXY S24: Appears twice in this item\./i),
     ]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
   });
 
-  it("2c. check does not confirm twins when one stands twice", async () => {
+  it("2c. check confirms nothing when a twin stands twice", async () => {
     await addItems(db, [goodItem({ twins: [s24] })], TODAY);
+    const before = await everything();
     const wrongFirst = { maker: "samsung", model: "GALAXY  S24", sourceUrl: "https://example.com/other" };
     const report = await checkItems(db, [goodItem({ twins: [wrongFirst, s24] })], TODAY);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
     expect(report.refused.some((r) => r.includes("Appears twice"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("twins check"))).toBe(true);
-    expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
+    expect(await everything()).toEqual(before);
   });
 
   it("3. says unchanged for everything when a file with two similar names runs again", async () => {
@@ -1067,7 +1114,7 @@ describe("Round 6 fixes", () => {
       },
     };
     const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
-    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
+    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twins: ${STALE}`]);
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
   });
 
@@ -1091,7 +1138,7 @@ describe("Round 6 fixes", () => {
     };
     const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
     expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twin Samsung Galaxy S24");
-    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twin Samsung Galaxy S24: ${STALE}`]);
+    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twins: ${STALE}`]);
   });
 });
 
@@ -1123,13 +1170,16 @@ describe("name fingerprints (T-022)", () => {
     expect(await savedName()).toEqual([{ words: WORDS, numbers: `[${unitVector(3).join()}]` }]);
   });
 
-  it("refuses words without numbers and numbers without words, and saves the rest", async () => {
+  it("refuses words without numbers and numbers without words, and saves nothing of the item", async () => {
     for (const half of [{ words: WORDS }, { nameFingerprint: unitVector(511) }]) {
       const report = await addItems(db, [goodItem(half)], TODAY);
-      expect(report.refused).toEqual([`${LABEL}: words and nameFingerprint go together.`]);
+      expect(report.refused).toEqual([
+        `Apple iPhone 15 Pro: ${NOTHING}`,
+        `${LABEL}: words and nameFingerprint go together.`,
+      ]);
     }
     expect(await savedName()).toEqual([]);
-    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 1 }]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
   });
 
   it("filters the words like a name, at most 200 letters, and refuses numbers that are no fingerprint", async () => {
@@ -1139,13 +1189,17 @@ describe("name fingerprints (T-022)", () => {
       { nameFingerprint: [0, 0, 0] },
     ]) {
       const report = await addItems(db, [named(bad)], TODAY);
-      expect(report.refused).toHaveLength(1);
-      expect(report.refused[0]).toContain(LABEL);
+      expect(report.refused).toHaveLength(2);
+      expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+      expect(report.refused[1]).toContain(LABEL);
     }
     expect(await savedName()).toEqual([]);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     const checked = await checkItems(db, [named({ nameFingerprint: [0, 0, 0] })], TODAY);
-    expect(checked.refused.some((r) => r.includes("words in the file are not the saved ones"))).toBe(true);
-    expect(await checkedAt()).toEqual([{ ok: false }]);
+    expect(checked.refused).toHaveLength(2);
+    expect(checked.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(checked.refused[1]).toContain(LABEL);
+    expect(await checkedAt()).toEqual([]);
   });
 
   it("never changes what is saved: other words or other numbers are refused, nearly the same are unchanged", async () => {
@@ -1154,9 +1208,15 @@ describe("name fingerprints (T-022)", () => {
     const before = await savedName();
 
     const words = await addItems(db, [named({ words: "Apple iPhone 15 Pro, black phone" })], TODAY);
-    expect(words.refused).toEqual([`${LABEL}: Other words are saved for this item, and what is saved never changes.`]);
+    expect(words.refused).toEqual([
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      `${LABEL}: Other words are saved for this item, and what is saved never changes.`,
+    ]);
     const numbers = await addItems(db, [named({ nameFingerprint: away(0.002) })], TODAY);
-    expect(numbers.refused).toEqual([`${LABEL}: Other numbers are saved for these words, and what is saved never changes.`]);
+    expect(numbers.refused).toEqual([
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      `${LABEL}: Other numbers are saved for these words, and what is saved never changes.`,
+    ]);
     const near = await addItems(db, [named({ nameFingerprint: away(0.0005) })], TODAY);
     expect(near.refused).toEqual([]);
     expect(near.unchanged).toContain(LABEL);
@@ -1178,20 +1238,23 @@ describe("name fingerprints (T-022)", () => {
 
   it("confirms the look only when the words in the file are exactly the saved ones", async () => {
     await addItems(db, [named()], TODAY);
-    const refusal = "Apple iPhone 15 Pro, words: The words in the file are not the saved ones.";
+    const refusal = [
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      "Apple iPhone 15 Pro, words: The words in the file are not the saved ones.",
+    ];
     for (const item of [goodItem(), named({ words: WORDS.toLowerCase() })]) {
-      expect((await checkItems(db, [item], TODAY)).refused).toEqual([refusal]);
+      expect((await checkItems(db, [item], TODAY)).refused).toEqual(refusal);
       expect(await checkedAt()).toEqual([{ ok: false }]);
     }
     await checkItems(db, [named()], TODAY);
     // Once checked, a file may leave the words out, but may not say something else.
     expect((await checkItems(db, [goodItem()], TODAY)).refused).toEqual([]);
-    expect((await checkItems(db, [named({ words: "Apple iPhone 15 Pro, red phone" })], TODAY)).refused).toEqual([refusal]);
+    expect((await checkItems(db, [named({ words: "Apple iPhone 15 Pro, red phone" })], TODAY)).refused).toEqual(refusal);
   });
 
   it("checks a look without a name fingerprint, and says the app cannot recognise it yet", async () => {
     await addItems(db, [goodItem()], TODAY);
-    expect((await checkItems(db, [named()], TODAY)).refused).toHaveLength(1); // words that were never saved
+    expect((await checkItems(db, [named()], TODAY)).refused).toHaveLength(2); // NOTHING + words that were never saved
     const report = await checkItems(db, [goodItem()], TODAY);
     expect(report.refused).toEqual([]);
     expect(report.checked).toContain("Apple iPhone 15 Pro");
@@ -1236,13 +1299,15 @@ describe("Round 7 fixes", () => {
   it.each([
     ["a width of 0", goodPicture(0, { width: 0 }), pic0.sha256],
     ["capital letters", goodPicture(9, { sha256: "A".repeat(64) }), "a".repeat(64)],
-  ])("1. sees the contradiction in a malformed picture entry (%s) and deletes nothing", async (_, entry, wrong) => {
+  ])("1. refuses a malformed picture entry (%s) and deletes nothing", async (_, entry, wrong) => {
     const saved = goodPicture(0, { sha256: wrong });
     await addItems(db, [goodItem({ pictures: [saved] })], TODAY);
+    const before = await everything();
     const report = await checkItems(db, [goodItem({ pictures: [entry], wrongPictures: [wrong] })], TODAY);
-    expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: wrong }]);
+    expect(await everything()).toEqual(before);
     expect(report.removed).toEqual([]);
-    expect(report.refused.some((r) => r.includes("both pictures and wrongPictures"))).toBe(true);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[1]).toContain("picture 1 of the file");
   });
 
   it("1. deletes nothing when any picture entry is malformed", async () => {
@@ -1273,9 +1338,10 @@ describe("Round 7 fixes", () => {
     const huge = goodItem({ versions: Array(150_000).fill(0), twins: [{ maker: "Samsung", model: "Galaxy S24" }] });
     const next = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
     const report = await addItems(db, [huge, next], TODAY);
-    expect(report.refused).toHaveLength(21);
-    expect(report.refused[0]).toContain("version");
-    expect(report.refused[20]).toBe("Apple iPhone 15 Pro: And 149981 more refusals.");
+    expect(report.refused).toHaveLength(22);
+    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[1]).toContain("version");
+    expect(report.refused[21]).toBe("Apple iPhone 15 Pro: And 149980 more refusals.");
     expect(report.added).toContain("Google Pixel 9");
   }, 60_000);
 
@@ -1304,13 +1370,14 @@ describe("name fingerprints in a merged report and with odd input (T-022)", () =
   const LABEL = "Apple iPhone 15 Pro, name fingerprint";
 
   it("never cuts the recognition lines at the limit for refusals", async () => {
-    const many = Array.from({ length: 25 }, (_, i) => named({ model: `iPhone ${i + 20}`, versions: Array(25).fill(0), pictures: [] }));
-    const report = await addItems(db, many, TODAY);
+    const bad = Array.from({ length: 25 }, (_, i) => named({ model: `iPhone ${i + 20}`, versions: Array(25).fill(0), pictures: [] }));
+    const bare = Array.from({ length: 25 }, (_, i) => named({ model: `iPhone ${i + 50}`, versions: [], pictures: [] }));
+    const report = await addItems(db, [...bad, ...bare], TODAY);
     expect(report.refused.filter((r) => r.includes("more refusals"))).toHaveLength(25);
-    expect(report.recognition).toHaveLength(26); // the total, and a line for each item
+    expect(report.recognition).toHaveLength(26); // the total, and a line for each saved item
     expect(report.recognition[0]).toBe("The app could recognise 0 of 25 items once they are checked.");
 
-    const nameless = many.map((item) => ({ ...item, words: undefined, nameFingerprint: undefined, versions: [] }));
+    const nameless = bare.map((item) => ({ ...item, words: undefined, nameFingerprint: undefined }));
     await db.query("truncate looks, look_twins cascade");
     await addItems(db, nameless, TODAY);
     expect((await checkItems(db, nameless, TODAY)).recognition).toHaveLength(25);
@@ -1325,11 +1392,15 @@ describe("name fingerprints in a merged report and with odd input (T-022)", () =
     ["a huge list as words", { words: Array(3_000_000).fill("x") }],
     ["an object with __proto__ as words", { words: proto }],
     ["a huge line as words", { words: "very ".repeat(200_000) }],
-  ])("refuses %s, saves the rest and goes on", async (_, odd) => {
+  ])("refuses %s, changes nothing of that item and goes on", async (_, odd) => {
     const next = named({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
     const report = await addItems(db, [named(odd), next], TODAY);
-    expect(report.refused).toEqual([expect.stringContaining(`${LABEL}: `)]);
+    expect(report.refused).toEqual([
+      `Apple iPhone 15 Pro: ${NOTHING}`,
+      expect.stringContaining(`${LABEL}: `),
+    ]);
     expect(report.added).toContain("Google Pixel 9, name fingerprint");
+    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Google", model: "Pixel 9" }]);
     expect(await db.query("select count(*)::int as n from name_fingerprints_models_1")).toEqual([{ n: 1 }]);
     const checked = await checkItems(db, [named(odd)], TODAY);
     expect(checked.checked).not.toContain("Apple iPhone 15 Pro");
@@ -1427,9 +1498,7 @@ describe("Round 8 fixes", () => {
     expect(await db.query("select checked_at from versions")).toEqual([{ checked_at: null }]);
   });
 
-  const manyBad = Array(30).fill(0);
-
-  it.each([1, 2])("2. keeps the message of a failed save ahead of the limit of 20 (transaction %i)", async (failing) => {
+  it.each([1, 2])("2. keeps the message of a failed save (transaction %i)", async (failing) => {
     let calls = 0;
     const failingDb: WritingDb = {
       query: db.query,
@@ -1438,12 +1507,17 @@ describe("Round 8 fixes", () => {
         return db.together(steps);
       },
     };
-    const report = await addItems(failingDb, [goodItem({ versions: manyBad, twins: [outside] })], TODAY);
-    expect(report.refused[0]).toContain("connection lost");
-    expect(report.refused.at(-1)).toContain("And 10 more refusals.");
+    const report = await addItems(failingDb, [goodItem({ twins: [outside] })], TODAY);
+    expect(report.refused[0]).toBe(
+      failing === 1
+        ? "Apple iPhone 15 Pro: connection lost."
+        : "Apple iPhone 15 Pro, twins: connection lost.",
+    );
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: failing === 1 ? 0 : 1 }]);
+    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
   });
 
-  it("2. keeps the message that something changed meanwhile ahead of the limit of 20", async () => {
+  it("2. keeps the message that something changed meanwhile", async () => {
     await addItems(db, [goodItem()], TODAY);
     const racingDb: WritingDb = {
       query: db.query,
@@ -1452,15 +1526,13 @@ describe("Round 8 fixes", () => {
         return db.together(steps);
       },
     };
-    const report = await checkItems(racingDb, [goodItem({ versions: manyBad })], TODAY);
+    const report = await checkItems(racingDb, [goodItem()], TODAY);
     expect(report.refused[0]).toBe("Apple iPhone 15 Pro: Something else changed this item meanwhile. Run the file again.");
   });
 });
 
 describe("one wrong part refuses the whole item", () => {
   const picture = (n: number, overrides: Record<string, unknown> = {}) => goodPicture(n, overrides);
-  const everything = () => Promise.all(["looks", "versions", "prices", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1", "look_twins", "outside_twins"]
-    .map(async (table) => [table, await db.query(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`)] as const));
   const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
 
   it.each<[string, Record<string, unknown>]>([
