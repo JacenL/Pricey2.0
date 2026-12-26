@@ -1,0 +1,9 @@
+src/catalogue/add.ts
+scripts/add-items.mjs
+tests/add-items.test.ts
+src/db/client.ts
+src/db/client.test.ts
+tests/test-db.ts
+tsconfig.json
+src/catalogue/types.ts
+scripts/fingerprint-names.py
