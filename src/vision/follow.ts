@@ -1,5 +1,5 @@
 import { alike, canBeHeld, categoryOf, isBig, isNever, PERSON } from "./kinds";
-import { believed, clip, cover, holds, inOrder, isClear, isShown, isUnsure, middle, ONE, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
+import { ABOUT, believed, clip, cover, holds, inOrder, isClear, isShown, isUnsure, middle, ONE, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
@@ -42,6 +42,8 @@ type Track = {
   covered: boolean;
   /** Another category was about as sure when it was last seen. */
   unsure: boolean;
+  /** How sure the last answer for it was. `sure` also remembers the ones before. */
+  now: number;
   /** The smallest clear person who had this thing in front of them when it was last seen, such as the hand that holds it. */
   holder: Box | undefined;
   /** Whether a whole look has seen this track since it was made. */
@@ -304,7 +306,7 @@ export function startFollowing() {
   /** A new number. `fresh` when a tap made it, and no look has seen it yet. */
   function add(one: Seen, fresh: boolean, holder?: Box): Track {
     const { kind, sure, box } = one;
-    const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
+    const track: Track = { id: next++, kind, sure, now: sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
     tracks.push(track);
     return track;
   }
@@ -321,6 +323,7 @@ export function startFollowing() {
     if (track.kind === seen.kind) track.sure = Math.max(old, seen.sure);
     else if (seen.sure >= old) [track.kind, track.sure] = [seen.kind, seen.sure];
     else track.sure = old;
+    track.now = seen.sure;
     track.last = seen.box;
     track.shown = smooth(track.shown, seen.box);
     track.unsure = isUnsure(seen);
@@ -385,8 +388,10 @@ export function startFollowing() {
       const shown = tracks.filter((track) => track.boxed && !track.hidden && track.missed <= GAP && inView(track))
         .sort((a, b) => Number(a.missed > 0) - Number(b.missed > 0) || rank(b) - rank(a));
       const together = (a: Track, b: Track) => samePlace({ kind: a.kind, box: placeOf(a) }, { kind: b.kind, box: placeOf(b) });
+      // Of two that are seen in one place, a tap takes the one that is clearly surer now. So that one has the outline too.
+      const beaten = (track: Track) => !track.missed && shown.some((other) => !other.missed && other.now * ABOUT > track.now && together(other, track));
       for (const track of shown) {
-        const inOnePlace = picked.some((other) => together(other, track)) || (track.missed > 0 && shown.some((other) => !other.missed && together(other, track)));
+        const inOnePlace = beaten(track) || picked.some((other) => together(other, track)) || (track.missed > 0 && shown.some((other) => !other.missed && together(other, track)));
         track.covered = inOnePlace && (track.picked || track.covered);
         if (!inOnePlace && picked.length < MOST) picked.push(track);
       }
@@ -422,7 +427,9 @@ export function startFollowing() {
       if (!known && !before) taps.push({ thing: one, track });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
       if (place) place.track ??= track;
-      return track.id;
+      // Two answers that are about equally sure and nearly in the same box are one thing. It has the number of its outline.
+      const outlined = track.picked ? undefined : [...matched].find(([thing, other]) => other.picked && overlap(thing.box, one.box) >= 0.65 && one.sure * ABOUT <= thing.sure);
+      return (outlined?.[1] ?? track).id;
     },
     /** Another picture altogether, such as a chosen photo. Numbers are never used twice. */
     forget() {
