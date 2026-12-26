@@ -4,7 +4,7 @@
 (() => {
   "use strict";
 
-  const { even, noise, clamp } = window.Hand;
+  const { noise, clamp } = window.Hand;
   const LENS = 1500; // how far the eye is from the paper
   const CURL_X = 0.72, CURL_Y = 0.694; // the way a corner curls
 
@@ -57,6 +57,20 @@
       return normalize(turn(cross(bend(q + vec2(1.5, 0.0)) - o, bend(q + vec2(0.0, 1.5)) - o)));
     }
   `;
+  // When the eraser gets to a place: broad strokes, back and forth, from the bottom up.
+  const ERASER = `
+    float rubbed(vec2 p, vec2 view, float rough, float tooth, float rub) {
+      vec2 h = vec2(dot(p, vec2(0.90, -0.436)), dot(p, vec2(0.436, 0.90)));
+      float whole = dot(view, vec2(0.436, 0.90));
+      float band = (whole - h.y) / 118.0 + (rough - 0.5) * 0.5;
+      float bi = floor(band);
+      float along = clamp((h.x + view.y * 0.436) / (view.x * 0.9 + view.y * 0.436), 0.0, 1.0);
+      if (mod(bi, 2.0) > 0.5) along = 1.0 - along;
+      float count = whole / 118.0;
+      float when = (bi * 0.62 + along + abs(fract(band) - 0.5) * 0.35) / (count * 0.62 + 1.9);
+      return 1.0 - smoothstep(when - 0.01, when + 0.05, rub * 1.07 - (tooth - 0.5) * 0.05);
+    }
+  `;
   const LIGHT = "normalize(vec3(-0.46, -0.52, 0.72))";
   const HEAD = "#version 300 es\nprecision highp float;\n";
 
@@ -82,6 +96,7 @@
       uniform vec3 uPaper, uShade, uAccent;
       uniform vec4 uCurl; uniform vec2 uShift;
       uniform float uFibre, uFill, uBlur, uDark;
+      uniform vec4 uStain;  // x, y, radius, how dark. Only on the back
       out vec4 color;
       float shape(vec2 p, float rough) {
         float top = uShape.y - p.y, low = p.y - uShape.z, side = abs(p.x) - uShape.x;
@@ -123,6 +138,19 @@
           float cover = smoothstep(g.r * 0.62 - 0.08, g.r * 0.62 + 0.22, press) * uFill;
           c = mix(c, uAccent * (0.97 + 0.12 * (lead - 0.5)), cover);
         }
+        if (uStain.w > 0.0 && side < 0.0) {
+          // Somebody put a mug down here. It dried darkest at its rim, and not everywhere.
+          vec2 q = vP - uStain.xy;
+          float around = atan(q.y, q.x);
+          vec4 wet = texture(uGrain, vP / 330.0 + 0.61);
+          float ring = length(q * vec2(1.0, 1.04)) - uStain.z + (wet.g - 0.5) * 7.0;
+          float second = length((q - vec2(3.2, -2.2)) * vec2(1.03, 1.0)) - uStain.z + (far.g - 0.5) * 5.0;
+          float dry = smoothstep(0.30, 0.62, 0.5 + 0.32 * sin(around + 0.9) + 0.9 * (wet.g - 0.5));
+          float mark = exp(-ring * ring / 5.0) * dry + 0.45 * exp(-second * second / 1.4) * (1.0 - 0.6 * dry);
+          // Two drops beside it.
+          mark += 0.7 * smoothstep(2.8, 1.8, length(q - vec2(uStain.z * 1.22, -uStain.z * 0.72))) + 0.6 * smoothstep(1.9, 1.0, length(q - vec2(uStain.z * 1.42, -uStain.z * 0.46)));
+          c = mix(c, uShade, clamp(mark, 0.0, 1.0) * (0.75 + 0.5 * g.r) * uStain.w);
+        }
         c = light > 0.0 ? mix(c, vec3(1.0), min(0.35, light * 0.55)) : mix(c, uShade, min(0.78, -light * 0.78));
         // Where a corner lifts, it keeps the light off the sheet beside it.
         if (abs(uCurl.x) > 0.02) {
@@ -144,12 +172,13 @@
       layout(location=1) in vec4 aRun;   // along, across, long, wide
       layout(location=2) in vec4 aHow;   // when, seed, pressure, which pencil
       uniform vec3 uFlat;                // scale and place, when it is not on paper
-      uniform float uOnPaper, uWide;
-      out vec4 vRun; out vec4 vHow; out vec2 vP; out float vLight;
+      uniform float uOnPaper, uWide, uSpin;
+      out vec4 vRun; out vec4 vHow; out vec2 vP; out vec2 vS; out float vLight;
       ${BEND}
       void main() {
         float reach = (aRun.w * uWide * 0.5 + 1.0) * aRun.y;
         vHow = aHow;
+        vS = vec2(0.0);
         if (uOnPaper > 0.5) {
           vec2 p = aAt.xy + aAt.zw * reach;
           vP = p;
@@ -161,7 +190,10 @@
           gl_Position = place(turn(b));
           vRun = vec4(aRun.x, reach, aRun.z, aRun.w * uWide);
         } else {
-          vec2 s = aAt.xy * uFlat.x + uFlat.yz + aAt.zw * reach;
+          float c = cos(uSpin), t = sin(uSpin);
+          vec2 q = aAt.xy * uFlat.x + aAt.zw * reach;
+          vec2 s = vec2(q.x * c - q.y * t, q.x * t + q.y * c) + uFlat.yz;
+          vS = s;
           vP = aAt.xy * uFlat.x + aAt.zw * reach;
           vLight = 0.0;
           gl_Position = vec4(s.x / uView.x * 2.0 - 1.0, 1.0 - s.y / uView.y * 2.0, 0.0, 1.0);
@@ -169,13 +201,16 @@
           vRun = vec4(cap, reach, aRun.z * uFlat.x, aRun.w * uWide);
         }
       }`, `
-      in vec4 vRun; in vec4 vHow; in vec2 vP; in float vLight;
+      in vec4 vRun; in vec4 vHow; in vec2 vP; in vec2 vS; in float vLight;
       uniform sampler2D uGrain;
       uniform vec3 uPencil, uAccent;
-      uniform float uWrite, uWear, uAlpha, uSoft, uPress, uWorn;
+      uniform vec2 uView;
+      uniform vec4 uClip;   // only inside this: left, top, right, bottom
+      uniform float uWrite, uWear, uAlpha, uSoft, uPress, uWorn, uRub;
       out vec4 color;
+      ${ERASER}
       void main() {
-        if (vHow.x > uWrite) discard;
+        if (vHow.x > uWrite || any(lessThan(vS, uClip.xy)) || any(greaterThan(vS, uClip.zw))) discard;
         float r = vRun.w * 0.5;
         float over = max(max(-vRun.x, vRun.x - vRun.z), 0.0);
         float d = length(vec2(over, vRun.y));
@@ -200,6 +235,7 @@
         vec3 c = mix(uPencil, uAccent, vHow.w);
         c *= 1.0 + clamp(vLight, -0.5, 0.2) * 0.8;
         float strand = texture(uGrain, vec2(vRun.x / 700.0 + seed, vRun.y / 21.0 + seed * 3.1)).g;
+        if (uRub > 0.0) a *= rubbed(vS, uView, texture(uGrain, vS / 900.0).g, texture(uGrain, vS / 256.0).r, uRub);
         a *= 1.0 - uWorn * clamp(0.14 * (tooth - 0.35) + 0.20 * (strand - 0.44) + 0.05 * edge, 0.0, 0.09);
         color = vec4(c * a, a);
       }`],
@@ -288,8 +324,9 @@
       uniform vec2 uView;
       uniform sampler2D uGrain;
       uniform vec3 uColor, uShade, uPrint;
-      uniform float uRub, uPlain, uAlpha, uEdge;
+      uniform float uRub, uPlain, uAlpha, uEdge, uRight;
       out vec4 color;
+      ${ERASER}
       void main() {
         if (uPlain > 0.5) {
           color = vec4(uColor * uAlpha, uAlpha);
@@ -304,23 +341,14 @@
         float a = 1.0;
         if (uEdge > 0.0) {
           // The stopped picture is a print. It ends in a strip of its own paper, and lies on the wall.
-          float d = vP.y - uEdge + (g.r - 0.5) * 1.3 + (far.g - 0.5) * 3.0;
+          float d = max(vP.y - uEdge, vP.x - uRight) + (g.r - 0.5) * 1.3 + (far.g - 0.5) * 3.0;
           float under = max(0.0, d - 8.0);
           c = mix(c, uShade, 0.62 * exp(-under / 5.0) + 0.24 * exp(-under / 26.0));
           c = mix(uPrint * (0.985 + (g.b - 0.5) * 0.08), c, smoothstep(7.6, 8.4, d));
           a = smoothstep(-0.5, 0.5, d);
         }
         if (uRub > 0.0) {
-          // Broad strokes of an eraser, back and forth, from the bottom up.
-          vec2 h = vec2(dot(vP, vec2(0.90, -0.436)), dot(vP, vec2(0.436, 0.90)));
-          float whole = dot(uView, vec2(0.436, 0.90));
-          float band = (whole - h.y) / 118.0 + (far.g - 0.5) * 0.5;
-          float bi = floor(band);
-          float along = clamp((h.x + uView.y * 0.436) / (uView.x * 0.9 + uView.y * 0.436), 0.0, 1.0);
-          if (mod(bi, 2.0) > 0.5) along = 1.0 - along;
-          float count = whole / 118.0;
-          float when = (bi * 0.62 + along + abs(fract(band) - 0.5) * 0.35) / (count * 0.62 + 1.9);
-          a = 1.0 - smoothstep(when - 0.01, when + 0.05, uRub * 1.07 - (g.r - 0.5) * 0.05);
+          a = rubbed(vP, uView, far.g, g.r, uRub);
         }
         a *= uAlpha;
         color = vec4(c * a, a);
@@ -393,22 +421,35 @@
   function grain() {
     const size = 512;
     const data = new Uint8Array(size * size * 4);
-    const lattice = (cells, seed) => {
+    // Five layers of soft noise. How far each column and row is between two places of a layer is worked out once,
+    // and a layer is laid in one loop: a function for each of the 262,144 pixels made 12 MB of loose numbers.
+    const layer = (cells, seed, share) => {
       const grid = new Float32Array(cells * cells);
       for (let i = 0; i < grid.length; i++) grid[i] = window.Hand.hash(i, seed);
-      return (x, y) => {
-        const gx = (x / size) * cells, gy = (y / size) * cells;
-        const ix = Math.floor(gx), iy = Math.floor(gy);
-        let fx = gx - ix, fy = gy - iy;
-        fx = fx * fx * (3 - 2 * fx);
-        fy = fy * fy * (3 - 2 * fy);
-        const x1 = (ix + 1) % cells, y1 = (iy + 1) % cells;
-        const a = grid[iy * cells + ix], b = grid[iy * cells + x1], c = grid[y1 * cells + ix], d = grid[y1 * cells + x1];
-        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-      };
+      const near = new Uint16Array(size), far = new Uint16Array(size), part = new Float64Array(size);
+      for (let i = 0; i < size; i++) {
+        const g = (i / size) * cells;
+        const f = g - Math.floor(g);
+        near[i] = Math.floor(g);
+        far[i] = (near[i] + 1) % cells;
+        part[i] = f * f * (3 - 2 * f);
+      }
+      for (let y = 0, i = 0; y < size; y++) {
+        const up = near[y] * cells, low = far[y] * cells, fy = part[y];
+        for (let x = 0; x < size; x++, i++) {
+          const a = grid[up + near[x]], b = grid[up + far[x]], c = grid[low + near[x]], d = grid[low + far[x]], fx = part[x];
+          sum[i] += share * (a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy);
+        }
+      }
     };
-    const fine = lattice(256, 3), middle = lattice(128, 8), broad = lattice(48, 12);
-    const slow = lattice(14, 21), slower = lattice(37, 22);
+    const sum = new Float64Array(size * size);
+    const pile = (to, ...layers) => {
+      sum.fill(0.5);
+      for (const [cells, seed, share] of layers) layer(cells, seed, share);
+      for (let i = 0; i < sum.length; i++) data[i * 4 + to] = clamp(sum[i], 0, 1) * 255;
+    };
+    pile(0, [256, 3, 0.30], [128, 8, 0.28], [48, 12, 0.16]);
+    pile(1, [14, 21, 0.42], [37, 22, 0.24]);
 
     // Fibres: short bent hairs, pale and dark, drawn nine times so they run over the seam.
     const hair = document.createElement("canvas");
@@ -435,14 +476,10 @@
       }
     }
     const hairs = h.getImageData(0, 0, size, size).data;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const i = (y * size + x) * 4;
-        data[i] = clamp(0.5 + 0.30 * fine(x, y) + 0.28 * middle(x, y) + 0.16 * broad(x, y), 0, 1) * 255;
-        data[i + 1] = clamp(0.5 + 0.42 * slow(x, y) + 0.24 * slower(x, y), 0, 1) * 255;
-        data[i + 2] = hairs[i];
-        data[i + 3] = 255;
-      }
+    hair.width = hair.height = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i + 2] = hairs[i];
+      data[i + 3] = 255;
     }
     return { data, size };
   }
@@ -469,6 +506,10 @@
       for (let i = 0; i < count; i++) {
         const info = gl.getActiveUniform(program, i);
         at[info.name] = [gl.getUniformLocation(program, info.name), info.type];
+      }
+      for (const shader of gl.getAttachedShaders(program) || []) {
+        gl.detachShader(program, shader);
+        gl.deleteShader(shader);
       }
       programs[name] = { program, at };
     }
@@ -505,6 +546,20 @@
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, g.size, g.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, g.data);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+
+    // Everything that is laid out goes on one bench of plain numbers, and from there to the graphics chip. The bench is
+    // kept and grows when it has to. Lists of points made anew for every line were most of the 100 MB a start took.
+    const bench = { at: new Float32Array(12 * 4096), order: new Uint16Array(6 * 4096), x: new Float64Array(1024), y: new Float64Array(1024), way: new Float64Array(1024), used: 0, count: 0 };
+    function larger(old, need) {
+      if (need <= old.length) return old;
+      const next = new old.constructor(Math.max(need, old.length * 2));
+      next.set(old);
+      return next;
+    }
+    function room(numbers, places) {
+      bench.at = larger(bench.at, numbers);
+      bench.order = larger(bench.order, places);
+    }
 
     function mesh(layout, vertices, indices, usage = gl.STATIC_DRAW) {
       const vao = gl.createVertexArray();
@@ -550,66 +605,149 @@
     const roughSheet = sheet(14, 18);
     const plain = sheet(1, 1);
 
+    /** The two triangles between one pair of points and the next. */
+    function strap(order, o, a) {
+      order[o] = a;
+      order[o + 1] = a + 1;
+      order[o + 2] = a + 2;
+      order[o + 3] = a + 1;
+      order[o + 4] = a + 3;
+      order[o + 5] = a + 2;
+    }
+
     // ---- lines
+    /** The line in equal steps, on the bench, and how many points that is. The same sums as in Hand.even. */
+    function spread(points, step) {
+      const last = points.length - 1;
+      let long = 0;
+      for (let i = 1; i <= last; i++) {
+        const dx = points[i][0] - points[i - 1][0], dy = points[i][1] - points[i - 1][1];
+        long += Math.sqrt(dx * dx + dy * dy);
+      }
+      const count = Math.max(1, Math.round(long / step));
+      const each = long / count;
+      bench.x = larger(bench.x, count + 1);
+      bench.y = larger(bench.y, count + 1);
+      const { x, y } = bench;
+      x[0] = points[0][0];
+      y[0] = points[0][1];
+      let n = 1, left = each;
+      for (let i = 1; i <= last && n < count; i++) {
+        let x0 = points[i - 1][0], y0 = points[i - 1][1];
+        const x1 = points[i][0], y1 = points[i][1];
+        let d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        while (d >= left && n < count) {
+          const k = left / d;
+          x0 += (x1 - x0) * k;
+          y0 += (y1 - y0) * k;
+          x[n] = x0;
+          y[n++] = y0;
+          d -= left;
+          left = each;
+        }
+        left -= d;
+      }
+      x[n] = points[last][0];
+      y[n++] = points[last][1];
+      return n;
+    }
+    /** A hand is never quite steady. */
+    function shake(v, n, step, slow, seed, wobble) {
+      for (let i = 0; i < n; i++) v[i] += noise((i * step) / slow, seed) * wobble;
+    }
+    /** How long the line is, and how far along it each point is. */
+    function measureUp(x, y, n) {
+      bench.way = larger(bench.way, n);
+      const { way } = bench;
+      way[0] = 0;
+      for (let i = 1; i < n; i++) {
+        const dx = x[i] - x[i - 1], dy = y[i] - y[i - 1];
+        way[i] = way[i - 1] + Math.sqrt(dx * dx + dy * dy);
+      }
+      return way[n - 1];
+    }
+    /** The left and right edge of the line at one point: where it is and which way is out. */
+    function pair(at, o, x, y, i, n, tip) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+      const dx = x[b] - x[a], dy = y[b] - y[a];
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      at[o] = at[o + 12] = x[i] + (dx / d) * tip;
+      at[o + 1] = at[o + 13] = y[i] + (dy / d) * tip;
+      at[o + 2] = at[o + 14] = -dy / d;
+      at[o + 3] = at[o + 15] = dx / d;
+      at[o + 5] = -1;
+      at[o + 17] = 1;
+    }
     /** Lines to numbers. A line is { points, w, press, t0, t1, tone, seed, wobble }. */
     function layLines(lines) {
-      const data = [], index = [];
+      bench.used = bench.count = 0;
       for (const line of lines) {
         const w = line.w, seed = line.seed || 1;
         const step = clamp(w * 0.34, 1.6, 3.6);
-        let p = even(line.points, step);
+        const n = spread(line.points, step);
+        const { x, y } = bench;
         const wobble = line.wobble === undefined ? 0.5 : line.wobble;
         const slow = 26 * (line.calm || 1);
-        if (wobble) p = p.map(([x, y], i) => [x + noise((i * step) / slow, seed) * wobble, y + noise((i * step) / slow, seed + 40) * wobble]);
-        const long = Math.max(0.01, window.Hand.lengthOf(p));
+        if (wobble) {
+          shake(x, n, step, slow, seed, wobble);
+          shake(y, n, step, slow, seed + 40, wobble);
+        }
+        const long = Math.max(0.01, measureUp(x, y, n));
         const cap = w / 2 + 1;
-        const n = p.length;
         const t0 = line.t0 === undefined ? -1 : line.t0;
         const t1 = line.t1 === undefined ? t0 : line.t1;
         const press = line.press === undefined ? 0.9 : line.press;
         const tone = line.tone || 0;
-        const base = data.length / 12;
-        let s = 0;
-        const add = (x, y, nx, ny, along, t) => {
-          for (const v of [-1, 1]) data.push(x, y, nx, ny, along, v, long, w, t, seed, press, tone);
-        };
-        for (let i = 0; i < n; i++) {
-          const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)];
-          const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-          const tx = (b[0] - a[0]) / d, ty = (b[1] - a[1]) / d;
-          if (i) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-          const t = t0 + (t1 - t0) * (s / long);
-          if (i === 0) add(p[0][0] - tx * cap, p[0][1] - ty * cap, -ty, tx, -cap, t0);
-          add(p[i][0], p[i][1], -ty, tx, s, t);
-          if (i === n - 1) add(p[i][0] + tx * cap, p[i][1] + ty * cap, -ty, tx, long + cap, t1);
+        const first = bench.used / 12;
+        room(bench.used + (n + 2) * 24, bench.count + (n + 1) * 6);
+        const { at, order } = bench;
+        // One more pair before the beginning and one after the end, for the round tips.
+        for (let row = 0; row < n + 2; row++) {
+          const i = Math.min(n - 1, Math.max(0, row - 1));
+          const o = bench.used + row * 24;
+          const tip = row === 0 ? -cap : row === n + 1 ? cap : 0;
+          pair(at, o, x, y, i, n, tip);
+          const far = bench.way[i];
+          const along = tip < 0 ? tip : tip ? long + tip : far;
+          const t = tip < 0 ? t0 : tip ? t1 : t0 + (t1 - t0) * (far / long);
+          for (let e = o; e < o + 24; e += 12) {
+            at[e + 4] = along;
+            at[e + 6] = long;
+            at[e + 7] = w;
+            at[e + 8] = t;
+            at[e + 9] = seed;
+            at[e + 10] = press;
+            at[e + 11] = tone;
+          }
+          if (row) strap(order, bench.count + (row - 1) * 6, first + (row - 1) * 2);
         }
-        const rows = data.length / 12 / 2 - base / 2;
-        for (let i = 0; i < rows - 1; i++) {
-          const a = base + i * 2;
-          index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-        }
+        bench.used += (n + 2) * 24;
+        bench.count += (n + 1) * 6;
       }
-      return { data: new Float32Array(data), index: new Uint16Array(index) };
     }
     const LINE = [4, 4, 4];
     function lines(list) {
-      const laid = layLines(list);
-      return mesh(LINE, laid.data, laid.index);
+      layLines(list);
+      const m = mesh(LINE, null, null);
+      refill(m, gl.STATIC_DRAW);
+      return m;
     }
     const changing = mesh(LINE, null, null, gl.DYNAMIC_DRAW);
     /** Lines that are different in every frame, such as the face. */
     function quickLines(list) {
-      const laid = layLines(list);
-      refill(changing, laid.data, laid.index);
+      layLines(list);
+      refill(changing);
       return changing;
     }
-    function refill(m, data, index) {
+    /** What is on the bench goes to the chip. */
+    function refill(m, usage = gl.DYNAMIC_DRAW) {
       gl.bindVertexArray(m.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.index);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.DYNAMIC_DRAW);
-      m.count = index.length;
+      m.count = bench.count;
+      if (!m.count) return; // A length of nothing would mean all of it.
+      gl.bufferData(gl.ARRAY_BUFFER, bench.at, usage, 0, bench.used);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, bench.order, usage, 0, bench.count);
     }
 
     // ---- words
@@ -661,6 +799,8 @@
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      // The words are on the graphics chip now. A canvas keeps its memory until somebody collects it, so it is given back here.
+      picture.width = picture.height = 0;
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -673,19 +813,33 @@
     function twine(points, w, theme, { shadow = 0.34, drop = [w * 0.5, w * 1.2], start = 0 } = {}) {
       const n = points.length;
       if (n < 2) return;
-      const data = new Float32Array(n * 14);
-      const index = new Uint16Array((n - 1) * 6);
+      room(n * 14, (n - 1) * 6);
+      const { at, order } = bench;
       let s = start;
       for (let i = 0; i < n; i++) {
         const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)];
-        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        if (i) s += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-        for (let k = 0; k < 2; k++) {
-          data.set([points[i][0], points[i][1], -(b[1] - a[1]) / d, (b[0] - a[0]) / d, s, k ? 1 : -1, w], (i * 2 + k) * 7);
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const x = points[i][0], y = points[i][1];
+        if (i) {
+          const ex = x - points[i - 1][0], ey = y - points[i - 1][1];
+          s += Math.sqrt(ex * ex + ey * ey);
         }
-        if (i) index.set([i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2], (i - 1) * 6);
+        for (let k = 0; k < 2; k++) {
+          const o = (i * 2 + k) * 7;
+          at[o] = x;
+          at[o + 1] = y;
+          at[o + 2] = -dy / d;
+          at[o + 3] = dx / d;
+          at[o + 4] = s;
+          at[o + 5] = k ? 1 : -1;
+          at[o + 6] = w;
+        }
+        if (i) strap(order, (i - 1) * 6, i * 2 - 2);
       }
-      refill(rope, data, index);
+      bench.used = n * 14;
+      bench.count = (n - 1) * 6;
+      refill(rope);
       if (shadow) {
         load("twine", { uDrop: drop, uGrow: 2.6, uSoft: 1, uAlpha: shadow, uDeep: theme.markShade });
         draw(rope);
@@ -713,9 +867,9 @@
       gl.bindTexture(gl.TEXTURE_2D, texture);
     }
 
-    /** The wall. With an edge, only the part of it below the picture. */
-    function wall(theme, rub, edge = 0) {
-      load("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge });
+    /** The wall. With an edge, only the part of it below the picture and to the right of it. */
+    function wall(theme, rub, edge = 0, right = 9999) {
+      load("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge, uRight: right });
       draw(plain);
     }
 
@@ -726,10 +880,20 @@
       gl.colorMask(false, false, false, false);
       shapes.forEach(({ points, flat }, k) => {
         // Turning one bit over for every triangle of a fan leaves it set inside, whatever the shape.
-        const data = new Float32Array(points.flat());
-        const index = new Uint16Array((points.length - 2) * 3);
-        for (let i = 1; i < points.length - 1; i++) index.set([0, i, i + 1], (i - 1) * 3);
-        refill(cut, data, index);
+        const n = points.length;
+        room(n * 2, (n - 2) * 3);
+        for (let i = 0; i < n; i++) {
+          bench.at[i * 2] = points[i][0];
+          bench.at[i * 2 + 1] = points[i][1];
+        }
+        for (let i = 1, o = 0; i < n - 1; i++) {
+          bench.order[o++] = 0;
+          bench.order[o++] = i;
+          bench.order[o++] = i + 1;
+        }
+        bench.used = n * 2;
+        bench.count = (n - 2) * 3;
+        refill(cut);
         gl.stencilMask(1 << k);
         gl.stencilFunc(gl.ALWAYS, 0, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
@@ -744,9 +908,10 @@
       gl.disable(gl.STENCIL_TEST);
     }
 
+    const ANYWHERE = [-9999, -9999, 9999, 9999];
     /** A line on the picture: white pencil, with a soft dark one under it so it also shows on white. */
-    function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1 } = {}) {
-      load("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
+    function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1, spin = 0, rub = 0, clip = ANYWHERE } = {}) {
+      load("line", { uOnPaper: 0, uSpin: spin, uRub: rub, uClip: clip, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
       if (under) {
         set({ uPencil: theme.markShade, uWide: wide * 2.5, uSoft: 1, uAlpha: under, uWear: Math.min(1, wear * 1.3), uPress: 1 });
         draw(m);
@@ -779,7 +944,7 @@
       draw(roughSheet);
     }
 
-    function paper(pose, sheetShape, theme, { fill = 0, fine = true } = {}) {
+    function paper(pose, sheetShape, theme, { fill = 0, fine = true, stain = [0, 0, 1, 0] } = {}) {
       const [half, top, low, corner] = sheetShape.size;
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
@@ -790,7 +955,7 @@
         uRect: [-half - 2, top - 2, half + 2, low + 2],
         uDrop: [0, 0],
         uShape: [half, top, low, corner], uHole: sheetShape.hole,
-        uBlur: 0, uFill: fill, uFibre: theme.fibre,
+        uBlur: 0, uFill: fill, uStain: stain, uFibre: theme.fibre,
         uPaper: theme.paper, uShade: theme.shade, uAccent: theme.accent,
       });
       draw(fine ? fineSheet : roughSheet);
@@ -809,7 +974,7 @@
         draw(writing.words);
       }
       if (writing.lines) {
-        load("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
+        load("line", { ...values, uOnPaper: 1, uRub: 0, uClip: ANYWHERE, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
         draw(writing.lines);
       }
       gl.depthMask(true);
@@ -829,9 +994,17 @@
         drop(writing.words);
       }
       if (writing.lines) drop(writing.lines);
+      if (writing.rider) drop(writing.rider.mesh);
     }
 
-    return { gl, begin, wall, veil, onPicture, shadow, paper, ink, twine, pencil, lines, quickLines, words, measure, forget, drop };
+    /** The page is going: everything goes with it, instead of when the browser finds the time. */
+    function close() {
+      const lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+      canvas.width = canvas.height = 0;
+    }
+
+    return { gl, close, begin, wall, veil, onPicture, shadow, paper, ink, twine, pencil, lines, quickLines, words, measure, forget, drop };
   }
 
   /** Where a point of a sheet lands on the screen. The same sums as in the shaders, without the flutter. */
