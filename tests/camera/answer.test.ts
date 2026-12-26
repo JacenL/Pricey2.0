@@ -26,6 +26,7 @@ describe("the server's answer", () => {
     ["a link that is no web address", known(item({ versions: [{ id: "2", details: {}, prices: [{ ...price, sourceUrl: "javascript:alert(1)" }] }] }))],
     ["a date that is none", known(item({ versions: [{ id: "2", details: {}, prices: [{ ...price, pricedOn: "yesterday" }] }] }))],
     ["a price of nothing", known(item({ versions: [{ id: "2", details: {}, prices: [{ ...price, lowCents: 0 }] }] }))],
+    ["a price range the wrong way round", known(item({ versions: [{ id: "2", details: {}, prices: [{ ...price, lowCents: 201 }] }] }))],
     ["four choices", { answer: "unsure", choices: [item(), item(), item(), item()] }],
   ])("is refused when it is %s", (_, body) => {
     expect(readAnswer(body)).toBeNull();

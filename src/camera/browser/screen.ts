@@ -94,7 +94,7 @@ export function createScreen() {
       }
       try {
         if (!goesOn()) break;
-        const things = await finder.use((vision) => vision.look(picture));
+        const things = await finder.use((vision) => vision.look(picture), goesOn);
         if (goesOn()) see(things, picture);
       } catch {
         // One bad answer. The next picture may be better, and the finder counts them.
@@ -133,12 +133,16 @@ export function createScreen() {
     if (elements) empty(elements.still);
   }
 
+  /** Whether this is still the newest tap or photo. */
+  const isNewest = (number: number) => () => state.frozen?.number === number;
+
   async function choosePhoto(number: number, file: Blob) {
     try {
-      if (!(await hold(readPhoto(file)))) return;
-      const picture = await held!;
-      const things = await finder.use((vision) => vision.choose(picture));
-      if (state.frozen?.number !== number) return;
+      const coming = readPhoto(file);
+      if (!(await hold(coming))) return;
+      const picture = await coming;
+      const things = await finder.use((vision) => vision.choose(picture), isNewest(number));
+      if (!isNewest(number)()) return;
       live.things = things;
       send({ type: "photo-seen", number, things });
     } catch {
@@ -150,7 +154,7 @@ export function createScreen() {
     try {
       const picture = await held;
       if (!picture) return;
-      const tap = await finder.use((vision) => vision.tap(picture, at));
+      const tap = await finder.use((vision) => vision.tap(picture, at), isNewest(number));
       if (tap.result === "closer" || tap.result === "nothing") return send({ type: "found", number, found: tap });
       const { result, thing, fingerprint } = tap;
       tap.crop.close(); // Nobody needs the cut-out here: only the numbers are sent.
@@ -167,6 +171,12 @@ export function createScreen() {
     else send({ type: "matched", number, answer: result.answer, today: new Date().toISOString().slice(0, 10) });
   }
 
+  /** Without a picture there is nothing to try again with, so then people go back to the camera. */
+  function freeze() {
+    const coming = camera ? camera.currentPicture() : Promise.reject(new Error("no camera"));
+    hold(coming).catch(() => held === coming && send({ type: "back" }));
+  }
+
   function carryOut(order: Order): void {
     switch (order.do) {
       case "wake": return void wake().then((signedIn) => signedIn || send({ type: "signed-out" }));
@@ -174,7 +184,7 @@ export function createScreen() {
       case "open-camera": return void openCamera();
       case "close-camera": return closeCamera();
       case "load-finder": return void finder.load();
-      case "freeze": return void hold(camera ? camera.currentPicture() : Promise.reject(new Error("no camera"))).catch(() => {});
+      case "freeze": return freeze();
       case "let-go": return letGo();
       case "read-photo": return void choosePhoto(order.number, order.file);
       case "find": return void find(order.number, order.at);
