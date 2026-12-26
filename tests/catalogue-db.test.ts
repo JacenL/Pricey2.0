@@ -98,7 +98,7 @@ describe("versions", () => {
     }
   });
 
-  it.each([[["256 GB"]], ["256 GB"], [{ storage: 256 }], [{ storage: ["256 GB"] }], [{ storage: null }]])("refuses the details %j", async (details) => {
+  it.each([[["256 GB"]], ["256 GB"], [{ storage: 256 }], [{ storage: ["256 GB"] }], [{ storage: null }], [{ storage: "" }], [{ storage: "-" }], [{ storage: " " }], [{ "": "256 GB" }], [{ storage: "256 GB", chip: "+" }]])("refuses the details %j", async (details) => {
     const look = await addLook("Acme", "One");
     await expect(db.query("insert into versions (look_id, details) values ($1, $2::text::jsonb)", [look, JSON.stringify(details)])).rejects.toThrow();
   });
@@ -138,6 +138,19 @@ describe("links", () => {
     const [row] = await db.query<{ ok: boolean }>("select is_web_link($1) as ok", [app.success ? app.data : url]);
     expect(row!.ok).toBe(app.success);
   });
+});
+
+it.each(["https://xn--0.example.org/", "https://xn--e1afmkfd.xn--p1ai/", "https://пример.рф/", "https://shop.XN--e1afmkfd.com/", "https://bücher.example.com/"])("refuses %j, whose name is written with other letters than you see", async (url) => {
+  expect(webLink.safeParse(url).success).toBe(false);
+  for (const written of [url, URL.canParse(url) ? new URL(url).href : url]) expect(await db.query("select is_web_link($1) as ok", [written])).toEqual([{ ok: false }]);
+});
+
+it("keeps every list of links in one plain form, so a checked one cannot shift", async () => {
+  await addPrice(await addVersion(await addLook("Acme", "One")), { basis: "guides", evidence_count: 2, high_cents: 12_000, more_source_urls: ["https://example.org/"] });
+  for (const list of ["[0:0]={https://example.org/}", "{{https://example.org/}}"]) {
+    await expect(db.query("update prices set more_source_urls = $1::text::text[]", [list]), list).rejects.toThrow("check");
+  }
+  expect(await db.query("select more_source_urls[1] as first from prices")).toEqual([{ first: "https://example.org/" }]);
 });
 
 describe("known items and near twins", () => {

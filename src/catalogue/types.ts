@@ -87,8 +87,8 @@ const versionFields = {
   size,
 };
 
-/** https with a normal host name: no sign-in part, port or bare number address. The database checks the same rule. */
-const linkRule = /^https:\/\/(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
+/** https with a normal host name: no sign-in part, port or bare number address, and no name in other letters ("xn--"). The database checks the same rule. */
+const linkRule = /^https:\/\/(?!(?:[^/]*\.)?xn--)(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
 export const webLink = z.string().trim().transform((value, context) => {
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
   // those before normalising Unicode hosts, spaces in paths and a missing slash.
