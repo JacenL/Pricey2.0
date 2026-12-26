@@ -19,6 +19,8 @@ language plpgsql as $$
 declare
   now_at timestamptz := clock_timestamp();
   today date := (now_at at time zone 'utc')::date;
+  candidate_looks bigint[];
+  locked_versions bigint[];
   expiring_looks bigint[];
 begin
   update cleanups set last_day = today where last_day < today;
@@ -26,13 +28,18 @@ begin
     return false;
   end if;
 
+  -- Same advisory lock as CATALOGUE_LOCK in src/catalogue/add.ts (7003003). The bulk tool writes
+  -- versions and prices first and updates the look last in one transaction; taking this lock right
+  -- after marking the day keeps clean_up() and the bulk tool from deadlocking.
+  perform pg_advisory_xact_lock(7003003);
+
   -- Unchecked looks older than 180 days with no checked versions or prices.
-  -- Lock the expiring rows once and reuse that list for both deletes so a look
-  -- checked concurrently stays with its twins.
-  -- look_twins uses ON DELETE RESTRICT, so delete those rows first; forget_twins_check
-  -- resets twins_checked_at on any surviving twin to null ("nobody knows").
-  -- Other children (versions, prices, outside_twins, reference_pictures,
-  -- fingerprints_models_1, name_fingerprints_models_1) cascade away.
+  -- Keep the row locks to protect against a change made by hand (without CATALOGUE_LOCK).
+  -- Each step is its own statement so it sees anything committed meanwhile:
+  --   a. lock candidate looks (for update, ordered by id), stopping new versions via the FK;
+  --   b. lock their versions, then those versions' prices (both for update, ordered by id);
+  --   c. re-select from the locked looks where look, versions and prices are still unchecked;
+  --   d. delete look_twins (ON DELETE RESTRICT) then looks for that second list only.
   select array(
     select l.id
     from looks l
@@ -46,15 +53,50 @@ begin
             or exists (select from prices p where p.version_id = v.id and p.checked_at is not null)
           )
       )
+    order by l.id
     for update of l
-  ) into expiring_looks;
+  ) into candidate_looks;
 
-  if cardinality(expiring_looks) > 0 then
-    delete from look_twins
-    where look_id = any(expiring_looks) or twin_id = any(expiring_looks);
+  if cardinality(candidate_looks) > 0 then
+    select array(
+      select v.id
+      from versions v
+      where v.look_id = any(candidate_looks)
+      order by v.id
+      for update of v
+    ) into locked_versions;
 
-    delete from looks
-    where id = any(expiring_looks);
+    if cardinality(locked_versions) > 0 then
+      perform p.id
+      from prices p
+      where p.version_id = any(locked_versions)
+      order by p.id
+      for update of p;
+    end if;
+
+    select array(
+      select l.id
+      from looks l
+      where l.id = any(candidate_looks)
+        and l.checked_at is null
+        and not exists (
+          select from versions v
+          where v.look_id = l.id
+            and (
+              v.checked_at is not null
+              or exists (select from prices p where p.version_id = v.id and p.checked_at is not null)
+            )
+        )
+      order by l.id
+    ) into expiring_looks;
+
+    if cardinality(expiring_looks) > 0 then
+      delete from look_twins
+      where look_id = any(expiring_looks) or twin_id = any(expiring_looks);
+
+      delete from looks
+      where id = any(expiring_looks);
+    end if;
   end if;
 
   -- Lock budget first, matching begin_paid_call, finish_paid_call and undo_paid_call,
@@ -74,11 +116,9 @@ begin
   where s.started_at < now_at - interval '1 year'
     and not exists (select from paid_requests q where q.call_id = s.id);
 
-  -- Undone try marks older than 1 day go whether or not a request with that key exists,
-  -- except for requests that are still busy.
-  delete from undone_paid_tries u
-  where u.undone_at < now_at - interval '1 day'
-    and not exists (select from paid_requests q where q.request_key = u.request_key and q.busy_until > now_at);
+  -- Undone try marks older than 1 day always go, whether or not a request with that key exists or is busy.
+  delete from undone_paid_tries
+  where undone_at < now_at - interval '1 day';
 
   -- Password attempts older than 1 day (skips locked rows).
   perform public.forget_old_tries(now_at);
