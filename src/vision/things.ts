@@ -82,6 +82,9 @@ export function samePlace(a: Pick<Seen, "kind" | "box">, b: Pick<Seen, "kind" | 
   return !isHolding(a, b) && overlap(a.box, b.box) >= (alike(a.kind, b.kind) ? 0.5 : 0.65);
 }
 
+/** Two answers with the very same box, also when one is a person who could hold the other. Nobody can tell then which of the two it is. */
+const isOneBox = (a: Pick<Seen, "box">, b: Pick<Seen, "box">) => overlap(a.box, b.box) > 0.99;
+
 const share = (score: number) => 1 / (1 + Math.exp(-score));
 
 /** The model's numbers, one row for each possible box, surest first. */
@@ -137,9 +140,10 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
       if (twins.every(({ kind }) => isNever(kind))) kept.push(next);
       continue;
     }
-    const others = rest.filter((other) => !isNever(other.kind) && categoryOf(other.kind) !== categoryOf(next.kind) && samePlace(other, next));
+    // Another category may be the best guess of another answer here, or the second guess of one that agrees on the best.
+    const others = rest.filter((other) => !isNever(other.kind) && samePlace(other, next)).map((other) => (categoryOf(other.kind) === categoryOf(next.kind) ? other.rival ?? 0 : other.sure));
     // It stays next to a person, an animal or a paper, but it may be the same thing.
-    const one: Seen = { ...next, doubt: next.doubt || twins.some((twin) => isNever(twin.kind) && isClear(twin)), rival: Math.max(next.rival ?? 0, ...others.map(({ sure }) => sure)) };
+    const one: Seen = { ...next, doubt: next.doubt || kept.some((other) => isNever(other.kind) && isClear(other) && (samePlace(other, next) || isOneBox(other, next))), rival: Math.max(next.rival ?? 0, ...others) };
     const same = twins.filter((twin) => !isNever(twin.kind) && overlap(twin.box, one.box) >= ONE).sort((a, b) => overlap(b.box, one.box) - overlap(a.box, one.box))[0];
     if (same) (same.also ??= []).push(one);
     else kept.push(one);
@@ -286,7 +290,7 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
    */
   function loses(best: Sight): boolean {
     const faint = [seen, look ? closer.map((one) => inWhole(one, look)) : []].flatMap((all) => neversAt(all.filter(({ kind, box }) => !isBig(kind) || area(box) <= area(best.one.box)), at, ALMOST));
-    const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || overlap(one.box, best.one.box) > 0.99));
+    const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || isOneBox(one, best.one)));
     return itself || (faint.length > 0 && !beats(best, faint));
   }
 

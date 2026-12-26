@@ -307,6 +307,27 @@ describe("a picture that is changed in a way that does not matter", () => {
     });
   });
 
+  it("with second guesses and one thing reported twice, gives the same answer in every order", async () => {
+    await always(16, async (random) => {
+      const loose = looseScene(random);
+      const guessed = (rows: Row[]) => rows.flatMap((one) => {
+        const again = () => {
+          const name = thingKind(random);
+          const other = one.thing.score > one.never.score && random.chance(0.6) && categoryOf(kindOf(name)) !== categoryOf(one.thing.kind);
+          return other ? { ...one, rival: { kind: kindOf(name), score: one.thing.score - random.between(0, 1.2) } } : one;
+        };
+        if (random.chance(0.6)) return [again()];
+        const nudged = random.chance(0.5) ? placeOf(one) : clip(boxAt(middle(placeOf(one)).x + random.between(-0.02, 0.02), middle(placeOf(one)).y, one.box[3], one.box[4]));
+        return [again(), moveRow(again(), nudged)];
+      });
+      const scene = { ...loose, whole: guessed(loose.whole), closer: guessed(loose.closer) };
+      const mixed = { ...scene, whole: random.shuffled(scene.whole), closer: random.shuffled(scene.closer) };
+      const [one, other] = [await tap(scene), await tap(mixed)];
+      if (!same(one, other)) return `${show(scene)}: ${told(one)}, in another order ${told(other)}`;
+      return sameSet(await boxesOf(scene), await boxesOf(mixed)) ? "" : `${show(scene)}: other boxes`;
+    });
+  });
+
   it("with another thing far from the finger that touches nothing, gives the same answer", async () => {
     await always(4, async (random) => {
       const scene = looseScene(random);
@@ -741,5 +762,112 @@ describe("a watch outline when a person takes its exact place (S2.6)", () => {
     expect(await eyes.look(camera)).toEqual([]);
     expect(await eyes.look(camera)).toEqual([]);
     expect(await eyes.look(camera)).toEqual([]);
+  });
+});
+
+describe("one thing that the model reports twice (S2.3)", () => {
+  const at = { x: 0.5, y: 0.5 };
+  const logit = (sure: number) => Math.log(sure / (1 - sure));
+  const place = boxAt(0.5, 0.5, 0.3, 0.3);
+  const phone = row("Cell Phone", place, 0.88);
+  const phoneOrBook = { ...row("Cell Phone", place, 0.88), rival: { kind: kindOf("Book"), score: logit(0.87) } };
+  it("asks first when one of the two answers was nearly a book, in either order", async () => {
+    for (const whole of [[phone, phoneOrBook], [phoneOrBook, phone]]) expect(await tap({ whole, closer: [], at, picture: camera })).toMatchObject({ result: "ask" });
+  });
+  it("gives no outline and no item to a phone in the very box of a clear person, and both to one just inside it", async () => {
+    const person = row("Person", place, 0.95);
+    for (const [size, outlines] of [[0.3, 0], [0.27, 1]] as const) {
+      const held = row("Cell Phone", boxAt(0.5, 0.5, size, size), 0.9);
+      for (const whole of [[person, held], [held, person]]) {
+        const scene = { whole, closer: [] as Row[] };
+        expect(await eyesOn(scene).look(camera)).toHaveLength(outlines);
+        const { result } = await tap({ ...scene, at, picture: camera });
+        if (outlines) expect(result).toBe("item");
+        else expect(result).not.toBe("item");
+      }
+    }
+  });
+});
+
+describe("the number of a small thing", () => {
+  it("is its own when two watches overlap and each is tapped at its free edge (S2.2)", async () => {
+    const [left, right] = [row("Watch", boxAt(0.475, 0.5, 0.2, 0.2), 0.9), row("Watch", boxAt(0.525, 0.5, 0.2, 0.2), 0.9)];
+    for (const looked of [false, true]) {
+      const scene = { whole: [left, right], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      if (looked) await eyes.look(square);
+      const ids: number[] = [];
+      for (const x of [0.39, 0.61, 0.39]) {
+        const answer = await eyes.tap(square, { x, y: 0.5 });
+        ids.push("thing" in answer ? answer.thing.id : 0);
+      }
+      expect(ids[0]).toBeGreaterThan(0);
+      expect(ids[1]).not.toBe(ids[0]);
+      expect(ids[2]).toBe(ids[0]);
+    }
+  });
+  it("stays when the phone moves on fast while the thing is missing for one to three looks (S2.2)", async () => {
+    await always(17, async (random) => {
+      const [w, h] = [random.between(0.05, 0.2), random.between(0.05, 0.2)];
+      const angle = random.between(0, 2 * Math.PI);
+      const by = { x: Math.cos(angle) * w * random.between(0, 0.75), y: Math.sin(angle) * h * random.between(0, 0.75) };
+      const start = { x: random.between(0.15, 0.85), y: random.between(0.15, 0.85) };
+      const seenFirst = random.whole(1, 3);
+      const missing = random.whole(1, GAP);
+      const boxes = Array.from({ length: seenFirst + missing + 2 }, (_, i) => boxAt(start.x + by.x * i, start.y + by.y * i, w, h));
+      if (!boxes.every(fits)) return undefined;
+      const name = thingKind(random);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const ids: number[][] = [];
+      for (const [i, box] of boxes.entries()) {
+        scene.whole = i >= seenFirst && i < seenFirst + missing ? [] : [row(name, box, 0.9)];
+        ids.push((await eyes.look(camera)).map(({ id }) => id));
+      }
+      const after = ids.slice(seenFirst + missing);
+      return after.every((one) => one.length === 1 && one[0] === ids[0]![0]) ? "" : `${name} ${w.toFixed(2)}/${h.toFixed(2)} by ${by.x.toFixed(3)}/${by.y.toFixed(3)}, seen ${seenFirst}, missing ${missing}: ${JSON.stringify(ids)}`;
+    });
+  });
+});
+
+describe("what people see and what they tap", () => {
+  it("have the same number, also after things were missing, moved or came where others were (S2.2)", async () => {
+    await always(18, async (random) => {
+      const names = Array.from({ length: random.whole(2, 4) }, () => { for (;;) { const name = thingKind(random); if (!isBig(kindOf(name))) return name; } });
+      const spots = Array.from({ length: 3 }, () => ({ x: random.between(0.2, 0.8), y: random.between(0.2, 0.8) }));
+      const sizes = names.map(() => random.between(0.1, 0.25));
+      const sures = names.map(() => random.between(SHOW, 0.98));
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const free = random.shuffled(spots);
+        scene.whole = names.flatMap((name, n) => (n < free.length && random.chance(0.6) ? [row(name, boxAt(free[n]!.x, free[n]!.y, sizes[n]!, sizes[n]!), sures[n]!)] : []));
+        const outlines = await eyes.look(camera);
+        story.push(`${scene.whole.map((one) => `${kinds[kindOfRow(one)]} ${told({ result: sureOf(one).toFixed(2), box: placeOf(one) })}`).join(" + ") || "nothing"} gives ${outlines.map(({ id, box }) => told({ result: `${id}`, box })).join(" + ")}`);
+        for (const { id, box } of outlines) {
+          const answer = await eyes.tap(camera, middle(box));
+          if (answer.result === "item" && overlap(answer.thing.box, box) > 0.9 && answer.thing.id !== id) return `${story.join("; ")}: the tap on ${id} gives ${answer.thing.id}`;
+        }
+      }
+      return "";
+    });
+  });
+
+  it("is no outline on somebody who turns out to be where the thing was, whatever size they had around it before (S2.6)", async () => {
+    await always(19, async (random) => {
+      const name = thingKind(random);
+      const [w, h] = [random.between(0.08, 0.3), random.between(0.08, 0.3)];
+      const at = { x: random.between(0.35, 0.65), y: random.between(0.35, 0.65) };
+      const larger = random.between(1.02, 2);
+      const box = boxAt(at.x, at.y, w, h);
+      const hand = clip(boxAt(at.x, at.y, w * larger, h * larger));
+      const scene = { whole: [row(name, box, 0.9), row("Person", hand, 0.9)], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      if ((await eyes.look(camera)).length !== 1) return undefined;
+      scene.whole = [row("Person", box, 0.9)];
+      const left = await eyes.look(camera);
+      return left.length ? `${name} in a hand ${larger.toFixed(2)} times as large: its outline stays on the person` : "";
+    });
   });
 });
