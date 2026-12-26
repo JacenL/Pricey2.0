@@ -42,8 +42,8 @@ type Track = {
   covered: boolean;
   /** Another category was about as sure when it was last seen. */
   unsure: boolean;
-  /** How large the clear person was who had this thing in front of them when it was last seen. Without anybody: Infinity. */
-  holder: number;
+  /** The smallest clear person who had this thing in front of them when it was last seen, such as the hand that holds it. */
+  holder: Box | undefined;
   /** Whether a whole look has seen this track since it was made. */
   inWhole: boolean;
   /** Whether a tap on it saw something else beside it. */
@@ -301,7 +301,7 @@ export function startFollowing() {
   }
 
   /** A new number. `fresh` when a tap made it, and no look has seen it yet. */
-  function add(one: Seen, fresh: boolean, holder = Infinity): Track {
+  function add(one: Seen, fresh: boolean, holder?: Box): Track {
     const { kind, sure, box } = one;
     const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
     tracks.push(track);
@@ -335,7 +335,7 @@ export function startFollowing() {
       const things = followed(seen);
       const never = seen.filter((one) => !isThing(one));
       const people = never.filter((other) => other.kind === PERSON && isClear(other));
-      const holderOf = (box: Box) => Math.min(Infinity, ...people.filter((other) => cover(other.box, box) >= 0.65).map((other) => area(other.box)));
+      const holderOf = (box: Box) => people.map((other) => other.box).filter((other) => cover(other, box) >= 0.65).sort((a, b) => area(a) - area(b))[0];
       const matched = match(things, true);
       // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
       const known = new Set(matched.values());
@@ -360,8 +360,12 @@ export function startFollowing() {
         track.missed += 1;
         track.gone += 1;
         track.shown = moved(track.shown, track.pace);
-        // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly larger person holds. A hand may be no larger than the phone in it, but then it was no larger before.
-        const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (area(other.box) > area(box) * 1.5 || area(other.box) * 1.5 > track.holder);
+        // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly
+        // larger person holds. A hand may be no larger than the phone in it. Then it looks more like that hand than like the phone.
+        const [from, to] = [middle(track.last), middle(track.shown)];
+        const hands = track.holder ? [track.holder, moved(track.holder, { x: to.x - from.x, y: to.y - from.y })] : [];
+        const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) &&
+          (area(other.box) > area(box) * 1.5 || hands.some((hand) => overlap(other.box, hand) > overlap(other.box, box)));
         const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
           (isNever(other.kind) && isClear(other) && !held(other, box) && cover(other.box, box) >= 0.65);
         track.hidden ||= never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
@@ -376,8 +380,11 @@ export function startFollowing() {
       const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : track.covered ? 0.1 : 0);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
       const picked: Track[] = [];
-      for (const track of tracks.filter((track) => track.boxed && !track.hidden && track.missed <= GAP && inView(track)).sort((a, b) => rank(b) - rank(a))) {
-        const inOnePlace = picked.some((other) => samePlace({ kind: other.kind, box: placeOf(other) }, { kind: track.kind, box: placeOf(track) }));
+      const shown = tracks.filter((track) => track.boxed && !track.hidden && track.missed <= GAP && inView(track)).sort((a, b) => rank(b) - rank(a));
+      const together = (a: Track, b: Track) => samePlace({ kind: a.kind, box: placeOf(a) }, { kind: b.kind, box: placeOf(b) });
+      for (const track of shown) {
+        // What is seen there now comes before what is only missing there.
+        const inOnePlace = picked.some((other) => together(other, track)) || (track.missed > 0 && shown.some((other) => !other.missed && together(other, track)));
         track.covered = inOnePlace && (track.picked || track.covered);
         if (!inOnePlace && picked.length < MOST) picked.push(track);
       }

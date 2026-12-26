@@ -829,3 +829,45 @@ describe("the number of a small thing", () => {
     });
   });
 });
+
+describe("what people see and what they tap", () => {
+  it("have the same number, also after things were missing, moved or came where others were (S2.2)", async () => {
+    await always(18, async (random) => {
+      const names = Array.from({ length: random.whole(2, 4) }, () => { for (;;) { const name = thingKind(random); if (!isBig(kindOf(name))) return name; } });
+      const spots = Array.from({ length: 3 }, () => ({ x: random.between(0.2, 0.8), y: random.between(0.2, 0.8) }));
+      const sizes = names.map(() => random.between(0.1, 0.25));
+      const sures = names.map(() => random.between(SHOW, 0.98));
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const free = random.shuffled(spots);
+        scene.whole = names.flatMap((name, n) => (n < free.length && random.chance(0.6) ? [row(name, boxAt(free[n]!.x, free[n]!.y, sizes[n]!, sizes[n]!), sures[n]!)] : []));
+        const outlines = await eyes.look(camera);
+        story.push(`${scene.whole.map((one) => `${kinds[kindOfRow(one)]} ${told({ result: sureOf(one).toFixed(2), box: placeOf(one) })}`).join(" + ") || "nothing"} gives ${outlines.map(({ id, box }) => told({ result: `${id}`, box })).join(" + ")}`);
+        for (const { id, box } of outlines) {
+          const answer = await eyes.tap(camera, middle(box));
+          if (answer.result === "item" && overlap(answer.thing.box, box) > 0.9 && answer.thing.id !== id) return `${story.join("; ")}: the tap on ${id} gives ${answer.thing.id}`;
+        }
+      }
+      return "";
+    });
+  });
+
+  it("is no outline on somebody who turns out to be where the thing was, whatever size they had around it before (S2.6)", async () => {
+    await always(19, async (random) => {
+      const name = thingKind(random);
+      const [w, h] = [random.between(0.08, 0.3), random.between(0.08, 0.3)];
+      const at = { x: random.between(0.35, 0.65), y: random.between(0.35, 0.65) };
+      const larger = random.between(1.02, 2);
+      const box = boxAt(at.x, at.y, w, h);
+      const hand = clip(boxAt(at.x, at.y, w * larger, h * larger));
+      const scene = { whole: [row(name, box, 0.9), row("Person", hand, 0.9)], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      if ((await eyes.look(camera)).length !== 1) return undefined;
+      scene.whole = [row("Person", box, 0.9)];
+      const left = await eyes.look(camera);
+      return left.length ? `${name} in a hand ${larger.toFixed(2)} times as large: its outline stays on the person` : "";
+    });
+  });
+});
