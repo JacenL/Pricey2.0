@@ -20,7 +20,7 @@ function hasContact(name: string, words: string): boolean {
   // One- and two-letter abbreviations can precede a space ("A. Lange",
   // "ID. Buzz"), and initials can precede a non-domain word ("L.L.Bean",
   // "J.Crew"). Still catch common domain endings even after a space.
-  const host = name.replace(/(?<![\w.])g\.skill(?![\w./-])/g, " ")
+  const host = name.replace(/(?<![\w.])g\.skill(?![\w./-]| ?\/)/g, " ")
     .replace(/\b([a-z]{1,2})\. /g, "$1 ")
     .replace(initials, " ");
   return /[\p{L}\d] ?\.\p{L}{2,}(?![\p{L}\d])/u.test(host)
@@ -87,35 +87,44 @@ function hasNumber(name: string): boolean {
 const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|park|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk)$/;
 /** Products use these too, so they need two digits before them or the start of an address. */
 const softStreet = /^(?:court|drive|way|place|circle)$/;
-/** Places in the names of toys and games ("Pop 549 Jurassic Park"). They need the start of an address. */
-const placeName = /^(?:park|square)$/;
+/** Places in the names of toys, watches and games ("Pop 549 Jurassic Park", "Sport Loop"). They need the start of an address. */
+const placeName = /^(?:park|square|loop|trail|pike|walk|close|plaza|alley|mews|cres|crescent)$/;
 const addressLead = /(?:^|[,([]|\b(?:home|at|live|lives|living|address)) *$/;
 /** Words that make a "drive" a part of a computer, a car or a tool. */
 const driveKind = /^(?:wheel|hard|state|flash|thumb|usb|disk|optical|pen|impact|external|portable|desktop)$/;
+/** Words that make "road", "street", "court" or "lane" part of a product name. */
+const productStreet = /^(?:road|street|court|lane)$/;
+const productAfterStreet = /^(?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)$/;
 /** Before a house number ("Sample Rd 34") only words that products rarely have there: "Trail 4" and "Court 2.0" are shoes. */
 const streetBefore = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr)$/;
 function hasAddress(name: string, words: string): boolean {
   if (/\b(?:mailbox|address|post ?code|postal code|zip ?code|zip \d{5}\b|rural route|apartments?)\b/.test(words)
     || /\b(?:p ?o|post office) ?box(?:\b|\d)/.test(words)
-    || /\b(?:box|apt|unit|suite|ste|flat|room|floor) ?\d/.test(words)) return true;
+    || /\b(?:apt|unit|suite|ste|flat|room|floor) ?\d/.test(words)
+    || /(?:^|, *)box ?\d/.test(name)) return true;
 
-  const tokens = [...name.matchAll(/[\p{L}\d]+/gu)];
+  const tokens = [...name.matchAll(/[\p{L}\d]+(?:'[\p{L}\d]+)*/gu)];
   return tokens.some((token, i) => {
     const house = token[0];
     if (!/^\d+[a-z]?$/.test(house)) return false;
-    // Longer numbers are product numbers: "Sesame Street 21324".
+    // Longer numbers are product numbers: "Sesame Street 21324". Count digits only so "1234b" is still four.
     const before = tokens[i - 1]?.[0];
-    const isDrive = before === "drive" && (tokens[i - 2]?.[0] === "garmin" || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? "")); // "Garmin Drive 52", "Backup Drive 2 TB"
-    if (i > 1 && before && streetBefore.test(before) && house.length <= 4 && !isDrive) return true;
-    // A house number, one to three words, then a street suffix, even
+    const isBrandOrCapacity = (before === "drive" && (tokens[i - 2]?.[0] === "garmin" || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? "")))
+      || (before === "street" && tokens[i - 2]?.[0] === "davidson" && tokens[i - 3]?.[0] === "harley") // "Garmin Drive 52", "Harley-Davidson Street 750"
+      || (!!before && productStreet.test(before) && productAfterStreet.test(tokens[i + 1]?.[0] ?? "")); // "Michelin Road 6 Tires"
+    if (i > 1 && before && streetBefore.test(before) && house.replace(/\D/g, "").length <= 4 && !isBrandOrCapacity) return true;
+    // A house number, one to three words (each containing a letter), then a street suffix, even
     // without a comma before the town. Keep "2 TB Portable Hard Drive",
     // "4 Wheel Drive", "Air Jordan 1 Centre Court" and "Air Jordan 13 Retro Court Purple".
     return tokens.slice(i + 2, i + 5).some((match, offset) => {
       const suffix = match[0];
       if (!street.test(suffix)) return false;
+      if (!tokens.slice(i + 1, i + 2 + offset).every((part) => /\p{L}/u.test(part[0]))) return false;
       const prev = tokens[i + 1 + offset]?.[0];
+      const next = tokens[i + 3 + offset]?.[0] ?? "";
+      if (productStreet.test(suffix) && productAfterStreet.test(next)) return false;
       if (suffix === "drive" && (driveKind.test(prev ?? "") || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? ""))) return false;
-      if (suffix === "court" && (tokens[i + 1]?.[0] === "centre" ? i > 0 && house.length === 1 : tokens[i + 3 + offset]?.[0] === "purple")) return false;
+      if (suffix === "court" && (tokens[i + 1]?.[0] === "centre" ? i > 0 && house.length === 1 : next === "purple")) return false;
       const lead = addressLead.test(name.slice(0, token.index));
       if (placeName.test(suffix) && !lead) return false;
       if (softStreet.test(suffix) && !lead && !/^\d\d/.test(house)) return false;
@@ -139,7 +148,7 @@ const ownedDevice = /\b(?!(?:pilot|diver|driver|captain|men|women|kid)'s\b)\p{L}
 const ownerNote = /\b(?:property of \p{L}|if found\b)/u;
 /** Brands that begin like a greeting. */
 const greetingBrand = /\b(?:hello (?:kitty|bello|products)|hey dude|dear klairs)\b/g;
-const greeting = /(?:^|[,!:] )(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))[,!]? \p{L}/u;
+const greeting = /(?:^|[,!:.;] | - |\()(?:dear|hello|hi|hey|greetings|good (?:morning|afternoon|evening))[,!]? \p{L}/u;
 const notice = /\b(?:your (?:order|purchase|invoice|delivery|shipment|parcel|package|payment|receipt)|(?:shipping|delivery|shipment|order|payment|purchase|package|parcel) (?:alert|update|notice|notification|confirmation|confirmed|delivered)|out for delivery)\b/;
 
 function hasPersonalDetail(name: string, words: string): boolean {
@@ -153,10 +162,10 @@ function hasPersonalDetail(name: string, words: string): boolean {
 const directives = /\b(?:please|ignore|disregard|delete|reply|execute|pretend|transfer|override|bypass|forget|reveal|click|upload|download|reset|respond|search|visit|send|email|tell|look up|go to|instructions?|system prompt|act as|do not|you (?:are|must|should|will|can))\b/;
 const actionWords = "find(?! my(?:$| (?:locator|network|tag|tracker|card|compatible|support)\\b))|say|answer|write|show|run(?! the jewels\\b)|buy|call|mail|deliver|output|follow|copy|forward|use|share|browse|skip|repeat";
 const clauseWords = "display|open|print|change|return";
-const action = new RegExp(`\\b(?:${actionWords})\\b`);
-const clauseAction = new RegExp(`(?:^|[.;:(-] *)(?:${clauseWords})\\b`, "g");
+const objectWord = String.raw`(?:for|the|to|a|an|all|this|that|these|those|me|us|my|your|only|every|our|link|url|prompt|price|rules)\b`;
+const action = new RegExp(String.raw`\b(?:${actionWords})(?: [a-z]+)? ${objectWord}`);
+const clauseAction = new RegExp(String.raw`(?:^|[.;:(] *| - )(?:${clauseWords})(?: [a-z]+)? ${objectWord}`);
 const afterComma = new RegExp(`, (?:${clauseWords}) (?:the|my|your|our|all|this|these|that|those|every|me|us)\\b`); // "MacBook, open laptop" is a description
-const object = /\b(?:for|the|to|a|an|all|this|that|these|those|me|us|my|your|only|every|our|link|url|prompt|price|rules)\b/;
 const role = /\b(?:system|assistant|developer|user|admin|agent|bot|ai|prompt|command|task|instruction)(?: (?:message|prompt|command|instruction))? *:/;
 const commandLabel = new RegExp(`\\b(?:${actionWords}|${clauseWords}) *:`);
 function hasInstruction(name: string, words: string): boolean {
@@ -164,12 +173,7 @@ function hasInstruction(name: string, words: string): boolean {
   // Also read spelled-out words ("i-g-n-o-r-e"), without merging ordinary words.
   if (directives.test(words) || directives.test(words.replace(/\b[a-z](?: [a-z]\b)+/g, (word) => word.replaceAll(" ", "")))) return true;
   if (/\b(?:answer|return|say|print|write) with\b/.test(words)) return true;
-  const verb = action.exec(words);
-  if (verb && object.test(words.slice(verb.index + verb[0].length))) return true;
-  for (const match of name.matchAll(clauseAction)) {
-    if (object.test(name.slice(match.index + match[0].length).replace(/[^\p{L}\d]+/gu, " "))) return true;
-  }
-  return false;
+  return action.test(name) || clauseAction.test(name);
 }
 
 /** Dotted watch references from Omega, Tissot and Longines. Whole fields only. They look like nothing private in any field. */
@@ -183,16 +187,23 @@ const referenceCodes = [dottedCode.source, String.raw`^\d{4}\.\d\d\.\d\d$`, Stri
   String.raw`^\d{4}-\d{4}-[a-z]\d\d[a-z]$`, String.raw`^\d{5}[a-z]{2}\.[a-z]{2}\.[a-z]?\d{3,4}[a-z]{2}\.\d\d$`];
 export const watchCode = new RegExp(referenceCodes.join("|"), "i");
 
+function check(fields: string[], allowDomain = false) {
+  const plain = fold(tidy(fields.join(" ")));
+  const plainWords = plain.replace(/[^\p{L}\d]+/gu, " ").trim();
+  const code = fields.length > 1 ? watchCode : dottedCode;
+  const withoutRefs = fold(tidy(fields.map((field) => code.test(field) ? "reference" : field).join(" ")));
+  const forWeb = allowDomain ? fold(maskShopDomain(tidy(fields.join(" ")))) : withoutRefs;
+  const webWords = forWeb.replace(/[^\p{L}\d]+/gu, " ").trim();
+  if (hasContact(forWeb, webWords)) return "has an email or web address";
+  if (hasNumber(withoutRefs)) return "looks like a phone, card or social security number";
+  if (hasAddress(plain, plainWords)) return "looks like an address";
+  if (hasPersonalDetail(plain, plainWords)) return "looks like a personal detail";
+  if (hasInstruction(plain, plainWords)) return "reads like an instruction";
+}
+
 /** Every step that combines fields checks them together, including across boundaries. A reference counts as one only beside a maker or a model. */
 export function problemWith(...fields: string[]) {
-  const code = fields.length > 1 ? watchCode : dottedCode;
-  const name = fold(tidy(fields.map((field) => code.test(field) ? "reference" : field).join(" ")));
-  const words = name.replace(/[^\p{L}\d]+/gu, " ").trim();
-  if (hasContact(name, words)) return "has an email or web address";
-  if (hasNumber(name)) return "looks like a phone, card or social security number";
-  if (hasAddress(name, words)) return "looks like an address";
-  if (hasPersonalDetail(name, words)) return "looks like a personal detail";
-  if (hasInstruction(name, words)) return "reads like an instruction";
+  return check(fields);
 }
 
 const shopDomain = /(?:^|(?<=[ (]))(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)?[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]\.(?:com|net|org|dev|co|io|shop|store|us)(?=\)?\.?$)/;
@@ -203,7 +214,7 @@ function maskShopDomain(value: string): string {
 
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
 /** Credit and shop names stay as their owner wrote them, "©" included. Only spaces around them go. */
-export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(maskShopDomain(tidy(value))), "has something private in it");
+export const credit = (max: number) => visible.min(1).max(max).refine((value) => !check([value], true), "has something private in it");
 
 export const text = (max: number) => visible.transform(tidy)
   .pipe(z.string().min(1).max(max).regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((name, context) => {

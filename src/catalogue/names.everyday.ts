@@ -58,5 +58,8 @@ Saucony|Endorphin Speed 4; Salomon|XT-6; Puma|Suede Classic; Reebok|Club C 85; U
 Air Jordan|4 Retro Military Black; adidas|Yeezy Boost 350 V2; adidas|Samba OG; adidas|Superstar; adidas|Ultraboost 1.0; Lululemon|Align High-Rise 25;
 Carhartt|K87 Pocket T-Shirt; Champion|Reverse Weave; Columbia|Bugaboo II; Arc'teryx|Beta LT; Canada Goose|Expedition Parka; Uniqlo|Ultra Light Down;
 Eames|Lounge Chair; Vitamix|5200; Vitamix|E310; Cuisinart|14 Cup Food Processor; OXO|Good Grips; Brita|Large 10 Cup; Nalgene|32 oz; Zippo|Classic;
-Swiss Army|Victorinox Classic SD; Leatherman|Wave+; Gerber|Suspension-NXT; Maglite|Mini
+Swiss Army|Victorinox Classic SD; Leatherman|Wave+; Gerber|Suspension-NXT; Maglite|Mini;
+Apple|Watch Series 9 Sport Loop; Apple|Watch Series 10 Sport Loop; Apple|Watch Ultra 2 Alpine Loop; Apple|Watch Ultra 2 Trail Loop;
+Chevrolet|Silverado 1500 LT Trail Boss; Harley-Davidson|Street 750; Triumph|Street Triple 765; Giant|TCR Advanced 2 Disc Road Bike;
+Xiaomi|Mi Box 4; Xiaomi|Mi Box 4K; Trek|Domane SL 5 Gen 4 Road Bike; Shokz|Open Run Pro
 `.trim().split(/;\s*/).map((line) => line.split("|") as [maker: string, model: string]);
