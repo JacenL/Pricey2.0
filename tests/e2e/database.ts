@@ -31,6 +31,36 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(payload);
 }
 
+/** The made-up items of tests/e2e/camera-items.ts, checked, with their prices and one made-up fingerprint each. */
+async function addItems(pg: PGlite): Promise<void> {
+  const { items, numbersFor } = (await import(new URL("./camera-items.ts", import.meta.url).href)) as typeof import("./camera-items");
+  const written = (sides: number[]) => {
+    const numbers = numbersFor(...sides);
+    const length = Math.hypot(...numbers);
+    return `[${numbers.map((number) => number / length).join()}]`;
+  };
+  const one = async (text: string, params: unknown[]) => (await pg.query<{ id: string }>(`${text} returning id::text`, params)).rows[0]!.id;
+  const twins: string[] = [];
+  for (const { side, category, maker, model, twin, versions } of items) {
+    const look = await one("insert into looks (category, maker, model, checked_at, twins_checked_at) values ($1, $2, $3, now(), now())", [category, maker, model]);
+    if (twin) twins.push(look);
+    for (const { details, prices } of versions) {
+      const version = await one("insert into versions (look_id, details, checked_at) values ($1, $2, now())", [look, JSON.stringify(details)]);
+      for (const { condition, dollars: [low, high], daysOld, source, credit } of prices) {
+        await pg.query(
+          `insert into prices (version_id, condition, low_cents, high_cents, basis, evidence_count, source_url, source_name, source_credit, priced_on, checked_at)
+           values ($1, $2, $3, $4, $5, 6, $6, $7, $8, (now() at time zone 'utc')::date - $9::int, now())`,
+          [version, condition, low * 100, high * 100, condition === "new" ? "retail" : "listings", `https://example.com/${source.toLowerCase().replaceAll(" ", "-")}`, source, credit ?? null, daysOld],
+        );
+      }
+    }
+    const picture = await one("insert into reference_pictures (look_id, url, sha256, width, height) values ($1, 'https://example.com/picture', $2, 9, 9)", [look, side.toString(16).padStart(64, "0")]);
+    await pg.query("insert into fingerprints_models_1 values ($1, $2)", [picture, written([side])]);
+    await pg.query("insert into name_fingerprints_models_1 values ($1, $2, $3)", [look, model, written([511])]);
+  }
+  await pg.query("insert into look_twins values ($1, $2)", twins);
+}
+
 async function start(): Promise<void> {
   const port = Number(process.env.E2E_DB_PORT ?? DEFAULT_DB_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -61,6 +91,7 @@ async function start(): Promise<void> {
   const initialPassword = process.env.E2E_PASSWORD ?? TEST_PASSWORD;
   const initialHash = await hashPassword(initialPassword);
   await pg.query("select set_password($1)", [initialHash]);
+  await addItems(pg);
 
   const server = createServer(async (req, res) => {
     try {

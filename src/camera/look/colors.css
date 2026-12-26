@@ -1,0 +1,18 @@
+/* Every colour, size and typeface of the camera screen. A new look starts here. */
+.camera {
+  --paper: #ffffff;
+  --shade: #e6edf6;
+  --ink: #000000;
+  --graphite: #46505e;
+  --pen: #1b3fae;
+  --chalk: #ffffff;
+
+  --type: ui-rounded, system-ui, sans-serif;
+  --huge: 3rem;
+  --large: 1.625rem;
+  --body: 1.0625rem;
+  --small: 0.9375rem;
+
+  --edge: 1.25rem;
+  --finger: 2.75rem;
+}

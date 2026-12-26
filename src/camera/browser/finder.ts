@@ -1,7 +1,6 @@
-import { startVision, type Thing } from "@/vision";
+import { startVision } from "@/vision";
 
-/** `choose` comes with T-002. Until then `look` does nearly the same: only smoothing from the camera can remain. */
-export type Vision = Awaited<ReturnType<typeof startVision>> & { choose?: (picture: ImageBitmap) => Promise<Thing[]> };
+type Vision = Awaited<ReturnType<typeof startVision>>;
 type Reasons = "ready" | "cannot" | "unreached" | "lost";
 
 /** The model files and the runtime, as they arrive after unpacking. Only for the bar, so nearly right is enough. */

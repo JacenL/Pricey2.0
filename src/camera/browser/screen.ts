@@ -137,7 +137,7 @@ export function createScreen() {
     try {
       if (!(await hold(readPhoto(file)))) return;
       const picture = await held!;
-      const things = await finder.use((vision) => (vision.choose ?? vision.look)(picture));
+      const things = await finder.use((vision) => vision.choose(picture));
       if (state.frozen?.number !== number) return;
       live.things = things;
       send({ type: "photo-seen", number, things });
