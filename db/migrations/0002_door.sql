@@ -39,6 +39,17 @@ language sql stable as $$
   where t.tried_at - t.ninth_before < interval '15 minutes'
 $$;
 
+-- Tries are kept for one day. "any(array(...))" makes the database look up only these rows. With "in" it may read
+-- the whole table. Rows that another request is working on are skipped, so nobody waits.
+create function public.forget_old_tries(checked_at timestamptz) returns void
+language sql as $$
+  delete from password_tries where id = any(array(
+    select p.id from password_tries p
+    where p.tried_at < checked_at - interval '1 day'
+    for update skip locked
+  ))
+$$;
+
 -- Reserves a try before the password is checked, so many guesses at once cannot slip past the limit.
 -- Only wrong tries block. When wrong tries plus active ones being compared would block, must_wait is true.
 -- Removes tries older than one day, and tries from any address still "being compared" after 40 seconds.
@@ -50,21 +61,15 @@ declare
   blocked_until timestamptz;
 begin
   must_wait := false;
-  delete from password_tries
-  where id in (
-    select p.id from password_tries p
-    where p.tried_at < statement_timestamp() - interval '1 day'
-    for update skip locked
-  );
-  delete from password_tries
-  where id in (
-    select p.id from password_tries p
-    where not p.wrong and p.tried_at <= statement_timestamp() - interval '40 seconds'
-    for update skip locked
-  );
-
   perform pg_advisory_xact_lock(hashtextextended('password try from ' || from_address, 0));
   checked_at := clock_timestamp();
+  -- After the lock, because finish_password_try waits for a row while it holds the lock of its address.
+  perform forget_old_tries(checked_at);
+  delete from password_tries where id = any(array(
+    select p.id from password_tries p
+    where not p.wrong and p.tried_at <= checked_at - interval '40 seconds'
+    for update skip locked
+  ));
 
   blocked_until := password_block_until(from_address, false, checked_at);
   if blocked_until > checked_at then
@@ -96,12 +101,17 @@ begin
 end $$;
 
 -- Finishes a reserved try: marks it wrong, or removes it. Returns true only if it was still waiting and under 40 seconds old.
+-- It takes the same lock as begin_password_try, so the next try from this address sees either all of this or nothing.
 create function public.finish_password_try(p_try_id bigint, was_wrong boolean) returns boolean
 language plpgsql as $$
 declare
-  checked_at timestamptz := clock_timestamp();
+  from_address text := (select address from password_tries where id = p_try_id);
+  checked_at timestamptz;
   finished integer;
 begin
+  if from_address is null then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended('password try from ' || from_address, 0));
+  checked_at := clock_timestamp();
   if was_wrong then
     update password_tries set wrong = true where id = p_try_id and not wrong and tried_at > checked_at - interval '40 seconds';
   else
@@ -115,11 +125,6 @@ end $$;
 create function public.check_session(session_version uuid) returns boolean
 language plpgsql as $$
 begin
-  delete from password_tries
-  where id in (
-    select p.id from password_tries p
-    where p.tried_at < statement_timestamp() - interval '1 day'
-    for update skip locked
-  );
+  perform forget_old_tries(statement_timestamp());
   return exists (select 1 from door where version = session_version);
 end $$;
