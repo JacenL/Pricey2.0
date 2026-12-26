@@ -116,9 +116,9 @@ export function startFollowing() {
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
     let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
     for (let steps = 0; steps <= track.missed; steps++) back = Math.max(back, compare(moved(track.last, track.pace, steps)));
-    // Seen in one look and then missing, nobody knows how fast it goes, and it had time for more than one jump. What only a
-    // tap found may simply not be seen by a look, so there something else is more likely.
-    if (same && track.missed && track.inWhole && !track.step) {
+    // Missing for a picture or more, it had time for more than one jump, also when it stood still before. What only a tap
+    // found may simply not be seen by a look, so there something else is more likely.
+    if (same && track.missed && track.inWhole) {
       const [from, to] = [middle(track.last), middle(seen.box)];
       const left = track.missed / (track.missed + 1);
       back = Math.max(back, compare(moved(track.last, { x: to.x - from.x, y: to.y - from.y }, left)));
@@ -380,10 +380,11 @@ export function startFollowing() {
       const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : track.covered ? 0.1 : 0);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
       const picked: Track[] = [];
-      const shown = tracks.filter((track) => track.boxed && !track.hidden && track.missed <= GAP && inView(track)).sort((a, b) => rank(b) - rank(a));
+      // What is seen now comes before what is only missing.
+      const shown = tracks.filter((track) => track.boxed && !track.hidden && track.missed <= GAP && inView(track))
+        .sort((a, b) => Number(a.missed > 0) - Number(b.missed > 0) || rank(b) - rank(a));
       const together = (a: Track, b: Track) => samePlace({ kind: a.kind, box: placeOf(a) }, { kind: b.kind, box: placeOf(b) });
       for (const track of shown) {
-        // What is seen there now comes before what is only missing there.
         const inOnePlace = picked.some((other) => together(other, track)) || (track.missed > 0 && shown.some((other) => !other.missed && together(other, track)));
         track.covered = inOnePlace && (track.picked || track.covered);
         if (!inOnePlace && picked.length < MOST) picked.push(track);
