@@ -1,6 +1,6 @@
-/** A fingerprint of the wrong length, of nothing but zeros, or with a missing number, matches nothing. The phone and the server use this one rule. */
+/** A fingerprint of the wrong length, of nothing but zeros, or with a missing number, matches nothing. The phone and the server use this one rule. (The copy makes gaps visible, which `every` skips.) */
 export function fingerprintWorks(print: number[], length: number): boolean {
-  return print.length === length && print.every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
+  return print.length === length && [...print].every(Number.isFinite) && print.some((value) => Math.abs(value) > 1e-6);
 }
 
 /** A fingerprint as the database keeps it: made to length 1, because the models do not do that, and written as text. */
