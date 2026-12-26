@@ -1,0 +1,1301 @@
+[
+  {
+    "maker": "Toyota",
+    "model": "Camry (8th generation)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Camry (9th generation)",
+        "tell": "9th gen uses slim hammerhead headlights and a body-color mesh grille"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Camry (9th generation)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Camry (8th generation)",
+        "tell": "9th gen uses slim hammerhead headlights and a body-color mesh grille"
+      },
+      {
+        "maker": "Toyota",
+        "model": "Corolla (12th generation)",
+        "tell": "9th gen Camry is longer with wider rear shoulders and hammerhead lights"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Corolla (12th generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Camry (9th generation)",
+        "tell": "9th gen Camry is longer with wider rear shoulders and hammerhead lights"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "RAV4 (5th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "RAV4 (4th generation)",
+        "tell": "5th gen is boxy with an octagonal grille; 4th gen is rounder and sleeker"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Highlander (4th generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Grand Highlander (1st generation)",
+        "tell": "Grand Highlander has a flatter boxy rear and wider trapezoidal grille"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "4Runner (5th generation)",
+    "year": 2010,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "4Runner (6th generation)",
+        "tell": "6th gen has a taller Tacoma-style front grille and sculpted fenders"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "4Runner (6th generation)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "4Runner (5th generation)",
+        "tell": "6th gen has a taller Tacoma-style front grille and sculpted fenders"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Tacoma (3rd generation)",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Tacoma (4th generation)",
+        "tell": "4th gen has slimmer angled headlights with vertical hood/bumper vents"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Tacoma (4th generation)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Tacoma (3rd generation)",
+        "tell": "4th gen has slimmer angled headlights with vertical hood/bumper vents"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "Tundra (3rd generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "Prius (4th generation)",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "Prius (5th generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "Sienna (4th generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "GR86 (2nd generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "BRZ (2nd generation)",
+        "tell": "GR86 has a rectangular honeycomb front grille; BRZ uses a smiling curved grille"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "GR Supra (5th generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "GR Corolla (1st generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "Land Cruiser (250 series)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Toyota",
+    "model": "Grand Highlander (1st generation)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "Highlander (4th generation)",
+        "tell": "Grand Highlander has a flatter boxy rear and wider trapezoidal grille"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "Civic (10th generation)",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "Civic (11th generation)",
+        "tell": "11th gen drops the chrome wing bar for a flatter restrained nose"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "Civic (11th generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "Civic (10th generation)",
+        "tell": "11th gen drops the chrome wing bar for a flatter restrained nose"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "Accord (10th generation)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "Accord (11th generation)",
+        "tell": "11th gen has a narrower hexagonal grille and full-width rear light bar"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "Accord (11th generation)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "Accord (10th generation)",
+        "tell": "11th gen has a narrower hexagonal grille and full-width rear light bar"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "CR-V (5th generation)",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "CR-V (6th generation)",
+        "tell": "6th gen has flatter boxy styling, longer hood and wider mesh grille"
+      },
+      {
+        "maker": "Honda",
+        "model": "CR-V (4th generation)",
+        "tell": "5th gen has sharper L-shaped taillights and wider angled headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "CR-V (6th generation)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "CR-V (5th generation)",
+        "tell": "6th gen has flatter boxy styling, longer hood and wider mesh grille"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "HR-V (3rd generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Honda",
+    "model": "Pilot (4th generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Honda",
+    "model": "Odyssey (5th generation)",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Honda",
+    "model": "Ridgeline (2nd generation)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Ford",
+    "model": "F-150 (13th generation)",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "F-150 (14th generation)",
+        "tell": "14th gen has C-clamp daytime lights and rounded front fender vents"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "F-150 (14th generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "F-150 Lightning (1st generation)",
+        "tell": "Lightning adds a continuous front light bar and flat sealed grille"
+      },
+      {
+        "maker": "Ford",
+        "model": "F-150 (13th generation)",
+        "tell": "14th gen has C-clamp daytime lights and rounded front fender vents"
+      },
+      {
+        "maker": "Ford",
+        "model": "Ranger (5th generation)",
+        "tell": "Ranger is narrower with a distinct C-clamp grille bar and smaller cab"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "F-150 Lightning (1st generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "F-150 (14th generation)",
+        "tell": "Lightning adds a continuous front light bar and flat sealed grille"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Maverick (1st generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Ford",
+    "model": "Ranger (5th generation)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "F-150 (14th generation)",
+        "tell": "Ranger is narrower with a distinct C-clamp grille bar and smaller cab"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Mustang (6th generation)",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Mustang (7th generation)",
+        "tell": "7th gen has sharper angular headlights and a deeper three-bar crease"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Mustang (7th generation)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Mustang (6th generation)",
+        "tell": "7th gen has sharper angular headlights and a deeper three-bar crease"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Mustang Mach-E (1st generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Ford",
+    "model": "Bronco (6th generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Bronco Sport (1st generation)",
+        "tell": "Bronco Sport is smaller and curvier without removable boxy doors"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Bronco Sport (1st generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Bronco (6th generation)",
+        "tell": "Bronco Sport is smaller and curvier without removable boxy doors"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Explorer (6th generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Explorer (5th generation)",
+        "tell": "6th gen has a longer hood, sharper grille and taller slanted headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Escape (4th generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Ford",
+    "model": "Expedition (4th generation)",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Silverado 1500 (4th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "GMC",
+        "model": "Sierra 1500 (5th generation)",
+        "tell": "Sierra uses vertical C-shaped headlights; Silverado splits headlights"
+      },
+      {
+        "maker": "Chevrolet",
+        "model": "Silverado 1500 (3rd generation)",
+        "tell": "4th gen has sculpted hood vents and stacked LED headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Colorado (3rd generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Corvette (C8)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Camaro (6th generation)",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Equinox (3rd generation)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Equinox (4th generation)",
+        "tell": "4th gen is boxier with split headlights and an upright C-pillar"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Equinox (4th generation)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Equinox (3rd generation)",
+        "tell": "4th gen is boxier with split headlights and an upright C-pillar"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Tahoe (5th generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Suburban (12th generation)",
+        "tell": "Suburban has a visibly longer rear quarter window and cargo overhang"
+      },
+      {
+        "maker": "GMC",
+        "model": "Yukon (5th generation)",
+        "tell": "Yukon has giant C-shaped LED headlights and a bold squared grille"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Suburban (12th generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Tahoe (5th generation)",
+        "tell": "Suburban has a visibly longer rear quarter window and cargo overhang"
+      },
+      {
+        "maker": "GMC",
+        "model": "Yukon (5th generation)",
+        "tell": "Yukon has C-shaped headlights; Suburban is longer with Chevy grille"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Traverse (3rd generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Trax (2nd generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Bolt EV (1st generation)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Tesla",
+    "model": "Model 3 (2017-2023)",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Tesla",
+        "model": "Model Y (1st generation)",
+        "tell": "Model Y is taller with a hatchback liftgate and higher roofline"
+      },
+      {
+        "maker": "Tesla",
+        "model": "Model 3 (Highland)",
+        "tell": "Highland uses slimmer sharper headlights and drops the front fog lamps"
+      },
+      {
+        "maker": "Tesla",
+        "model": "Model S (2021 refresh)",
+        "tell": "Model S is wider with a front bumper intake slot and longer hood"
+      }
+    ]
+  },
+  {
+    "maker": "Tesla",
+    "model": "Model 3 (Highland)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Tesla",
+        "model": "Model 3 (2017-2023)",
+        "tell": "Highland uses slimmer sharper headlights and drops the front fog lamps"
+      }
+    ]
+  },
+  {
+    "maker": "Tesla",
+    "model": "Model Y (1st generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Tesla",
+        "model": "Model 3 (2017-2023)",
+        "tell": "Model Y is taller with a hatchback liftgate and higher roofline"
+      },
+      {
+        "maker": "Tesla",
+        "model": "Model X (2021 refresh)",
+        "tell": "Model X has a larger front intake grille bar and falcon-wing rear doors"
+      }
+    ]
+  },
+  {
+    "maker": "Tesla",
+    "model": "Model S (2021 refresh)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Tesla",
+        "model": "Model 3 (2017-2023)",
+        "tell": "Model S is wider with a front bumper intake slot and longer hood"
+      }
+    ]
+  },
+  {
+    "maker": "Tesla",
+    "model": "Model X (2021 refresh)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Tesla",
+        "model": "Model Y (1st generation)",
+        "tell": "Model X has a larger front intake grille bar and falcon-wing rear doors"
+      }
+    ]
+  },
+  {
+    "maker": "Tesla",
+    "model": "Cybertruck (1st generation)",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Subaru",
+    "model": "Outback (6th generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "Crosstrek (3rd generation)",
+        "tell": "Outback is a longer wagon; Crosstrek is a shorter compact hatchback"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "Forester (5th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "Forester (6th generation)",
+        "tell": "6th gen blends wider headlights into a squared-off dark front grille"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "Forester (6th generation)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "Forester (5th generation)",
+        "tell": "6th gen blends wider headlights into a squared-off dark front grille"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "Crosstrek (2nd generation)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "Crosstrek (3rd generation)",
+        "tell": "3rd gen extends black grille trim between headlights with sharper cladding"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "Crosstrek (3rd generation)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Subaru",
+        "model": "Crosstrek (2nd generation)",
+        "tell": "3rd gen extends black grille trim between headlights with sharper cladding"
+      },
+      {
+        "maker": "Subaru",
+        "model": "Outback (6th generation)",
+        "tell": "Outback is a longer wagon; Crosstrek is a shorter compact hatchback"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "WRX (5th generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Subaru",
+    "model": "BRZ (2nd generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "GR86 (2nd generation)",
+        "tell": "GR86 has a rectangular honeycomb front grille; BRZ uses a smiling curved grille"
+      }
+    ]
+  },
+  {
+    "maker": "Subaru",
+    "model": "Ascent (1st generation)",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Mazda",
+    "model": "CX-5 (2nd generation)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Mazda",
+    "model": "CX-50 (1st generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Mazda",
+    "model": "CX-90 (1st generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Mazda",
+    "model": "Mazda3 (4th generation)",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Mazda",
+    "model": "MX-5 Miata (ND)",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Ioniq 5 (1st generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Ioniq 6 (1st generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Tucson (4th generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Santa Fe (5th generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Palisade (1st generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Elantra (7th generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Hyundai",
+    "model": "Kona (2nd generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "Telluride (1st generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "EV6 (1st generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "EV9 (1st generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "Sportage (5th generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "Sorento (4th generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "Carnival (4th generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Kia",
+    "model": "K5 (1st generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Nissan",
+    "model": "Rogue (3rd generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Nissan",
+        "model": "Rogue (2nd generation)",
+        "tell": "3rd gen switches to split two-tier headlights and a wider V-motion grille"
+      }
+    ]
+  },
+  {
+    "maker": "Nissan",
+    "model": "Altima (6th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Nissan",
+        "model": "Sentra (8th generation)",
+        "tell": "Altima is longer with a deeper V-motion grille; Sentra is more compact"
+      }
+    ]
+  },
+  {
+    "maker": "Nissan",
+    "model": "Sentra (8th generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Nissan",
+        "model": "Altima (6th generation)",
+        "tell": "Altima is longer with a deeper V-motion grille; Sentra is more compact"
+      }
+    ]
+  },
+  {
+    "maker": "Nissan",
+    "model": "Frontier (3rd generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Nissan",
+    "model": "Z (RZ34)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "Golf GTI (Mk8)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Volkswagen",
+        "model": "Golf R (Mk8)",
+        "tell": "Golf R has a blue grille strip, quad exhaust tips and deeper front vents"
+      }
+    ]
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "Golf R (Mk8)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Volkswagen",
+        "model": "Golf GTI (Mk8)",
+        "tell": "Golf R has a blue grille strip, quad exhaust tips and deeper front vents"
+      }
+    ]
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "Jetta (7th generation)",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "Tiguan (2nd generation)",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "Atlas (1st generation)",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "ID.4 (1st generation)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Volkswagen",
+    "model": "ID. Buzz (1st generation)",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "BMW",
+    "model": "3 Series (G20)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "BMW",
+        "model": "i4 (G26)",
+        "tell": "i4 has a tall vertical closed-off kidney grille and liftback roofline"
+      },
+      {
+        "maker": "BMW",
+        "model": "M3 (G80)",
+        "tell": "M3 has a tall frameless vertical kidney grille and wider flared fenders"
+      }
+    ]
+  },
+  {
+    "maker": "BMW",
+    "model": "M3 (G80)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "BMW",
+        "model": "3 Series (G20)",
+        "tell": "M3 has a tall frameless vertical kidney grille and wider flared fenders"
+      },
+      {
+        "maker": "BMW",
+        "model": "i4 (G26)",
+        "tell": "i4 uses a sealed tall kidney grille; M3 has open slats and flared fenders"
+      }
+    ]
+  },
+  {
+    "maker": "BMW",
+    "model": "M2 (G87)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "BMW",
+    "model": "X3 (G01)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "BMW",
+        "model": "X5 (G05)",
+        "tell": "X5 is wider with taller kidney grilles and split horizontal taillights"
+      }
+    ]
+  },
+  {
+    "maker": "BMW",
+    "model": "X5 (G05)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "BMW",
+        "model": "X3 (G01)",
+        "tell": "X5 is wider with taller kidney grilles and split horizontal taillights"
+      }
+    ]
+  },
+  {
+    "maker": "BMW",
+    "model": "i4 (G26)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "BMW",
+        "model": "3 Series (G20)",
+        "tell": "i4 has a tall vertical closed-off kidney grille and liftback roofline"
+      },
+      {
+        "maker": "BMW",
+        "model": "M3 (G80)",
+        "tell": "i4 uses a sealed tall kidney grille; M3 has open slats and flared fenders"
+      }
+    ]
+  },
+  {
+    "maker": "Mercedes-Benz",
+    "model": "C-Class (W206)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Mercedes-Benz",
+        "model": "E-Class (W214)",
+        "tell": "E-Class has a wider black grille surround and star-pattern taillights"
+      }
+    ]
+  },
+  {
+    "maker": "Mercedes-Benz",
+    "model": "E-Class (W214)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Mercedes-Benz",
+        "model": "C-Class (W206)",
+        "tell": "E-Class has a wider black grille surround and star-pattern taillights"
+      }
+    ]
+  },
+  {
+    "maker": "Mercedes-Benz",
+    "model": "GLC (X254)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Mercedes-Benz",
+        "model": "GLE (V167)",
+        "tell": "GLE is taller with a thicker angled C-pillar and wider grille"
+      }
+    ]
+  },
+  {
+    "maker": "Mercedes-Benz",
+    "model": "GLE (V167)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Mercedes-Benz",
+        "model": "GLC (X254)",
+        "tell": "GLE is taller with a thicker angled C-pillar and wider grille"
+      }
+    ]
+  },
+  {
+    "maker": "Mercedes-Benz",
+    "model": "G-Class (W463, 2019)",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Jeep",
+    "model": "Wrangler (JL)",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Jeep",
+        "model": "Gladiator (JT)",
+        "tell": "Same front face; Gladiator adds a pickup bed behind the rear cab"
+      }
+    ]
+  },
+  {
+    "maker": "Jeep",
+    "model": "Gladiator (JT)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Jeep",
+        "model": "Wrangler (JL)",
+        "tell": "Same front face; Gladiator adds a pickup bed behind the rear cab"
+      }
+    ]
+  },
+  {
+    "maker": "Jeep",
+    "model": "Grand Cherokee (WL)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Jeep",
+        "model": "Grand Cherokee (WK2)",
+        "tell": "WL has slimmer recessed headlights and a flatter squared-off hood"
+      }
+    ]
+  },
+  {
+    "maker": "Ram",
+    "model": "1500 (5th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Ram",
+        "model": "1500 (4th generation)",
+        "tell": "5th gen replaces the crosshair grille with slim horizontal LED lights"
+      }
+    ]
+  },
+  {
+    "maker": "GMC",
+    "model": "Sierra 1500 (5th generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Silverado 1500 (4th generation)",
+        "tell": "Sierra uses vertical C-shaped headlights; Silverado splits headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Lexus",
+    "model": "RX (5th generation)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lexus",
+    "model": "GX (3rd generation)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Porsche",
+    "model": "911 (992 generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Porsche",
+    "model": "Macan (1st generation)",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Porsche",
+    "model": "Taycan (1st generation)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Rivian",
+    "model": "R1T (1st generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Rivian",
+        "model": "R1S (1st generation)",
+        "tell": "Same front stadium lights; R1T is a pickup truck and R1S is an SUV"
+      }
+    ]
+  },
+  {
+    "maker": "Rivian",
+    "model": "R1S (1st generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Rivian",
+        "model": "R1T (1st generation)",
+        "tell": "Same front stadium lights; R1T is a pickup truck and R1S is an SUV"
+      }
+    ]
+  },
+  {
+    "maker": "Lucid",
+    "model": "Air (1st generation)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Audi",
+    "model": "A4 (B9)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Audi",
+    "model": "Q5 (2nd generation)",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Dodge",
+    "model": "Challenger (3rd generation)",
+    "year": 2008,
+    "twins": null
+  },
+  {
+    "maker": "Dodge",
+    "model": "Charger (7th generation)",
+    "year": 2011,
+    "twins": null
+  },
+  {
+    "maker": "Jeep",
+    "model": "Grand Cherokee (WK2)",
+    "year": 2011,
+    "twins": [
+      {
+        "maker": "Jeep",
+        "model": "Grand Cherokee (WL)",
+        "tell": "WL has slimmer recessed headlights and a flatter squared-off hood"
+      }
+    ]
+  },
+  {
+    "maker": "Nissan",
+    "model": "Rogue (2nd generation)",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Nissan",
+        "model": "Rogue (3rd generation)",
+        "tell": "3rd gen switches to split two-tier headlights and a wider V-motion grille"
+      }
+    ]
+  },
+  {
+    "maker": "Toyota",
+    "model": "RAV4 (4th generation)",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Toyota",
+        "model": "RAV4 (5th generation)",
+        "tell": "5th gen is boxy with an octagonal grille; 4th gen is rounder and sleeker"
+      }
+    ]
+  },
+  {
+    "maker": "Chevrolet",
+    "model": "Silverado 1500 (3rd generation)",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Silverado 1500 (4th generation)",
+        "tell": "4th gen has sculpted hood vents and stacked LED headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Ram",
+    "model": "1500 (4th generation)",
+    "year": 2009,
+    "twins": [
+      {
+        "maker": "Ram",
+        "model": "1500 (5th generation)",
+        "tell": "5th gen replaces the crosshair grille with slim horizontal LED lights"
+      }
+    ]
+  },
+  {
+    "maker": "GMC",
+    "model": "Yukon (5th generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Chevrolet",
+        "model": "Tahoe (5th generation)",
+        "tell": "Yukon has giant C-shaped LED headlights and a bold squared grille"
+      },
+      {
+        "maker": "Chevrolet",
+        "model": "Suburban (12th generation)",
+        "tell": "Yukon has C-shaped headlights; Suburban is longer with Chevy grille"
+      }
+    ]
+  },
+  {
+    "maker": "Honda",
+    "model": "CR-V (4th generation)",
+    "year": 2012,
+    "twins": [
+      {
+        "maker": "Honda",
+        "model": "CR-V (5th generation)",
+        "tell": "5th gen has sharper L-shaped taillights and wider angled headlights"
+      }
+    ]
+  },
+  {
+    "maker": "Ford",
+    "model": "Explorer (5th generation)",
+    "year": 2011,
+    "twins": [
+      {
+        "maker": "Ford",
+        "model": "Explorer (6th generation)",
+        "tell": "6th gen has a longer hood, sharper grille and taller slanted headlights"
+      }
+    ]
+  }
+]

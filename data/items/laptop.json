@@ -1,0 +1,1187 @@
+[
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (M1)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (Intel, 2020)",
+        "tell": "Top row function keys differ: M1 has Spotlight, Dictation and Do Not Disturb"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (Intel, 2020)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M1)",
+        "tell": "Top row has Launchpad and keyboard brightness keys instead of Spotlight"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (M2)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M4)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M2)",
+        "tell": "Same flat design; 15-inch has wider side bezels beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (M3)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M4)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (M4)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M4)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 15-inch (M2)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M4)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M2)",
+        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 15-inch (M3)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M4)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M3)",
+        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 15-inch (M4)",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M4)",
+        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 13-inch (M1)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 13-inch (M2)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 13-inch (M2)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 13-inch (M1)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 14-inch (2021)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 14-inch (2023, M2)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 14-inch (2023, M3)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 14-inch (2024, M4)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 16-inch (2019)",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 16-inch (2021)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 16-inch (2023, M2)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 16-inch (2023, M3)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Pro 16-inch (2024, M4)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook Air 13-inch (2017)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Apple",
+    "model": "MacBook 12-inch (2017)",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 13 9310",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 13 9315",
+        "tell": "9315 is thinner with fewer ports and a slightly flatter keyboard deck"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 13 9315",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 13 9310",
+        "tell": "9315 is thinner with fewer ports and a slightly flatter keyboard deck"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 13 Plus 9320",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 13 9340",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 13 9340",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 13 Plus 9320",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 14 9440",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 16 9640",
+        "tell": "Same glass deck and seamless touchpad; size is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 15 9520",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 15 9530",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 15 9530",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 15 9520",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Dell",
+        "model": "XPS 17 9730",
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 16 9640",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 14 9440",
+        "tell": "Same glass deck and seamless touchpad; size is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "XPS 17 9730",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Dell",
+        "model": "XPS 15 9530",
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Dell",
+    "model": "Inspiron 14 2-in-1 7430",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Inspiron 15 3520",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Inspiron 16 Plus 7630",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Latitude 5440",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Latitude 7440",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Latitude 7450",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Precision 5680",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "G15 5530",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Alienware m16 R2",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Alienware x14 R2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Dell",
+    "model": "Alienware x16 R2",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Carbon Gen 9",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 10",
+        "tell": "Gen 10 has a larger raised webcam notch bar on top of the screen"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 11",
+        "tell": "Gen 11 has a larger raised webcam notch bar on top of the screen"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Carbon Gen 10",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 9",
+        "tell": "Gen 10 has a larger raised webcam notch bar on top of the screen"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 11",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Carbon Gen 11",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 9",
+        "tell": "Gen 11 has a larger raised webcam notch bar on top of the screen"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 10",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 12",
+        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Carbon Gen 12",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 11",
+        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Nano Gen 3",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X1 Yoga Gen 8",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad T14 Gen 3",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad T14 Gen 4",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad T14 Gen 4",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad T14 Gen 3",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad T14 Gen 5",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad T14s Gen 4",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad P1 Gen 6",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad Z13 Gen 2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "ThinkPad X13 Gen 4",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Yoga 9i 2-in-1 (Gen 9)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Yoga 7i 2-in-1 14 (Gen 9)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Yoga Slim 7x (Gen 9)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "IdeaPad Slim 5 16 (Gen 9)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "IdeaPad Flex 5 14",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Legion Pro 5i (Gen 8)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "Legion Pro 5i (Gen 9)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Legion Pro 5i (Gen 9)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Lenovo",
+        "model": "Legion Pro 5i (Gen 8)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Legion Pro 7i (Gen 9)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Legion Slim 5 14",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lenovo",
+    "model": "LOQ 15",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Spectre x360 14 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Spectre x360 13.5 (2022)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Spectre x360 16 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Envy x360 14 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Envy x360 15 (2023)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Envy 16 (2023)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Pavilion Aero 13",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Pavilion Plus 14 (2023)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Pavilion x360 14",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "EliteBook 840 G10",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "HP",
+        "model": "EliteBook 840 G11",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "HP",
+    "model": "EliteBook 840 G11",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "HP",
+        "model": "EliteBook 840 G10",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "HP",
+    "model": "Dragonfly G4",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "OmniBook X 14",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Omen 16 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Omen Transcend 14",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HP",
+    "model": "Victus 15",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop 4 13.5-inch",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop 5 13.5-inch",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop 5 13.5-inch",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop 4 13.5-inch",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop 5 15-inch",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop 7th Edition 13.8-inch",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop 7th Edition 15-inch",
+        "tell": "Same rounded design; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop 7th Edition 15-inch",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop 7th Edition 13.8-inch",
+        "tell": "Same rounded design; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop Studio",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop Studio 2",
+        "tell": "Studio 2 is slightly thicker with a visible USB-A port and SD slot"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop Studio 2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Surface Laptop Studio",
+        "tell": "Studio 2 is slightly thicker with a visible USB-A port and SD slot"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Surface Laptop Go 3",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Zenbook 14 OLED (UX3405)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Zenbook S 13 OLED (UX5304)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Zenbook S 14 (UX5406)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Zenbook Duo (UX8406)",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Asus",
+    "model": "ProArt P16",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Zephyrus G14 (2023)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Zephyrus G14 (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Asus",
+        "model": "ROG Zephyrus G16 (2024)",
+        "tell": "Same slash-light lid; G16 is wider with larger speaker grilles"
+      }
+    ]
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Zephyrus G16 (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Asus",
+        "model": "ROG Zephyrus G14 (2024)",
+        "tell": "Same slash-light lid; G16 is wider with larger speaker grilles"
+      }
+    ]
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Strix G16",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "TUF Gaming A15",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Vivobook S 15 OLED",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Swift Go 14",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Swift Edge 16",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Aspire 5 15",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Nitro V 15",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Predator Helios Neo 16",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Chromebook Plus 515",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Acer",
+    "model": "Chromebook Spin 714",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Blade 14 (2023)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Razer",
+        "model": "Blade 14 (2024)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Razer",
+    "model": "Blade 14 (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Razer",
+        "model": "Blade 14 (2023)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Razer",
+    "model": "Blade 15 (2023)",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Blade 16 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Blade 18 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Framework",
+    "model": "Laptop 13",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Framework",
+    "model": "Laptop 16",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "LG",
+    "model": "Gram 14 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "LG",
+    "model": "Gram 16 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "LG",
+    "model": "Gram 17 (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Book 4 Pro 14",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Book 4 Pro 16",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Book 4 Ultra",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Book 4 Edge 14",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "MSI",
+    "model": "Stealth 16 Studio",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "MSI",
+    "model": "Raider GE78 HX",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "MSI",
+    "model": "Prestige 16 AI Evo",
+    "year": 2024,
+    "twins": null
+  }
+]

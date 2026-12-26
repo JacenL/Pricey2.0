@@ -1,0 +1,1172 @@
+[
+  {
+    "maker": "Nike",
+    "model": "Air Force 1 '07",
+    "year": 2007,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Air Force 1 Mid '07",
+        "tell": "Mid adds a taller collar and Velcro strap over the laces"
+      },
+      {
+        "maker": "Nike",
+        "model": "Dunk Low",
+        "tell": "AF1 has a thicker flat cupsole with AIR text; Dunk has a slimmer sole"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Force 1 High '07",
+    "year": 2007,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Air Force 1 Mid '07",
+        "tell": "High rises taller with a higher cut collar and removable ankle strap"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Force 1 Mid '07",
+    "year": 2007,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Air Force 1 '07",
+        "tell": "Mid adds a taller collar and Velcro strap over the laces"
+      },
+      {
+        "maker": "Nike",
+        "model": "Air Force 1 High '07",
+        "tell": "High rises taller with a higher cut collar and removable ankle strap"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Dunk Low",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "SB Dunk Low",
+        "tell": "SB Dunk Low has a puffy fat tongue and thicker oval laces"
+      },
+      {
+        "maker": "Nike",
+        "model": "Air Force 1 '07",
+        "tell": "AF1 has a thicker flat cupsole with AIR text; Dunk has a slimmer sole"
+      },
+      {
+        "maker": "Nike",
+        "model": "Dunk High",
+        "tell": "High rises above the ankle; Low stops beneath it"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "SB Dunk Low",
+    "year": 2002,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Dunk Low",
+        "tell": "SB Dunk Low has a puffy fat tongue and thicker oval laces"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Dunk High",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Dunk Low",
+        "tell": "High rises above the ankle; Low stops beneath it"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max 1",
+    "year": 1987,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Air Max 90",
+        "tell": "Air Max 90 adds ribbed rubber panels around the heel Air window"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max 90",
+    "year": 1990,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Air Max 1",
+        "tell": "Air Max 90 adds ribbed rubber panels around the heel Air window"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max 95",
+    "year": 1995,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max 97",
+    "year": 1997,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max 270",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max Plus",
+    "year": 1998,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max Dn",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Air Max Dn8",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Blazer Mid '77",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Blazer Low '77",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Cortez",
+    "year": 1972,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Killshot 2",
+    "year": 2012,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Vomero 5",
+    "year": 2010,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "P-6000",
+        "tell": "Vomero 5 adds a plastic ribbed heel cage; P-6000 has vertical stripes"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "P-6000",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Vomero 5",
+        "tell": "Vomero 5 adds a plastic ribbed heel cage; P-6000 has vertical stripes"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Pegasus 40",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Pegasus 41",
+        "tell": "Pegasus 41 has a taller chunky midsole with ReactX bevels at the heel"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Pegasus 41",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Pegasus 40",
+        "tell": "Pegasus 41 has a taller chunky midsole with ReactX bevels at the heel"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Vaporfly 3",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Alphafly 3",
+        "tell": "Alphafly 3 adds two visible Zoom Air pods under the forefoot"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Alphafly 3",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nike",
+        "model": "Vaporfly 3",
+        "tell": "Alphafly 3 adds two visible Zoom Air pods under the forefoot"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Metcon 9",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Field General '82",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Kobe 6 Protro",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "LeBron 21",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Nike",
+    "model": "Book 1",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 1 High OG",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 1 Mid",
+        "tell": "High has 9 lace eyelets and Nike Air tongue tag; Mid has 8 and Jumpman"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 1 Mid",
+    "year": 2001,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 1 High OG",
+        "tell": "High has 9 lace eyelets and Nike Air tongue tag; Mid has 8 and Jumpman"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 1 Low",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 1 Low OG",
+        "tell": "Low OG has Nike Air on tongue and higher heel Wings logo"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 1 Low OG",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 1 Low",
+        "tell": "Low OG has Nike Air on tongue and higher heel Wings logo"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 3",
+    "year": 1988,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 4",
+    "year": 1989,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 5",
+    "year": 1990,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 6",
+    "year": 1991,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 11",
+    "year": 1995,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 11 Low",
+        "tell": "Low stops below the ankle; Mid rises over it"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 11 Low",
+    "year": 1996,
+    "twins": [
+      {
+        "maker": "Jordan",
+        "model": "Air Jordan 11",
+        "tell": "Low stops below the ankle; Mid rises over it"
+      }
+    ]
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 12",
+    "year": 1996,
+    "twins": null
+  },
+  {
+    "maker": "Jordan",
+    "model": "Air Jordan 13",
+    "year": 1997,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Gazelle Indoor",
+    "year": 1979,
+    "twins": [
+      {
+        "maker": "Adidas",
+        "model": "Gazelle",
+        "tell": "Gazelle Indoor wraps a translucent gum sole up over the midsole sides"
+      }
+    ]
+  },
+  {
+    "maker": "Adidas",
+    "model": "Handball Spezial",
+    "year": 1979,
+    "twins": [
+      {
+        "maker": "Adidas",
+        "model": "Samba OG",
+        "tell": "Spezial has a rounded suede upper and flat recessed gum sole edge"
+      }
+    ]
+  },
+  {
+    "maker": "Adidas",
+    "model": "Stan Smith",
+    "year": 1971,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Superstar",
+    "year": 1969,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Campus 00s",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "SL 72",
+    "year": 1972,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Forum Low",
+    "year": 1984,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Ultraboost 1.0",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Ultraboost 5X",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Adizero Adios Pro 3",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Adizero Evo SL",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Yeezy Boost 350 V2",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Yeezy 500",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Yeezy Boost 700",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Yeezy Foam Runner",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "Adidas",
+    "model": "Yeezy Slide",
+    "year": 2019,
+    "twins": []
+  },
+  {
+    "maker": "Adidas",
+    "model": "AE 1",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "550",
+    "year": 1989,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "574",
+    "year": 1988,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "327",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "9060",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "1906R",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "2002R",
+        "tell": "1906R adds a glossy plastic N-Lock heel cage; 2002R uses suede overlays"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "2002R",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "1906R",
+        "tell": "1906R adds a glossy plastic N-Lock heel cage; 2002R uses suede overlays"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "990v3",
+    "year": 2012,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "990v4",
+        "tell": "v4 has a thinner midsole groove and elongated heel counter tab"
+      },
+      {
+        "maker": "New Balance",
+        "model": "993",
+        "tell": "993 has a smoother wider forefoot; 990v3 uses ribbed waffle heel panels"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "990v4",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "990v3",
+        "tell": "v4 has a thinner midsole groove and elongated heel counter tab"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v5",
+        "tell": "v5 adds a translucent plastic collar strap beside the ankle"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "990v5",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "990v4",
+        "tell": "v5 adds a translucent plastic collar strap beside the ankle"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v6",
+        "tell": "v6 has a taller FuelCell midsole and sculpted running silhouette"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "990v6",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "990v5",
+        "tell": "v6 has a taller FuelCell midsole and sculpted running silhouette"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "991v2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "992",
+        "tell": "991v2 has a slimmer tapered nose and exposed full-length Abzorb pods"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "992",
+    "year": 2006,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "993",
+        "tell": "992 has a segmented heel gel window and thicker rounded toe box"
+      },
+      {
+        "maker": "New Balance",
+        "model": "991v2",
+        "tell": "991v2 has a slimmer tapered nose and exposed full-length Abzorb pods"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "993",
+    "year": 2008,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "992",
+        "tell": "992 has a segmented heel gel window and thicker rounded toe box"
+      },
+      {
+        "maker": "New Balance",
+        "model": "990v3",
+        "tell": "993 has a smoother wider forefoot; 990v3 uses ribbed waffle heel panels"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "1000",
+    "year": 1999,
+    "twins": null
+  },
+  {
+    "maker": "New Balance",
+    "model": "Fresh Foam X 1080v13",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "Fresh Foam X 1080v14",
+        "tell": "v14 adds thicker angled outsole rubber and a more structured upper"
+      }
+    ]
+  },
+  {
+    "maker": "New Balance",
+    "model": "Fresh Foam X 1080v14",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "New Balance",
+        "model": "Fresh Foam X 1080v13",
+        "tell": "v14 adds thicker angled outsole rubber and a more structured upper"
+      }
+    ]
+  },
+  {
+    "maker": "Converse",
+    "model": "Chuck Taylor All Star High",
+    "year": 1932,
+    "twins": [
+      {
+        "maker": "Converse",
+        "model": "Chuck 70 High",
+        "tell": "Chuck 70 has cream glossy foxing tape, heavier canvas and black heel patch"
+      }
+    ]
+  },
+  {
+    "maker": "Converse",
+    "model": "Chuck Taylor All Star Low",
+    "year": 1957,
+    "twins": [
+      {
+        "maker": "Converse",
+        "model": "Chuck 70 Low",
+        "tell": "Chuck 70 has cream glossy foxing tape, heavier canvas and black heel patch"
+      }
+    ]
+  },
+  {
+    "maker": "Converse",
+    "model": "Chuck 70 High",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Converse",
+        "model": "Chuck Taylor All Star High",
+        "tell": "Chuck 70 has cream glossy foxing tape, heavier canvas and black heel patch"
+      }
+    ]
+  },
+  {
+    "maker": "Converse",
+    "model": "Chuck 70 Low",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Converse",
+        "model": "Chuck Taylor All Star Low",
+        "tell": "Chuck 70 has cream glossy foxing tape, heavier canvas and black heel patch"
+      }
+    ]
+  },
+  {
+    "maker": "Converse",
+    "model": "Run Star Hike",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Converse",
+    "model": "One Star Pro",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Vans",
+    "model": "Old Skool",
+    "year": 1977,
+    "twins": [
+      {
+        "maker": "Vans",
+        "model": "Knu Skool",
+        "tell": "Knu Skool has a puffy fat tongue, thick 3D side stripe and chunky collar"
+      }
+    ]
+  },
+  {
+    "maker": "Vans",
+    "model": "Sk8-Hi",
+    "year": 1978,
+    "twins": null
+  },
+  {
+    "maker": "Vans",
+    "model": "Authentic",
+    "year": 1966,
+    "twins": [
+      {
+        "maker": "Vans",
+        "model": "Era",
+        "tell": "Era adds a padded collar around the ankle opening"
+      }
+    ]
+  },
+  {
+    "maker": "Vans",
+    "model": "Era",
+    "year": 1976,
+    "twins": [
+      {
+        "maker": "Vans",
+        "model": "Authentic",
+        "tell": "Era adds a padded collar around the ankle opening"
+      }
+    ]
+  },
+  {
+    "maker": "Vans",
+    "model": "Classic Slip-On",
+    "year": 1977,
+    "twins": null
+  },
+  {
+    "maker": "Vans",
+    "model": "Knu Skool",
+    "year": 1998,
+    "twins": [
+      {
+        "maker": "Vans",
+        "model": "Old Skool",
+        "tell": "Knu Skool has a puffy fat tongue, thick 3D side stripe and chunky collar"
+      }
+    ]
+  },
+  {
+    "maker": "Vans",
+    "model": "Half Cab",
+    "year": 1992,
+    "twins": null
+  },
+  {
+    "maker": "ASICS",
+    "model": "Gel-Kayano 14",
+    "year": 2008,
+    "twins": [
+      {
+        "maker": "ASICS",
+        "model": "Gel-1130",
+        "tell": "Kayano 14 uses chunkier metallic overlays and visible heel gel pods"
+      }
+    ]
+  },
+  {
+    "maker": "ASICS",
+    "model": "Gel-1130",
+    "year": 2008,
+    "twins": [
+      {
+        "maker": "ASICS",
+        "model": "Gel-Kayano 14",
+        "tell": "Kayano 14 uses chunkier metallic overlays and visible heel gel pods"
+      },
+      {
+        "maker": "ASICS",
+        "model": "GT-2160",
+        "tell": "GT-2160 has wavy forefoot sculpting and a flatter toe profile"
+      }
+    ]
+  },
+  {
+    "maker": "ASICS",
+    "model": "Gel-NYC",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "ASICS",
+    "model": "GT-2160",
+    "year": 2011,
+    "twins": [
+      {
+        "maker": "ASICS",
+        "model": "Gel-1130",
+        "tell": "GT-2160 has wavy forefoot sculpting and a flatter toe profile"
+      }
+    ]
+  },
+  {
+    "maker": "ASICS",
+    "model": "Gel-Nimbus 26",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "ASICS",
+    "model": "Novablast 4",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "ASICS",
+    "model": "Superblast 2",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "On",
+    "model": "Cloud 5",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "On",
+        "model": "Cloud 6",
+        "tell": "Cloud 6 has a wider collar opening and slightly taller Cloud pods"
+      }
+    ]
+  },
+  {
+    "maker": "On",
+    "model": "Cloud 6",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "On",
+        "model": "Cloud 5",
+        "tell": "Cloud 6 has a wider collar opening and slightly taller Cloud pods"
+      }
+    ]
+  },
+  {
+    "maker": "On",
+    "model": "Cloudmonster",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "On",
+        "model": "Cloudmonster 2",
+        "tell": "Cloudmonster 2 adds a dual-density stacked foam line along the midsole"
+      }
+    ]
+  },
+  {
+    "maker": "On",
+    "model": "Cloudmonster 2",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "On",
+        "model": "Cloudmonster",
+        "tell": "Cloudmonster 2 adds a dual-density stacked foam line along the midsole"
+      }
+    ]
+  },
+  {
+    "maker": "On",
+    "model": "Cloudtilt",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "On",
+    "model": "Cloudsurfer",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Hoka",
+    "model": "Clifton 9",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Clifton 10",
+        "tell": "Clifton 10 has a taller sculpted stack height and updated heel pull"
+      }
+    ]
+  },
+  {
+    "maker": "Hoka",
+    "model": "Bondi 8",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Bondi 9",
+        "tell": "Bondi 9 has a smoother sculpted midsole with higher stack height"
+      }
+    ]
+  },
+  {
+    "maker": "Hoka",
+    "model": "Bondi 9",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Bondi 8",
+        "tell": "Bondi 9 has a smoother sculpted midsole with higher stack height"
+      }
+    ]
+  },
+  {
+    "maker": "Hoka",
+    "model": "Mach 6",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Hoka",
+    "model": "Speedgoat 5",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Speedgoat 6",
+        "tell": "Speedgoat 6 replaces the flat mesh tongue with a woven gusseted upper"
+      }
+    ]
+  },
+  {
+    "maker": "Hoka",
+    "model": "Speedgoat 6",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Speedgoat 5",
+        "tell": "Speedgoat 6 replaces the flat mesh tongue with a woven gusseted upper"
+      }
+    ]
+  },
+  {
+    "maker": "Salomon",
+    "model": "XT-6",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Salomon",
+        "model": "XT-4 OG",
+        "tell": "XT-4 has a more angular molded TPU chassis and wider forefoot cage"
+      }
+    ]
+  },
+  {
+    "maker": "Salomon",
+    "model": "XT-4 OG",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Salomon",
+        "model": "XT-6",
+        "tell": "XT-4 has a more angular molded TPU chassis and wider forefoot cage"
+      }
+    ]
+  },
+  {
+    "maker": "Salomon",
+    "model": "ACS Pro",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Salomon",
+    "model": "Speedcross 6",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Brooks",
+    "model": "Ghost 16",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Brooks",
+        "model": "Ghost 15",
+        "tell": "Ghost 16 has a smoother sculpted midsole and slightly slimmer tongue"
+      }
+    ]
+  },
+  {
+    "maker": "Brooks",
+    "model": "Glycerin 21",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Saucony",
+    "model": "Endorphin Speed 4",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Saucony",
+    "model": "ProGrid Omni 9",
+    "year": 2010,
+    "twins": null
+  },
+  {
+    "maker": "Puma",
+    "model": "Suede Classic",
+    "year": 1968,
+    "twins": null
+  },
+  {
+    "maker": "Puma",
+    "model": "Palermo",
+    "year": 1982,
+    "twins": null
+  },
+  {
+    "maker": "Puma",
+    "model": "Speedcat OG",
+    "year": 1999,
+    "twins": null
+  },
+  {
+    "maker": "Reebok",
+    "model": "Club C 85",
+    "year": 1985,
+    "twins": null
+  },
+  {
+    "maker": "Reebok",
+    "model": "Classic Leather",
+    "year": 1983,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Samba OG",
+    "year": 1950,
+    "twins": [
+      {
+        "maker": "Adidas",
+        "model": "Gazelle",
+        "tell": "Samba has a T-shaped suede toe cap and cupsole; Gazelle is flatter"
+      },
+      {
+        "maker": "Adidas",
+        "model": "Handball Spezial",
+        "tell": "Spezial has a full suede upper and flat recessed gum sole edge"
+      }
+    ]
+  },
+  {
+    "maker": "Adidas",
+    "model": "Gazelle",
+    "year": 1966,
+    "twins": [
+      {
+        "maker": "Adidas",
+        "model": "Samba OG",
+        "tell": "Samba has a T-shaped suede toe cap and cupsole; Gazelle is flatter"
+      },
+      {
+        "maker": "Adidas",
+        "model": "Gazelle Indoor",
+        "tell": "Gazelle Indoor wraps a translucent gum sole up over the midsole sides"
+      }
+    ]
+  },
+  {
+    "maker": "Brooks",
+    "model": "Ghost 15",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Brooks",
+        "model": "Ghost 16",
+        "tell": "Ghost 16 has a smoother sculpted midsole and slightly slimmer tongue"
+      }
+    ]
+  },
+  {
+    "maker": "Hoka",
+    "model": "Clifton 10",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Hoka",
+        "model": "Clifton 9",
+        "tell": "Clifton 10 has a taller sculpted stack height and updated heel pull"
+      }
+    ]
+  },
+  {
+    "maker": "Nike",
+    "model": "Vomero 18",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Adidas",
+    "model": "Adizero SL",
+    "year": 2022,
+    "twins": null
+  }
+]

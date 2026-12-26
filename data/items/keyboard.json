@@ -1,0 +1,895 @@
+[
+  {
+    "maker": "Apple",
+    "model": "Magic Keyboard (2021)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard with Touch ID",
+        "tell": "Top-right key is a recessed Touch ID ring instead of a lock key"
+      },
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard (USB-C)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Magic Keyboard (USB-C)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard (2021)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Magic Keyboard with Touch ID",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard (2021)",
+        "tell": "Top-right key is a recessed Touch ID ring instead of a lock key"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Magic Keyboard with Numeric Keypad",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard with Touch ID and Numeric Keypad",
+        "tell": "Top-right of main block is a recessed Touch ID ring instead of lock"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Magic Keyboard with Touch ID and Numeric Keypad",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard with Numeric Keypad",
+        "tell": "Top-right of main block is a recessed Touch ID ring instead of lock"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "MX Keys",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "MX Keys S",
+        "tell": "F-row adds dictation, emoji and mic-mute icons instead of keyboard backlight"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "MX Keys S",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "MX Keys",
+        "tell": "F-row adds dictation, emoji and mic-mute icons instead of keyboard backlight"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "MX Keys Mini",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "MX Mechanical",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "MX Mechanical Mini",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "K380",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "Pebble Keys 2 K380s",
+        "tell": "K380s adds emoji, screenshot and mic-mute icons on the top row"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "Pebble Keys 2 K380s",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "K380",
+        "tell": "K380s adds emoji, screenshot and mic-mute icons on the top row"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "K400 Plus",
+    "year": 2015,
+    "twins": []
+  },
+  {
+    "maker": "Logitech",
+    "model": "K780",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "K850",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "Ergo K860",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "Logitech",
+    "model": "Wave Keys",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Logitech",
+    "model": "Signature K650",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "Signature Slim K950",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "Pop Keys",
+    "year": 2021,
+    "twins": []
+  },
+  {
+    "maker": "Logitech",
+    "model": "Pop Icon Keys",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G915",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "G915 X",
+        "tell": "G915 X moves G-keys slightly and uses thicker matte keycaps"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "G915 X",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "G915",
+        "tell": "G915 X moves G-keys slightly and uses thicker matte keycaps"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "G915 TKL",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "G915 X TKL",
+        "tell": "G915 X TKL adds a row of programmable keys above the F-row"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "G915 X TKL",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Logitech",
+        "model": "G915 TKL",
+        "tell": "G915 X TKL adds a row of programmable keys above the F-row"
+      }
+    ]
+  },
+  {
+    "maker": "Logitech",
+    "model": "G Pro X TKL",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G Pro X 60",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G515 TKL",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G715",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G213 Prodigy",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K2 (V2)",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K2 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K2 HE",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K3 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K6 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K8 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "K10 Pro",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q1 (V2)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Keychron",
+        "model": "Q1 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Keychron",
+        "model": "Q1 Max",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q1 Pro",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Keychron",
+        "model": "Q1 (V2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Keychron",
+        "model": "Q1 Max",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q1 Max",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Keychron",
+        "model": "Q1 (V2)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Keychron",
+        "model": "Q1 Pro",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q2",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q3 Max",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q6 Max",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "Q11",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Keychron",
+    "model": "V1",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Keychron",
+        "model": "V1 Max",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Keychron",
+    "model": "V1 Max",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Keychron",
+        "model": "V1",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Keychron",
+    "model": "V3 Max",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "V6 Max",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Keychron",
+    "model": "Lemokey P1 Pro",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K70 RGB Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K70 Core",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K70 Max",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K65 Plus Wireless",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K65 Pro Mini",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K100 RGB",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K100 Air",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Corsair",
+    "model": "K55 RGB Pro",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "BlackWidow V4 Pro",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "BlackWidow V4 75%",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "BlackWidow V3 Mini HyperSpeed",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Huntsman V3 Pro",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Huntsman V3 Pro TKL",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Huntsman Mini",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "DeathStalker V2 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Ornata V3",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Apex Pro (2023)",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Apex Pro TKL (2023)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "SteelSeries",
+        "model": "Apex Pro TKL Gen 3",
+        "tell": "Gen 3 moves the OLED screen slightly and uses a matte top plate"
+      }
+    ]
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Apex Pro TKL Gen 3",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "SteelSeries",
+        "model": "Apex Pro TKL (2023)",
+        "tell": "Gen 3 moves the OLED screen slightly and uses a matte top plate"
+      }
+    ]
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Apex Pro Mini",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Apex 3 TKL",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Wooting",
+    "model": "60HE",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Wooting",
+        "model": "60HE+",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Wooting",
+    "model": "60HE+",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Wooting",
+        "model": "60HE",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Wooting",
+    "model": "80HE",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Air75 V2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "NuPhy",
+        "model": "Air75",
+        "tell": "V2 adds a light bar strip and slightly taller feet underneath"
+      }
+    ]
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Air75",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "NuPhy",
+        "model": "Air75 V2",
+        "tell": "V2 adds a light bar strip and slightly taller feet underneath"
+      }
+    ]
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Air60 V2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Air96 V2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Halo75 V2",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "NuPhy",
+    "model": "Field75 HE",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Lofree",
+    "model": "Flow",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Lofree",
+    "model": "Flow Lite",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HHKB",
+    "model": "Professional Hybrid Type-S",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "HHKB",
+        "model": "Professional Hybrid",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "HHKB",
+        "model": "Professional Classic",
+        "tell": "Classic lacks the raised battery bump along the rear edge"
+      }
+    ]
+  },
+  {
+    "maker": "HHKB",
+    "model": "Professional Hybrid",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "HHKB",
+        "model": "Professional Hybrid Type-S",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "HHKB",
+        "model": "Professional Classic",
+        "tell": "Classic lacks the raised battery bump along the rear edge"
+      }
+    ]
+  },
+  {
+    "maker": "HHKB",
+    "model": "Professional Classic",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "HHKB",
+        "model": "Professional Hybrid Type-S",
+        "tell": "Classic lacks the raised battery bump along the rear edge"
+      },
+      {
+        "maker": "HHKB",
+        "model": "Professional Hybrid",
+        "tell": "Classic lacks the raised battery bump along the rear edge"
+      }
+    ]
+  },
+  {
+    "maker": "HHKB",
+    "model": "Studio",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Realforce",
+    "model": "R3S",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Leopold",
+    "model": "FC660M",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Leopold",
+    "model": "FC750R",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Ducky",
+    "model": "One 3 Mini",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Ducky",
+    "model": "One 3 TKL",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Glorious",
+    "model": "GMMK Pro",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Glorious",
+    "model": "GMMK 3",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "HyperX",
+    "model": "Alloy Origins Core",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "HyperX",
+    "model": "Alloy Origins 65",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Azoth",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Falchion RX Low Profile",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Drop",
+    "model": "CTRL",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Drop",
+        "model": "CTRL V2",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Drop",
+    "model": "CTRL V2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Drop",
+        "model": "CTRL",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Drop",
+    "model": "ALT",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Akko",
+    "model": "5075B Plus",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Epomaker",
+    "model": "TH80 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Aula",
+    "model": "F75",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Rainy",
+    "model": "Rainy 75",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Kinesis",
+    "model": "Advantage360",
+    "year": 2022,
+    "twins": []
+  },
+  {
+    "maker": "ZSA",
+    "model": "Moonlander Mark I",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "ZSA",
+    "model": "Voyager",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Sculpt Ergonomic Keyboard",
+    "year": 2013,
+    "twins": []
+  },
+  {
+    "maker": "IBM",
+    "model": "Model M",
+    "year": 1984,
+    "twins": [
+      {
+        "maker": "Unicomp",
+        "model": "New Model M",
+        "tell": "Unicomp uses a modern badge and optional Windows keys on the same shell"
+      }
+    ]
+  },
+  {
+    "maker": "Unicomp",
+    "model": "New Model M",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "IBM",
+        "model": "Model M",
+        "tell": "Unicomp uses a modern badge and optional Windows keys on the same shell"
+      }
+    ]
+  },
+  {
+    "maker": "8BitDo",
+    "model": "Retro Mechanical Keyboard",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Das Keyboard",
+    "model": "4 Professional",
+    "year": 2014,
+    "twins": null
+  },
+  {
+    "maker": "Filco",
+    "model": "Majestouch 2",
+    "year": 2011,
+    "twins": null
+  }
+]

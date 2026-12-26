@@ -1,0 +1,313 @@
+[
+  { "maker": "Apple", "model": "iPad (7th generation)", "year": 2019, "twins": [
+    { "maker": "Apple", "model": "iPad (8th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad (9th generation)", "tell": "9th gen has a black bezel on silver models and True Tone center camera" }
+  ]},
+  { "maker": "Apple", "model": "iPad (8th generation)", "year": 2020, "twins": [
+    { "maker": "Apple", "model": "iPad (7th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad (9th generation)", "tell": "9th gen has a black bezel on silver models and True Tone center camera" }
+  ]},
+  { "maker": "Apple", "model": "iPad (9th generation)", "year": 2021, "twins": [
+    { "maker": "Apple", "model": "iPad (7th generation)", "tell": "9th gen has a black bezel on silver models and a larger front camera" },
+    { "maker": "Apple", "model": "iPad (8th generation)", "tell": "9th gen has a black bezel on silver models and a larger front camera" }
+  ]},
+  { "maker": "Apple", "model": "iPad (10th generation)", "year": 2022, "twins": [
+    { "maker": "Apple", "model": "iPad (A16)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Air (4th generation)", "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip" },
+    { "maker": "Apple", "model": "iPad Air (5th generation)", "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip" }
+  ]},
+  { "maker": "Apple", "model": "iPad (A16)", "year": 2025, "twins": [
+    { "maker": "Apple", "model": "iPad (10th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad mini (5th generation)", "year": 2019, "twins": [
+    { "maker": "Apple", "model": "iPad mini (4th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad mini (4th generation)", "year": 2015, "twins": [
+    { "maker": "Apple", "model": "iPad mini (5th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad mini (6th generation)", "year": 2021, "twins": [
+    { "maker": "Apple", "model": "iPad mini (A17 Pro)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad mini (A17 Pro)", "year": 2024, "twins": [
+    { "maker": "Apple", "model": "iPad mini (6th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air (3rd generation)", "year": 2019, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 10.5-inch", "tell": "Pro 10.5 has quad speakers and a rear camera bump; Air 3 has two speakers" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air (4th generation)", "year": 2020, "twins": [
+    { "maker": "Apple", "model": "iPad Air (5th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad (10th generation)", "tell": "Air has a magnetic Apple Pencil strip on the side and portrait front camera" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air (5th generation)", "year": 2022, "twins": [
+    { "maker": "Apple", "model": "iPad Air (4th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad (10th generation)", "tell": "Air has a magnetic Apple Pencil strip on the side and portrait front camera" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air 11-inch (M2)", "year": 2024, "twins": [
+    { "maker": "Apple", "model": "iPad Air 11-inch (M3)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Air 13-inch (M2)", "tell": "Same design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air 11-inch (M3)", "year": 2025, "twins": [
+    { "maker": "Apple", "model": "iPad Air 11-inch (M2)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Air 13-inch (M3)", "tell": "Same design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air 13-inch (M2)", "year": 2024, "twins": [
+    { "maker": "Apple", "model": "iPad Air 13-inch (M3)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Air 11-inch (M2)", "tell": "Same design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Air 13-inch (M3)", "year": 2025, "twins": [
+    { "maker": "Apple", "model": "iPad Air 13-inch (M2)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Air 11-inch (M3)", "tell": "Same design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 11-inch (1st generation)", "year": 2018, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (3rd generation)", "tell": "Same single-camera design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 12.9-inch (3rd generation)", "year": 2018, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 11-inch (1st generation)", "tell": "Same single-camera design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 11-inch (2nd generation)", "year": 2020, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 11-inch (3rd generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 11-inch (4th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 11-inch (3rd generation)", "year": 2021, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 11-inch (2nd generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 11-inch (4th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 11-inch (4th generation)", "year": 2022, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 11-inch (2nd generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 11-inch (3rd generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 11-inch (M4)", "year": 2024, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 13-inch (M4)", "tell": "Same thin design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 12.9-inch (4th generation)", "year": 2020, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (5th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (6th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 12.9-inch (5th generation)", "year": 2021, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (4th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (6th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 12.9-inch (6th generation)", "year": 2022, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (4th generation)", "tell": "nothing visible" },
+    { "maker": "Apple", "model": "iPad Pro 12.9-inch (5th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 13-inch (M4)", "year": 2024, "twins": [
+    { "maker": "Apple", "model": "iPad Pro 11-inch (M4)", "tell": "Same thin design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Apple", "model": "iPad (6th generation)", "year": 2018, "twins": [
+    { "maker": "Apple", "model": "iPad (5th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Apple", "model": "iPad (5th generation)", "year": 2017, "twins": [
+    { "maker": "Apple", "model": "iPad (6th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2020)", "year": 2020, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2022)", "tell": "nothing visible" },
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2024)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2022)", "year": 2022, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2020)", "tell": "nothing visible" },
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2024)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2024)", "year": 2024, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2020)", "tell": "nothing visible" },
+    { "maker": "Samsung", "model": "Galaxy Tab S6 Lite (2022)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S7", "year": 2020, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S8", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S7+", "year": 2020, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S8+", "tell": "nothing visible" },
+    { "maker": "Samsung", "model": "Galaxy Tab S7 FE", "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S7 FE", "year": 2021, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S7+", "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S8", "year": 2022, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S7", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S8+", "year": 2022, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S7+", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S8 Ultra", "year": 2022, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9 Ultra", "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S9", "year": 2023, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9+", "tell": "S9+ has two rear camera lenses; S9 has one" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S9+", "year": 2023, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9", "tell": "S9+ has two rear camera lenses; S9 has one" },
+    { "maker": "Samsung", "model": "Galaxy Tab S10+", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S9 Ultra", "year": 2023, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S8 Ultra", "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip" },
+    { "maker": "Samsung", "model": "Galaxy Tab S10 Ultra", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S9 FE", "year": 2023, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9 FE+", "tell": "FE+ has two rear camera lenses; FE has one" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S9 FE+", "year": 2023, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9 FE", "tell": "FE+ has two rear camera lenses; FE has one" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S10+", "year": 2024, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9+", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab S10 Ultra", "year": 2024, "twins": [
+    { "maker": "Samsung", "model": "Galaxy Tab S9 Ultra", "tell": "nothing visible" }
+  ]},
+  { "maker": "Samsung", "model": "Galaxy Tab A7", "year": 2020, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab A7 Lite", "year": 2021, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab A8", "year": 2022, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab A9+", "year": 2023, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab A9", "year": 2023, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab Active 4 Pro", "year": 2022, "twins": null },
+  { "maker": "Samsung", "model": "Galaxy Tab Active 5", "year": 2024, "twins": null },
+  { "maker": "Microsoft", "model": "Surface Pro 7", "year": 2019, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 7+", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 7+", "year": 2021, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 7", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 8", "year": 2021, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 9", "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge" },
+    { "maker": "Microsoft", "model": "Surface Pro X", "tell": "Pro X is thinner with a rounder matte edge and no cooling vents" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 9", "year": 2022, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 8", "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge" },
+    { "maker": "Microsoft", "model": "Surface Pro 10", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Pro 11th Edition", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 10", "year": 2024, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 9", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Pro 11th Edition", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 11th Edition", "year": 2024, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 9", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Pro 10", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Go 2", "year": 2020, "twins": [
+    { "maker": "Microsoft", "model": "Surface Go 3", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Go 4", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Go 3", "year": 2021, "twins": [
+    { "maker": "Microsoft", "model": "Surface Go 2", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Go 4", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Go 4", "year": 2023, "twins": [
+    { "maker": "Microsoft", "model": "Surface Go 2", "tell": "nothing visible" },
+    { "maker": "Microsoft", "model": "Surface Go 3", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro X", "year": 2019, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 8", "tell": "Pro X is thinner with a rounder matte edge and no cooling vents" }
+  ]},
+  { "maker": "Amazon", "model": "Fire HD 8 (2020)", "year": 2020, "twins": [
+    { "maker": "Amazon", "model": "Fire HD 8 (2022)", "tell": "nothing visible" },
+    { "maker": "Amazon", "model": "Fire HD 8 (2024)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Fire HD 8 (2022)", "year": 2022, "twins": [
+    { "maker": "Amazon", "model": "Fire HD 8 (2020)", "tell": "nothing visible" },
+    { "maker": "Amazon", "model": "Fire HD 8 (2024)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Fire HD 8 (2024)", "year": 2024, "twins": [
+    { "maker": "Amazon", "model": "Fire HD 8 (2020)", "tell": "nothing visible" },
+    { "maker": "Amazon", "model": "Fire HD 8 (2022)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Fire HD 10 (2021)", "year": 2021, "twins": [
+    { "maker": "Amazon", "model": "Fire HD 10 (2023)", "tell": "2023 model has a cleaner rounded aluminum-look frame and slimmer bezels" }
+  ]},
+  { "maker": "Amazon", "model": "Fire HD 10 (2023)", "year": 2023, "twins": [
+    { "maker": "Amazon", "model": "Fire HD 10 (2021)", "tell": "2023 model has a cleaner rounded frame and slimmer bezels" }
+  ]},
+  { "maker": "Amazon", "model": "Fire Max 11", "year": 2023, "twins": null },
+  { "maker": "Amazon", "model": "Fire 7 (2022)", "year": 2022, "twins": null },
+  { "maker": "Google", "model": "Pixel Tablet", "year": 2023, "twins": null },
+  { "maker": "OnePlus", "model": "OnePlus Pad", "year": 2023, "twins": [
+    { "maker": "OnePlus", "model": "OnePlus Pad 2", "tell": "Pad 2 is slightly larger and comes in Nimbus Gray instead of Halo Green" }
+  ]},
+  { "maker": "OnePlus", "model": "OnePlus Pad 2", "year": 2024, "twins": [
+    { "maker": "OnePlus", "model": "OnePlus Pad", "tell": "Pad 2 is slightly larger and comes in Nimbus Gray instead of Halo Green" }
+  ]},
+  { "maker": "Lenovo", "model": "Tab P11 (2nd Gen)", "year": 2022, "twins": null },
+  { "maker": "Lenovo", "model": "Tab P11 Pro (2nd Gen)", "year": 2022, "twins": null },
+  { "maker": "Lenovo", "model": "Tab P12", "year": 2023, "twins": null },
+  { "maker": "Lenovo", "model": "Tab M9", "year": 2023, "twins": null },
+  { "maker": "Lenovo", "model": "Tab M10 Plus (3rd Gen)", "year": 2022, "twins": null },
+  { "maker": "Lenovo", "model": "Tab M11", "year": 2024, "twins": null },
+  { "maker": "Lenovo", "model": "Tab Extreme", "year": 2023, "twins": null },
+  { "maker": "Lenovo", "model": "Yoga Tab 11", "year": 2021, "twins": [
+    { "maker": "Lenovo", "model": "Yoga Tab 13", "tell": "Same kickstand cylinder design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Lenovo", "model": "Yoga Tab 13", "year": 2021, "twins": [
+    { "maker": "Lenovo", "model": "Yoga Tab 11", "tell": "Same kickstand cylinder design; size difference is hard to judge in one photo" }
+  ]},
+  { "maker": "Lenovo", "model": "Legion Tab (Gen 3)", "year": 2025, "twins": null },
+  { "maker": "Amazon", "model": "Kindle (11th generation, 2022)", "year": 2022, "twins": [
+    { "maker": "Amazon", "model": "Kindle (11th generation, 2024)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle (11th generation, 2024)", "year": 2024, "twins": [
+    { "maker": "Amazon", "model": "Kindle (11th generation, 2022)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Paperwhite (11th generation)", "year": 2021, "twins": [
+    { "maker": "Amazon", "model": "Kindle Paperwhite (12th generation)", "tell": "12th gen has a slightly larger screen and slimmer bezels" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Paperwhite (12th generation)", "year": 2024, "twins": [
+    { "maker": "Amazon", "model": "Kindle Paperwhite (11th generation)", "tell": "12th gen has a slightly larger screen and slimmer bezels" },
+    { "maker": "Amazon", "model": "Kindle Colorsoft", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Scribe (2022)", "year": 2022, "twins": [
+    { "maker": "Amazon", "model": "Kindle Scribe (2024)", "tell": "2024 model has white screen borders" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Scribe (2024)", "year": 2024, "twins": [
+    { "maker": "Amazon", "model": "Kindle Scribe (2022)", "tell": "2024 model has white screen borders" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Colorsoft", "year": 2024, "twins": [
+    { "maker": "Amazon", "model": "Kindle Paperwhite (12th generation)", "tell": "nothing visible" }
+  ]},
+  { "maker": "Amazon", "model": "Kindle Oasis (10th generation)", "year": 2019, "twins": null },
+  { "maker": "reMarkable", "model": "reMarkable 2", "year": 2020, "twins": [
+    { "maker": "reMarkable", "model": "reMarkable Paper Pro", "tell": "Paper Pro is larger with a warmer screen and frontlight" }
+  ]},
+  { "maker": "reMarkable", "model": "reMarkable Paper Pro", "year": 2024, "twins": [
+    { "maker": "reMarkable", "model": "reMarkable 2", "tell": "Paper Pro is larger with a warmer screen and frontlight" }
+  ]},
+  { "maker": "Kobo", "model": "Libra Colour", "year": 2024, "twins": [
+    { "maker": "Kobo", "model": "Libra 2", "tell": "nothing visible" }
+  ]},
+  { "maker": "Kobo", "model": "Libra 2", "year": 2021, "twins": [
+    { "maker": "Kobo", "model": "Libra Colour", "tell": "nothing visible" }
+  ]},
+  { "maker": "Kobo", "model": "Clara BW", "year": 2024, "twins": [
+    { "maker": "Kobo", "model": "Clara Colour", "tell": "nothing visible" }
+  ]},
+  { "maker": "Kobo", "model": "Clara Colour", "year": 2024, "twins": [
+    { "maker": "Kobo", "model": "Clara BW", "tell": "nothing visible" }
+  ]},
+  { "maker": "Kobo", "model": "Sage", "year": 2021, "twins": null },
+  { "maker": "Kobo", "model": "Elipsa 2E", "year": 2023, "twins": null },
+  { "maker": "Boox", "model": "Note Air3 C", "year": 2023, "twins": [
+    { "maker": "Boox", "model": "Note Air4 C", "tell": "nothing visible" }
+  ]},
+  { "maker": "Boox", "model": "Note Air4 C", "year": 2024, "twins": [
+    { "maker": "Boox", "model": "Note Air3 C", "tell": "nothing visible" }
+  ]},
+  { "maker": "Boox", "model": "Palma", "year": 2023, "twins": [
+    { "maker": "Boox", "model": "Palma 2", "tell": "Palma 2 has a fingerprint reader built into the power button" }
+  ]},
+  { "maker": "Boox", "model": "Palma 2", "year": 2024, "twins": [
+    { "maker": "Boox", "model": "Palma", "tell": "Palma 2 has a fingerprint reader built into the power button" }
+  ]},
+  { "maker": "Wacom", "model": "One 13 Touch", "year": 2023, "twins": null },
+  { "maker": "Wacom", "model": "Cintiq 16", "year": 2019, "twins": null },
+  { "maker": "Wacom", "model": "Movink 13", "year": 2024, "twins": null },
+  { "maker": "TCL", "model": "NXTPAPER 11", "year": 2023, "twins": null },
+  { "maker": "TCL", "model": "Tab 10 Gen 2", "year": 2023, "twins": null },
+  { "maker": "Apple", "model": "iPad Pro 10.5-inch", "year": 2017, "twins": [
+    { "maker": "Apple", "model": "iPad Air (3rd generation)", "tell": "Pro 10.5 has quad speakers and a rear camera bump; Air 3 has two speakers" }
+  ]},
+  { "maker": "Apple", "model": "iPad Pro 9.7-inch", "year": 2016, "twins": null },
+  { "maker": "Microsoft", "model": "Surface Pro 6", "year": 2018, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 5", "tell": "nothing visible" }
+  ]},
+  { "maker": "Microsoft", "model": "Surface Pro 5", "year": 2017, "twins": [
+    { "maker": "Microsoft", "model": "Surface Pro 6", "tell": "nothing visible" }
+  ]}
+]

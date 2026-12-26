@@ -1,0 +1,1058 @@
+[
+  {
+    "maker": "Nintendo",
+    "model": "Switch",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Switch (OLED model)",
+        "tell": "OLED has slimmer screen bezels, a wide rear kickstand and glossy dock edges"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Switch (OLED model)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Switch",
+        "tell": "OLED has slimmer screen bezels, a wide rear kickstand and glossy dock edges"
+      },
+      {
+        "maker": "Nintendo",
+        "model": "Switch 2",
+        "tell": "Switch 2 is larger with matte black curved Joy-Cons and accent rings"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Switch Lite",
+    "year": 2019,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Switch 2",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Switch (OLED model)",
+        "tell": "Switch 2 is larger with matte black curved Joy-Cons and accent rings"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Wii U",
+    "year": 2012,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Wii",
+    "year": 2006,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Wii Family Edition",
+        "tell": "Family Edition rotates the Wii logo sideways and drops GameCube ports"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Wii Family Edition",
+    "year": 2011,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Wii",
+        "tell": "Family Edition rotates the Wii logo sideways and drops GameCube ports"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Wii Mini",
+    "year": 2013,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "GameCube",
+    "year": 2001,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo 64",
+    "year": 1996,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Super Nintendo Entertainment System",
+    "year": 1991,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Super NES Classic Edition",
+        "tell": "Same boxy look; Classic is much smaller with front flap hiding controller ports"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Super NES Classic Edition",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Super Nintendo Entertainment System",
+        "tell": "Same boxy look; Classic is much smaller with front flap hiding controller ports"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "New-Style Super NES",
+    "year": 1997,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo Entertainment System",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "NES Classic Edition",
+        "tell": "Same gray box; Classic is palm-sized with fixed decorative flap"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "NES Classic Edition",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo Entertainment System",
+        "tell": "Same gray box; Classic is palm-sized with fixed decorative flap"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "NES-101",
+    "year": 1993,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy",
+    "year": 1989,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy Pocket",
+    "year": 1996,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Game Boy Color",
+        "tell": "Color has a thicker curved lower back and 'COLOR' badge under the screen"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy Color",
+    "year": 1998,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Game Boy Pocket",
+        "tell": "Color has a thicker curved lower back and 'COLOR' badge under the screen"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy Advance",
+    "year": 2001,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy Advance SP",
+    "year": 2003,
+    "twins": [
+      {
+        "maker": "Anbernic",
+        "model": "RG35XX SP",
+        "tell": "RG35XX SP adds extra X/Y buttons and matte dual-SD slots on the shell"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game Boy Micro",
+    "year": 2005,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo DS",
+    "year": 2004,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo DS Lite",
+    "year": 2006,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo DSi",
+        "tell": "DSi is matte with a camera lens inside the hinge and on the outer lid"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo DSi",
+    "year": 2009,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo DS Lite",
+        "tell": "DSi is matte with a camera lens inside the hinge and on the outer lid"
+      },
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo DSi XL",
+        "tell": "Same matte layout; XL has glossy lid finish and is noticeably wider"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo DSi XL",
+    "year": 2010,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo DSi",
+        "tell": "Same matte layout; XL has glossy lid finish and is noticeably wider"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo 3DS",
+    "year": 2011,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo 3DS XL",
+    "year": 2012,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "New Nintendo 3DS XL",
+        "tell": "New 3DS XL adds a small C-stick nub above the ABXY buttons"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "New Nintendo 3DS",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "New Nintendo 3DS XL",
+        "tell": "New 3DS XL is glossy and larger; New 3DS has colored ABXY buttons"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "New Nintendo 3DS XL",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Nintendo 3DS XL",
+        "tell": "New 3DS XL adds a small C-stick nub above the ABXY buttons"
+      },
+      {
+        "maker": "Nintendo",
+        "model": "New Nintendo 3DS",
+        "tell": "New 3DS XL is glossy and larger; New 3DS has colored ABXY buttons"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Nintendo 2DS",
+    "year": 2013,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "New Nintendo 2DS XL",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Virtual Boy",
+    "year": 1995,
+    "twins": []
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game & Watch: Super Mario Bros.",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Game & Watch: The Legend of Zelda",
+        "tell": "Zelda version is green with a gold faceplate; Mario is red and gold"
+      }
+    ]
+  },
+  {
+    "maker": "Nintendo",
+    "model": "Game & Watch: The Legend of Zelda",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Game & Watch: Super Mario Bros.",
+        "tell": "Zelda version is green with a gold faceplate; Mario is red and gold"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 5",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Digital Edition",
+        "tell": "Digital Edition has symmetrical flat sides with no disc slot bulge"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Slim",
+        "tell": "Slim splits each white side panel into two pieces with a black seam"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 5 Digital Edition",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5",
+        "tell": "Digital Edition has symmetrical flat sides with no disc slot bulge"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Slim Digital Edition",
+        "tell": "Slim splits each white side panel into two pieces with a black seam"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 5 Slim",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5",
+        "tell": "Slim splits each white side panel into two pieces with a black seam"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Slim Digital Edition",
+        "tell": "Digital Edition has no disc slot bulge on the lower side panel"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Pro",
+        "tell": "PS5 Pro adds three black finned stripes across each white side panel"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 5 Slim Digital Edition",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Digital Edition",
+        "tell": "Slim splits each white side panel into two pieces with a black seam"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Slim",
+        "tell": "Digital Edition has no disc slot bulge on the lower side panel"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 5 Pro",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 5 Slim",
+        "tell": "PS5 Pro adds three black finned stripes across each white side panel"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation Portal",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 4",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 4 Pro",
+        "tell": "PS4 Pro is a taller three-layer sandwich instead of two layers"
+      },
+      {
+        "maker": "Sony",
+        "model": "PlayStation 4 Slim",
+        "tell": "PS4 Slim has rounded matte corners instead of sharp angled edges"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 4 Slim",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 4",
+        "tell": "PS4 Slim has rounded matte corners instead of sharp angled edges"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 4 Pro",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation 4",
+        "tell": "PS4 Pro is a taller three-layer sandwich instead of two layers"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 3",
+    "year": 2006,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 3 Slim",
+    "year": 2009,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 3 Super Slim",
+    "year": 2012,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 2",
+    "year": 2000,
+    "twins": []
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation 2 Slim",
+    "year": 2004,
+    "twins": []
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation",
+    "year": 1995,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation Classic",
+        "tell": "Classic is palm-sized with fixed decorative memory card slots"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PSone",
+    "year": 2000,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation Classic",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation",
+        "tell": "Classic is palm-sized with fixed decorative memory card slots"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PSP-1000",
+    "year": 2005,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PSP-2000",
+        "tell": "2000 moves speakers to the front face above the screen and is slimmer"
+      },
+      {
+        "maker": "Sony",
+        "model": "PSP-3000",
+        "tell": "3000 has oval Home/Start/Select buttons and a thinner UMD ring on back"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PSP-2000",
+    "year": 2007,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PSP-1000",
+        "tell": "2000 moves speakers to the front face above the screen and is slimmer"
+      },
+      {
+        "maker": "Sony",
+        "model": "PSP-3000",
+        "tell": "3000 has oval bottom buttons, a mic hole and a thinner rear UMD ring"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PSP-3000",
+    "year": 2008,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PSP-1000",
+        "tell": "3000 has oval Home/Start/Select buttons and a thinner UMD ring on back"
+      },
+      {
+        "maker": "Sony",
+        "model": "PSP-2000",
+        "tell": "3000 has oval bottom buttons, a mic hole and a thinner rear UMD ring"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PSP Go",
+    "year": 2009,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation Vita 1000",
+    "year": 2012,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation Vita 2000",
+        "tell": "2000 has rounder oval Start/Select buttons and a matte rear panel"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation Vita 2000",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "PlayStation Vita 1000",
+        "tell": "2000 has rounder oval Start/Select buttons and a matte rear panel"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox Series X",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox Series S",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox One",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One X",
+        "tell": "One X is smaller and flatter with a recessed wrap-around seam"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox One S",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One S All-Digital Edition",
+        "tell": "All-Digital has no disc slot on the front left face"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox One S All-Digital Edition",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One S",
+        "tell": "All-Digital has no disc slot on the front left face"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox One X",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One",
+        "tell": "One X is smaller and flatter with a recessed wrap-around seam"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox 360",
+    "year": 2005,
+    "twins": null
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox 360 S",
+    "year": 2010,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox 360 E",
+        "tell": "360 E is boxier with flat matte and glossy panels like an Xbox One"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox 360 E",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Microsoft",
+        "model": "Xbox 360 S",
+        "tell": "360 E is boxier with flat matte and glossy panels like an Xbox One"
+      }
+    ]
+  },
+  {
+    "maker": "Microsoft",
+    "model": "Xbox",
+    "year": 2001,
+    "twins": null
+  },
+  {
+    "maker": "Valve",
+    "model": "Steam Deck",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Valve",
+        "model": "Steam Deck OLED",
+        "tell": "OLED has narrower screen bezels and an orange power button on top"
+      }
+    ]
+  },
+  {
+    "maker": "Valve",
+    "model": "Steam Deck OLED",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Valve",
+        "model": "Steam Deck",
+        "tell": "OLED has narrower screen bezels and an orange power button on top"
+      }
+    ]
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Ally",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Asus",
+        "model": "ROG Ally X",
+        "tell": "Ally X is black with deeper grips and a second USB-C port on top"
+      }
+    ]
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Ally X",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Asus",
+        "model": "ROG Ally",
+        "tell": "Ally X is black with deeper grips and a second USB-C port on top"
+      }
+    ]
+  },
+  {
+    "maker": "Lenovo",
+    "model": "Legion Go",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "MSI",
+    "model": "Claw A1M",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Razer",
+    "model": "Edge",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G Cloud",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Meta",
+    "model": "Quest 2",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Meta",
+    "model": "Quest 3",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Meta",
+        "model": "Quest 3S",
+        "tell": "Quest 3 has three vertical pill camera strips; 3S uses two triangle clusters"
+      }
+    ]
+  },
+  {
+    "maker": "Meta",
+    "model": "Quest 3S",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Meta",
+        "model": "Quest 3",
+        "tell": "Quest 3 has three vertical pill camera strips; 3S uses two triangle clusters"
+      }
+    ]
+  },
+  {
+    "maker": "Meta",
+    "model": "Quest Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation VR2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "PlayStation VR",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Sega",
+    "model": "Genesis (Model 1)",
+    "year": 1989,
+    "twins": [
+      {
+        "maker": "Sega",
+        "model": "Genesis Mini",
+        "tell": "Mini is palm-sized with no functioning cartridge slot"
+      }
+    ]
+  },
+  {
+    "maker": "Sega",
+    "model": "Genesis (Model 2)",
+    "year": 1993,
+    "twins": [
+      {
+        "maker": "Sega",
+        "model": "Genesis Mini 2",
+        "tell": "Mini 2 is palm-sized with no functioning cartridge slot"
+      }
+    ]
+  },
+  {
+    "maker": "Sega",
+    "model": "Genesis Mini",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Sega",
+        "model": "Genesis (Model 1)",
+        "tell": "Mini is palm-sized with no functioning cartridge slot"
+      }
+    ]
+  },
+  {
+    "maker": "Sega",
+    "model": "Genesis Mini 2",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Sega",
+        "model": "Genesis (Model 2)",
+        "tell": "Mini 2 is palm-sized with no functioning cartridge slot"
+      }
+    ]
+  },
+  {
+    "maker": "Sega",
+    "model": "Saturn",
+    "year": 1995,
+    "twins": null
+  },
+  {
+    "maker": "Sega",
+    "model": "Dreamcast",
+    "year": 1999,
+    "twins": []
+  },
+  {
+    "maker": "Sega",
+    "model": "Game Gear",
+    "year": 1991,
+    "twins": []
+  },
+  {
+    "maker": "Atari",
+    "model": "2600",
+    "year": 1977,
+    "twins": [
+      {
+        "maker": "Atari",
+        "model": "2600+",
+        "tell": "2600+ is slightly smaller with a lit red Atari logo on the front"
+      }
+    ]
+  },
+  {
+    "maker": "Atari",
+    "model": "2600+",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Atari",
+        "model": "2600",
+        "tell": "2600+ is slightly smaller with a lit red Atari logo on the front"
+      }
+    ]
+  },
+  {
+    "maker": "Atari",
+    "model": "7800+",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Atari",
+    "model": "VCS (2021)",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Analogue",
+    "model": "Pocket",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Analogue",
+    "model": "Super Nt",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Analogue",
+    "model": "Mega Sg",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Analogue",
+    "model": "Duo",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Panic",
+    "model": "Playdate",
+    "year": 2022,
+    "twins": []
+  },
+  {
+    "maker": "Retroid",
+    "model": "Pocket 4 Pro",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Retroid",
+    "model": "Pocket 5",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Anbernic",
+    "model": "RG35XX",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Anbernic",
+        "model": "RG35XX Plus",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Anbernic",
+    "model": "RG35XX Plus",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Anbernic",
+        "model": "RG35XX",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Anbernic",
+    "model": "RG35XX SP",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nintendo",
+        "model": "Game Boy Advance SP",
+        "tell": "RG35XX SP adds extra X/Y buttons and matte dual-SD slots on the shell"
+      }
+    ]
+  },
+  {
+    "maker": "Miyoo",
+    "model": "Mini Plus",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "AYN",
+    "model": "Odin 2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "AYN",
+    "model": "Odin 2 Mini",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "NEC",
+    "model": "TurboGrafx-16",
+    "year": 1989,
+    "twins": null
+  },
+  {
+    "maker": "SNK",
+    "model": "Neo Geo AES",
+    "year": 1990,
+    "twins": null
+  },
+  {
+    "maker": "SNK",
+    "model": "Neo Geo Mini",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Nvidia",
+    "model": "Shield TV Pro (2019)",
+    "year": 2019,
+    "twins": null
+  }
+]

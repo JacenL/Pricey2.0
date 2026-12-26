@@ -1,0 +1,1062 @@
+[
+  {
+    "maker": "Apple",
+    "model": "Watch Series 4",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 5",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 6",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 5",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 4",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 6",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 6",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 4",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 5",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch SE (1st generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch SE (2nd generation)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch SE (2nd generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch SE (1st generation)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE 3",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 7",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 8",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 9",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 8",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 7",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 9",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 9",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 7",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 8",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 10",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 11",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Ultra",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra 2",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Ultra 2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra 3",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 4",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Watch 5",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 5",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Watch 4",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 5 Pro",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 6",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Watch 7",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 6 Classic",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch 7",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Watch 6",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Watch Ultra",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Watch",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel Watch 2",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Watch 2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel Watch",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Watch 3",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Garmin",
+    "model": "Fenix 7",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Epix (Gen 2)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Fenix 7 Pro",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Fenix 8",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Fenix 8",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7 Pro",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Epix (Gen 2)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Forerunner 265",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Forerunner 965",
+        "tell": "965 has a titanium bezel ring; 265 has a flush polymer bezel"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Forerunner 965",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Garmin",
+        "model": "Forerunner 265",
+        "tell": "965 has a titanium bezel ring; 265 has a flush polymer bezel"
+      }
+    ]
+  },
+  {
+    "maker": "Garmin",
+    "model": "Forerunner 165",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Garmin",
+    "model": "Venu 3",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Garmin",
+    "model": "Vivoactive 5",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Garmin",
+    "model": "Instinct 2",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Garmin",
+    "model": "Instinct 2X Solar",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Withings",
+    "model": "ScanWatch 2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "F-91W",
+    "year": 1989,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "A158WA",
+        "tell": "F-91W is matte black resin; A158WA is silver-painted resin on steel band"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "A168WA",
+    "year": 1988,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "A158WA",
+        "tell": "A168 has a thicker case and blue/red 'ELECTROLUMINESCENCE' text"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "A158WA",
+    "year": 1989,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "A168WA",
+        "tell": "A168 has a thicker case and blue/red 'ELECTROLUMINESCENCE' text"
+      },
+      {
+        "maker": "Casio",
+        "model": "F-91W",
+        "tell": "F-91W is matte black resin; A158WA is silver-painted resin on steel band"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "AE-1200WH",
+    "year": 2012,
+    "twins": []
+  },
+  {
+    "maker": "Casio",
+    "model": "CA-53W",
+    "year": 1988,
+    "twins": []
+  },
+  {
+    "maker": "Casio",
+    "model": "MDV-106 Duro",
+    "year": 2011,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock DW-5600E",
+    "year": 1996,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "G-Shock GW-M5610U",
+        "tell": "GW-M5610U has a thin red line framing the digital display"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GW-M5610U",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "G-Shock DW-5600E",
+        "tell": "GW-M5610U has a thin red line framing the digital display"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GA-2100",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "G-Shock GA-B2100",
+        "tell": "GA-B2100 adds a small Bluetooth indicator dial around the 9 o'clock mark"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GA-B2100",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Casio",
+        "model": "G-Shock GA-2100",
+        "tell": "GA-B2100 adds a small Bluetooth indicator dial around the 9 o'clock mark"
+      }
+    ]
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GM-2100",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GA-100",
+    "year": 2010,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GW-6900",
+    "year": 2009,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock GMW-B5000",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Casio",
+    "model": "G-Shock Rangeman GW-9400",
+    "year": 2013,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "SKX007",
+    "year": 1996,
+    "twins": [
+      {
+        "maker": "Seiko",
+        "model": "5 Sports SRPD55",
+        "tell": "SRPD55 uses the Seiko 5 shield logo and push-pull crown without SCUBA text"
+      }
+    ]
+  },
+  {
+    "maker": "Seiko",
+    "model": "5 Sports SRPD55",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Seiko",
+        "model": "SKX007",
+        "tell": "SRPD55 uses the Seiko 5 shield logo and push-pull crown without SCUBA text"
+      }
+    ]
+  },
+  {
+    "maker": "Seiko",
+    "model": "5 Sports GMT SSK001",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "Prospex Alpinist SPB121",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "Prospex Turtle SRPE93",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "Prospex Speedtimer SSC813",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "Prospex SPB143",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Seiko",
+    "model": "Presage Cocktail Time SRPB43",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Grand Seiko",
+    "model": "Snowflake SBGA211",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Grand Seiko",
+    "model": "White Birch SLGH005",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Grand Seiko",
+    "model": "Shunbun SBGA413",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Citizen",
+    "model": "Promaster Dive BN0150",
+    "year": 2014,
+    "twins": null
+  },
+  {
+    "maker": "Citizen",
+    "model": "Tsuyosa Automatic",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Citizen",
+    "model": "Zenshin Super Titanium",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Orient",
+    "model": "Bambino Version 2",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Orient",
+    "model": "Kamasu",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Timex",
+    "model": "Weekender",
+    "year": 2011,
+    "twins": null
+  },
+  {
+    "maker": "Timex",
+    "model": "Q Timex Reissue",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Timex",
+    "model": "Marlin Hand-Wound",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Timex",
+    "model": "Expedition Scout",
+    "year": 2013,
+    "twins": null
+  },
+  {
+    "maker": "Tissot",
+    "model": "PRX Quartz",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Tissot",
+        "model": "PRX Powermatic 80",
+        "tell": "Powermatic 80 has a waffle-textured dial; Quartz dial is smooth sunburst"
+      }
+    ]
+  },
+  {
+    "maker": "Tissot",
+    "model": "PRX Powermatic 80",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Tissot",
+        "model": "PRX Quartz",
+        "tell": "Powermatic 80 has a waffle-textured dial; Quartz dial is smooth sunburst"
+      }
+    ]
+  },
+  {
+    "maker": "Tissot",
+    "model": "Gentleman Powermatic 80",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Tissot",
+    "model": "Seastar 1000 Powermatic 80",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Hamilton",
+    "model": "Khaki Field Mechanical",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Hamilton",
+    "model": "Khaki Field Automatic",
+    "year": 2005,
+    "twins": null
+  },
+  {
+    "maker": "Hamilton",
+    "model": "Khaki Field Murph",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Hamilton",
+    "model": "Ventura Quartz",
+    "year": 1988,
+    "twins": []
+  },
+  {
+    "maker": "Swatch",
+    "model": "Omega x Swatch MoonSwatch",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Swatch",
+    "model": "Blancpain x Swatch Scuba Fifty Fathoms",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Submariner Date",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Submariner",
+        "tell": "Submariner Date adds a magnifying Cyclops lens over the date window at 3"
+      },
+      {
+        "maker": "Rolex",
+        "model": "Explorer II",
+        "tell": "Explorer II has a fixed steel 24-hour bezel and orange GMT hand"
+      },
+      {
+        "maker": "Rolex",
+        "model": "GMT-Master II",
+        "tell": "GMT-Master II has a 24-hour bezel and fourth GMT hand"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Submariner",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Submariner Date",
+        "tell": "Submariner Date adds a magnifying Cyclops lens over the date window at 3"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "GMT-Master II",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Submariner Date",
+        "tell": "GMT-Master II has a 24-hour bezel and fourth GMT hand"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Cosmograph Daytona",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Datejust 41",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Datejust 36",
+        "tell": "Same fluted/smooth case look; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Datejust 36",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Datejust 41",
+        "tell": "Same fluted/smooth case look; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Rolex",
+        "model": "Oyster Perpetual 41",
+        "tell": "Datejust adds a magnifying Cyclops date lens at 3 o'clock"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Explorer",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Explorer II",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Submariner Date",
+        "tell": "Explorer II has a fixed steel 24-hour bezel and orange GMT hand"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Oyster Perpetual 41",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Rolex",
+        "model": "Datejust 36",
+        "tell": "Datejust adds a magnifying Cyclops date lens at 3 o'clock"
+      }
+    ]
+  },
+  {
+    "maker": "Rolex",
+    "model": "Day-Date 40",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Yacht-Master 40",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Air-King",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Rolex",
+    "model": "Sky-Dweller",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Tudor",
+    "model": "Black Bay 58",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Tudor",
+        "model": "Black Bay 54",
+        "tell": "Black Bay 54 drops minute hash marks on bezel except first 15 minutes"
+      }
+    ]
+  },
+  {
+    "maker": "Tudor",
+    "model": "Black Bay 54",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Tudor",
+        "model": "Black Bay 58",
+        "tell": "Black Bay 54 drops minute hash marks on bezel except first 15 minutes"
+      }
+    ]
+  },
+  {
+    "maker": "Tudor",
+    "model": "Black Bay GMT",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Tudor",
+    "model": "Black Bay Chrono",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Tudor",
+    "model": "Pelagos 39",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Omega",
+    "model": "Speedmaster Professional Moonwatch",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Omega",
+    "model": "Seamaster Diver 300M",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Omega",
+    "model": "Seamaster Aqua Terra 150M",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Omega",
+    "model": "Seamaster Planet Ocean 600M",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Cartier",
+    "model": "Tank Must",
+    "year": 2021,
+    "twins": []
+  },
+  {
+    "maker": "Cartier",
+    "model": "Santos de Cartier",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Cartier",
+    "model": "Ballon Bleu de Cartier",
+    "year": 2007,
+    "twins": null
+  },
+  {
+    "maker": "TAG Heuer",
+    "model": "Carrera Chronograph",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "TAG Heuer",
+    "model": "Monaco Calibre 11",
+    "year": 2015,
+    "twins": []
+  },
+  {
+    "maker": "Breitling",
+    "model": "Navitimer B01 Chronograph",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Longines",
+    "model": "Spirit Zulu Time",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Longines",
+    "model": "HydroConquest",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "IWC",
+    "model": "Pilot's Watch Mark XX",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "IWC",
+    "model": "Portugieser Chronograph",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Jaeger-LeCoultre",
+    "model": "Reverso Classic",
+    "year": 2016,
+    "twins": []
+  },
+  {
+    "maker": "Panerai",
+    "model": "Luminor Marina",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Patek Philippe",
+    "model": "Nautilus 5711",
+    "year": 2006,
+    "twins": null
+  },
+  {
+    "maker": "Audemars Piguet",
+    "model": "Royal Oak 15500ST",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Series 11",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Series 10",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch Ultra 3",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra 2",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "Watch SE 3",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "Watch SE (2nd generation)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Fitbit",
+    "model": "Charge 6",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Fitbit",
+    "model": "Inspire 3",
+    "year": 2022,
+    "twins": null
+  }
+]

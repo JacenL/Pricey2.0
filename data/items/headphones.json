@@ -1,0 +1,1067 @@
+[
+  {
+    "maker": "Apple",
+    "model": "AirPods (1st generation)",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods (2nd generation)",
+        "tell": "LED indicator moved outside on wireless case; earbuds look identical"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods (2nd generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods (1st generation)",
+        "tell": "LED indicator moved outside on wireless case; earbuds look identical"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods (3rd generation)",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods 4",
+        "tell": "AirPods 4 case is narrower with a flush hidden pairing button"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods 4",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods (3rd generation)",
+        "tell": "AirPods 4 case is narrower with a flush hidden pairing button"
+      },
+      {
+        "maker": "Apple",
+        "model": "AirPods 4 with Active Noise Cancellation",
+        "tell": "ANC case adds a speaker grille beside the USB-C port"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods 4 with Active Noise Cancellation",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods 4",
+        "tell": "ANC case adds a speaker grille beside the USB-C port"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods Pro (1st generation)",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods Pro (2nd generation)",
+        "tell": "2nd gen case adds a lanyard loop on the side and speaker holes on the bottom"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods Pro (2nd generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods Pro (1st generation)",
+        "tell": "2nd gen case adds a lanyard loop on the side and speaker holes on the bottom"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods Max (Lightning)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods Max (USB-C)",
+        "tell": "USB-C port shape on bottom of right ear cup instead of Lightning"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods Max (USB-C)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "AirPods Max (Lightning)",
+        "tell": "USB-C port shape on bottom of right ear cup instead of Lightning"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Studio3 Wireless",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Studio Pro",
+        "tell": "Studio Pro has USB-C charging and matte earcup branding with less chrome"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Studio Pro",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Studio3 Wireless",
+        "tell": "Studio Pro has USB-C charging and matte earcup branding with less chrome"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Solo3 Wireless",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Solo 4",
+        "tell": "Solo 4 has a USB-C port and matte finish accents instead of micro-USB"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Solo 4",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Solo3 Wireless",
+        "tell": "Solo 4 has a USB-C port and matte finish accents instead of micro-USB"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Solo Buds",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Beats",
+    "model": "Studio Buds",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Studio Buds+",
+        "tell": "Studio Buds+ adds a transparent option and larger acoustic vents on buds"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Studio Buds+",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Studio Buds",
+        "tell": "Studio Buds+ adds a transparent option and larger acoustic vents on buds"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Fit Pro",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Beats",
+    "model": "Powerbeats Pro",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Powerbeats Pro 2",
+        "tell": "Powerbeats Pro 2 has slimmer earhooks and a smaller charging case"
+      }
+    ]
+  },
+  {
+    "maker": "Beats",
+    "model": "Beats Flex",
+    "year": 2020,
+    "twins": []
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-1000XM3",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "WH-1000XM4",
+        "tell": "XM4 has a matte band, smaller hinge gap and a wear sensor inside left cup"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-1000XM4",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "WH-1000XM3",
+        "tell": "XM4 has a matte band, smaller hinge gap and a wear sensor inside left cup"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-1000XM5",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-CH720N",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-CH520",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "ULT Wear",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "WF-1000XM4",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "WF-1000XM5",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "LinkBuds S",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "LinkBuds Fit",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "LinkBuds Open",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "MDR-7506",
+    "year": 1991,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "MDR-MV1",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "Inzone H9",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort 35 II",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Bose",
+        "model": "QuietComfort 45",
+        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+      }
+    ]
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort 45",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Bose",
+        "model": "QuietComfort 35 II",
+        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+      },
+      {
+        "maker": "Bose",
+        "model": "QuietComfort Headphones (2023)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort Headphones (2023)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Bose",
+        "model": "QuietComfort 45",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort Ultra Headphones",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Bose",
+    "model": "Noise Cancelling Headphones 700",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort Earbuds II",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Bose",
+        "model": "QuietComfort Ultra Earbuds",
+        "tell": "Ultra Earbuds have a metallic-painted outer face on each bud"
+      }
+    ]
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort Ultra Earbuds",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Bose",
+        "model": "QuietComfort Earbuds II",
+        "tell": "Ultra Earbuds have a metallic-painted outer face on each bud"
+      }
+    ]
+  },
+  {
+    "maker": "Bose",
+    "model": "QuietComfort Earbuds (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Bose",
+    "model": "Ultra Open Earbuds",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Buds2",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Buds2 Pro",
+        "tell": "Buds2 are glossy plastic; Buds2 Pro have a matte rubberized finish"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Buds2 Pro",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Buds2",
+        "tell": "Buds2 are glossy plastic; Buds2 Pro have a matte rubberized finish"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Buds FE",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Buds3",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Buds3 Pro",
+        "tell": "Buds3 Pro have silicone ear tips and light blades on the stems"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Buds3 Pro",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Buds3",
+        "tell": "Buds3 Pro have silicone ear tips and light blades on the stems"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Buds Pro",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel Buds Pro 2",
+        "tell": "Pro 2 are smaller with a built-in twist-to-adjust wing fin"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Buds Pro 2",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel Buds Pro",
+        "tell": "Pro 2 are smaller with a built-in twist-to-adjust wing fin"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Buds A-Series",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "Momentum 4 Wireless",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "Momentum True Wireless 4",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "Momentum True Wireless 3",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "Momentum True Wireless 3",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "Momentum True Wireless 4",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "Accentum Plus",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "Accentum Wireless",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "Accentum Wireless",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "Accentum Plus",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 600",
+    "year": 1997,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "HD 650",
+        "tell": "HD 650 is dark titanium gray; HD 600 is speckled blue or flat dark gray"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 650",
+    "year": 2003,
+    "twins": [
+      {
+        "maker": "Sennheiser",
+        "model": "HD 600",
+        "tell": "HD 650 is dark titanium gray; HD 600 is speckled blue or flat dark gray"
+      }
+    ]
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 660S2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 560S",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 800 S",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Sennheiser",
+    "model": "HD 490 Pro",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Audio-Technica",
+    "model": "ATH-M50x",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Audio-Technica",
+        "model": "ATH-M50xBT2",
+        "tell": "BT2 has side buttons and a USB-C port on the left earcup"
+      },
+      {
+        "maker": "Audio-Technica",
+        "model": "ATH-M40x",
+        "tell": "M50x has larger silver accent rings around the earcups"
+      }
+    ]
+  },
+  {
+    "maker": "Audio-Technica",
+    "model": "ATH-M50xBT2",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Audio-Technica",
+        "model": "ATH-M50x",
+        "tell": "BT2 has side buttons and a USB-C port on the left earcup"
+      }
+    ]
+  },
+  {
+    "maker": "Audio-Technica",
+    "model": "ATH-M40x",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Audio-Technica",
+        "model": "ATH-M50x",
+        "tell": "M50x has larger silver accent rings around the earcups"
+      }
+    ]
+  },
+  {
+    "maker": "Audio-Technica",
+    "model": "ATH-M20x",
+    "year": 2014,
+    "twins": null
+  },
+  {
+    "maker": "Beyerdynamic",
+    "model": "DT 770 Pro",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Beyerdynamic",
+        "model": "DT 990 Pro",
+        "tell": "DT 990 Pro has open slatted metal grilles; DT 770 Pro is closed"
+      }
+    ]
+  },
+  {
+    "maker": "Beyerdynamic",
+    "model": "DT 990 Pro",
+    "year": 1985,
+    "twins": [
+      {
+        "maker": "Beyerdynamic",
+        "model": "DT 770 Pro",
+        "tell": "DT 990 Pro has open slatted metal grilles; DT 770 Pro is closed"
+      }
+    ]
+  },
+  {
+    "maker": "Beyerdynamic",
+    "model": "DT 700 Pro X",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Beyerdynamic",
+        "model": "DT 900 Pro X",
+        "tell": "DT 900 Pro X has open vented rings on the outer cups; 700 is closed"
+      }
+    ]
+  },
+  {
+    "maker": "Beyerdynamic",
+    "model": "DT 900 Pro X",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Beyerdynamic",
+        "model": "DT 700 Pro X",
+        "tell": "DT 900 Pro X has open vented rings on the outer cups; 700 is closed"
+      }
+    ]
+  },
+  {
+    "maker": "Focal",
+    "model": "Bathys",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Focal",
+    "model": "Clear Mg",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Bowers & Wilkins",
+    "model": "Px7 S2e",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Bowers & Wilkins",
+        "model": "Px8",
+        "tell": "Px8 has die-cast aluminum arms and leather trim instead of fabric"
+      }
+    ]
+  },
+  {
+    "maker": "Bowers & Wilkins",
+    "model": "Px8",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Bowers & Wilkins",
+        "model": "Px7 S2e",
+        "tell": "Px8 has die-cast aluminum arms and leather trim instead of fabric"
+      }
+    ]
+  },
+  {
+    "maker": "Bang & Olufsen",
+    "model": "Beoplay H95",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Bang & Olufsen",
+    "model": "Beoplay HX",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Bang & Olufsen",
+    "model": "Beoplay Portal",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "JBL",
+    "model": "Tour One M2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "JBL",
+    "model": "Live 770NC",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "JBL",
+    "model": "Tune 720BT",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "JBL",
+    "model": "Tune 510BT",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "JBL",
+    "model": "Tour Pro 2",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "JBL",
+        "model": "Tour Pro 3",
+        "tell": "Tour Pro 3 has a larger touchscreen on the charging case"
+      }
+    ]
+  },
+  {
+    "maker": "JBL",
+    "model": "Tour Pro 3",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "JBL",
+        "model": "Tour Pro 2",
+        "tell": "Tour Pro 3 has a larger touchscreen on the charging case"
+      }
+    ]
+  },
+  {
+    "maker": "Anker",
+    "model": "Soundcore Space Q45",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Anker",
+    "model": "Soundcore Space One",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Anker",
+    "model": "Soundcore Life Q30",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Anker",
+    "model": "Soundcore Liberty 4 NC",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Nothing",
+    "model": "Ear (a)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Nothing",
+    "model": "Ear (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nothing",
+        "model": "Ear (2)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Nothing",
+    "model": "Ear (2)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Nothing",
+        "model": "Ear (2024)",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Shokz",
+    "model": "OpenRun Pro",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Shokz",
+        "model": "OpenRun Pro 2",
+        "tell": "Pro 2 adds a visible speaker grille slot on the transducer face"
+      }
+    ]
+  },
+  {
+    "maker": "Shokz",
+    "model": "OpenRun Pro 2",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Shokz",
+        "model": "OpenRun Pro",
+        "tell": "Pro 2 adds a visible speaker grille slot on the transducer face"
+      }
+    ]
+  },
+  {
+    "maker": "Shokz",
+    "model": "OpenFit",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Koss",
+    "model": "Porta Pro",
+    "year": 1984,
+    "twins": []
+  },
+  {
+    "maker": "Koss",
+    "model": "KSC75",
+    "year": 2004,
+    "twins": []
+  },
+  {
+    "maker": "Philips",
+    "model": "SHP9500",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "HiFiMAN",
+    "model": "Sundara",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "HiFiMAN",
+    "model": "Edition XS",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Meze Audio",
+    "model": "99 Classics",
+    "year": 2015,
+    "twins": null
+  },
+  {
+    "maker": "Grado",
+    "model": "SR60x",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Grado",
+        "model": "SR80x",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Grado",
+    "model": "SR80x",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Grado",
+        "model": "SR60x",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Marshall",
+    "model": "Major IV",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Marshall",
+        "model": "Major V",
+        "tell": "Major V adds a dedicated M-button on the left earcup"
+      }
+    ]
+  },
+  {
+    "maker": "Marshall",
+    "model": "Major V",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Marshall",
+        "model": "Major IV",
+        "tell": "Major V adds a dedicated M-button on the left earcup"
+      }
+    ]
+  },
+  {
+    "maker": "Marshall",
+    "model": "Monitor III ANC",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sonos",
+    "model": "Ace",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Dyson",
+    "model": "OnTrac",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Skullcandy",
+    "model": "Crusher Evo",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Skullcandy",
+    "model": "Crusher ANC 2",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Arctis Nova Pro Wireless",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "SteelSeries",
+    "model": "Arctis Nova 7",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "HyperX",
+    "model": "Cloud II",
+    "year": 2015,
+    "twins": [
+      {
+        "maker": "HyperX",
+        "model": "Cloud III",
+        "tell": "Cloud III has reshaped earcup yokes and an angled mesh mic"
+      }
+    ]
+  },
+  {
+    "maker": "HyperX",
+    "model": "Cloud III",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "HyperX",
+        "model": "Cloud II",
+        "tell": "Cloud III has reshaped earcup yokes and an angled mesh mic"
+      }
+    ]
+  },
+  {
+    "maker": "Audeze",
+    "model": "Maxwell",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "Astro A50 X",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Logitech",
+    "model": "G Pro X 2 Lightspeed",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Apple",
+    "model": "AirPods Pro (3rd generation)",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "WH-1000XM6",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Beats",
+    "model": "Powerbeats Pro 2",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "Powerbeats Pro",
+        "tell": "Powerbeats Pro 2 has slimmer earhooks and a smaller charging case"
+      }
+    ]
+  },
+  {
+    "maker": "JBL",
+    "model": "Tune 520BT",
+    "year": 2023,
+    "twins": null
+  }
+]

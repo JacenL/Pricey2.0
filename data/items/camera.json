@@ -1,0 +1,1268 @@
+[
+  {
+    "maker": "Canon",
+    "model": "EOS R5",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R5 Mark II",
+        "tell": "Mark II moves the power switch to the right and adds a tally lamp"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R5 Mark II",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R5",
+        "tell": "Mark II moves the power switch to the right and adds a tally lamp"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R6",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R6 Mark II",
+        "tell": "Mark II moves the power switch to the right and puts photo/video switch on left"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R6 Mark II",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R6",
+        "tell": "Mark II moves the power switch to the right and puts photo/video switch on left"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R3",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R1",
+        "tell": "R1 has a larger rounded prism hump and deeper molded grip"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R1",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R3",
+        "tell": "R1 has a larger rounded prism hump and deeper molded grip"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R7",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R10",
+        "tell": "R7 has a thicker weather-sealed grip and rear wheel around the joystick"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R8",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS RP",
+        "tell": "R8 moves the power switch to the right and adds a photo/video toggle on left"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS RP",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R8",
+        "tell": "R8 moves the power switch to the right and adds a photo/video toggle on left"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R10",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R7",
+        "tell": "R7 has a thicker weather-sealed grip and rear wheel around the joystick"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R50",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R100",
+        "tell": "R50 has a flip-out screen; R100 has a fixed rear display"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R100",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS R50",
+        "tell": "R50 has a flip-out screen; R100 has a fixed rear display"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS R",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS M50",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS M50 Mark II",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS M50 Mark II",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS M50",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS 5D Mark IV",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS 5D Mark III",
+        "tell": "Mark IV puts the 5D badge lower and adds a front remote port cap"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS 5D Mark III",
+    "year": 2012,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "EOS 5D Mark IV",
+        "tell": "Mark IV puts the 5D badge lower and adds a front remote port cap"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS 6D Mark II",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS 90D",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS Rebel T7",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "EOS Rebel SL3",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "PowerShot G7 X Mark II",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "PowerShot G7 X Mark III",
+        "tell": "Mark III has a taller pop-up mic port side and cleaner front dial"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "PowerShot G7 X Mark III",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "PowerShot G7 X Mark II",
+        "tell": "Mark III has a taller pop-up mic port side and cleaner front dial"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "PowerShot SX740 HS",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Canon",
+    "model": "PowerShot V10",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Canon",
+    "model": "AE-1",
+    "year": 1976,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "AE-1 Program",
+        "tell": "AE-1 Program adds a small right-side grip and green P on shutter dial"
+      }
+    ]
+  },
+  {
+    "maker": "Canon",
+    "model": "AE-1 Program",
+    "year": 1981,
+    "twins": [
+      {
+        "maker": "Canon",
+        "model": "AE-1",
+        "tell": "AE-1 Program adds a small right-side grip and green P on shutter dial"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7 III",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7R III",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7 IV",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7R V",
+        "tell": "a7R V has a thicker rear tilting screen hinge and red-accent R badge"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7R IV",
+        "tell": "a7 IV adds a photo/video sub-dial and a fully articulating rear screen"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7S III",
+        "tell": "a7S III has a red-ringed movie button on top and no mode sub-dial"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7R III",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7 III",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7R IV",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7 IV",
+        "tell": "a7 IV adds a photo/video sub-dial and a fully articulating rear screen"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7R V",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7 IV",
+        "tell": "a7R V has a thicker rear tilting screen hinge and red-accent R badge"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7S III",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7 IV",
+        "tell": "a7S III has a red-ringed movie button on top and no mode sub-dial"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7C",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7C II",
+        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7C II",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7C",
+        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7CR",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a7CR",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a7C II",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a9 III",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "a1",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a1 II",
+        "tell": "a1 II has a rounder deeper grip and larger tilting rear screen hinge"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a1 II",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a1",
+        "tell": "a1 II has a rounder deeper grip and larger tilting rear screen hinge"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a6000",
+    "year": 2014,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a6100",
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a6100",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a6000",
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6400",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a6400",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a6100",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6700",
+        "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "a6700",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "a6400",
+        "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-E10",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "ZV-E10 II",
+        "tell": "Mark II has a thicker grip and a rotary switch replacing the mode button"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-E10 II",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "ZV-E10",
+        "tell": "Mark II has a thicker grip and a rotary switch replacing the mode button"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-E1",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-1",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "ZV-1 II",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Sony",
+        "model": "ZV-1F",
+        "tell": "ZV-1F uses a fixed 20mm prime lens with a visibly wider front element"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-1 II",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "ZV-1",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "RX100 VII",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "FX3",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "FX30",
+        "tell": "FX30 has a slightly smaller image sensor badge; bodies look identical"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "FX30",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "FX3",
+        "tell": "FX30 has a slightly smaller image sensor badge; bodies look identical"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z6 II",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z7 II",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z6 III",
+        "tell": "Z6 III adds a side-hinged flip-out screen and larger front grip"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z5",
+        "tell": "Z5 lacks the small rectangular top LCD status display"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z6 III",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z6 II",
+        "tell": "Z6 III adds a side-hinged flip-out screen and larger front grip"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z7 II",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z6 II",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z8",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z9",
+        "tell": "Z9 has a built-in vertical grip; Z8 is a smaller standard body"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z9",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z8",
+        "tell": "Z9 has a built-in vertical grip; Z8 is a smaller standard body"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Zf",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "Zfc",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z50",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z50 II",
+        "tell": "Z50 II adds a dedicated Picture Control button and fully articulating screen"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z50 II",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z50",
+        "tell": "Z50 II adds a dedicated Picture Control button and fully articulating screen"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z30",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "Z5",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Nikon",
+        "model": "Z6 II",
+        "tell": "Z5 lacks the small rectangular top LCD status display"
+      }
+    ]
+  },
+  {
+    "maker": "Nikon",
+    "model": "D850",
+    "year": 2017,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "D750",
+    "year": 2014,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "D500",
+    "year": 2016,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "D3500",
+    "year": 2018,
+    "twins": null
+  },
+  {
+    "maker": "Nikon",
+    "model": "FM2",
+    "year": 1982,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X100V",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X100VI",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Fujifilm",
+        "model": "X100F",
+        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X100VI",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X100V",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X100F",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X100V",
+        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-T5",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-T4",
+        "tell": "X-T5 uses a 3-way tilt screen instead of X-T4 side-hinged flip screen"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-T4",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-T5",
+        "tell": "X-T5 uses a 3-way tilt screen instead of X-T4 side-hinged flip screen"
+      },
+      {
+        "maker": "Fujifilm",
+        "model": "X-T3",
+        "tell": "X-T4 has a thicker body and side-hinged flip-out rear screen"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-T3",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-T4",
+        "tell": "X-T4 has a thicker body and side-hinged flip-out rear screen"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-T50",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-T30 II",
+        "tell": "X-T50 replaces the drive dial with a dedicated Film Simulation dial"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-T30 II",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-T50",
+        "tell": "X-T50 replaces the drive dial with a dedicated Film Simulation dial"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-S20",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-M5",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-Pro3",
+    "year": 2019,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-H2S",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-H2",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "X-H2",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "X-H2S",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "GFX100 II",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "GFX100S II",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "Instax Mini 12",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "Instax Mini 11",
+        "tell": "Mini 12 uses a twist-on lens ring instead of a push button"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "Instax Mini 11",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Fujifilm",
+        "model": "Instax Mini 12",
+        "tell": "Mini 12 uses a twist-on lens ring instead of a push button"
+      }
+    ]
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "Instax Mini 99",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "Instax Mini Evo",
+    "year": 2021,
+    "twins": []
+  },
+  {
+    "maker": "Fujifilm",
+    "model": "Instax Wide 400",
+    "year": 2024,
+    "twins": []
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix S5 II",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Panasonic",
+        "model": "Lumix S5 IIX",
+        "tell": "S5 IIX is matte blacked-out with dark logos and lettering"
+      }
+    ]
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix S5 IIX",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Panasonic",
+        "model": "Lumix S5 II",
+        "tell": "S5 IIX is matte blacked-out with dark logos and lettering"
+      }
+    ]
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix S9",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix GH6",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Panasonic",
+        "model": "Lumix GH7",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix GH7",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Panasonic",
+        "model": "Lumix GH6",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Panasonic",
+    "model": "Lumix G9 II",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "OM System",
+    "model": "OM-1",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "OM System",
+        "model": "OM-1 Mark II",
+        "tell": "Mark II changes logo from Olympus to OM System and rubberizes dials"
+      }
+    ]
+  },
+  {
+    "maker": "OM System",
+    "model": "OM-1 Mark II",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "OM System",
+        "model": "OM-1",
+        "tell": "Mark II changes logo from Olympus to OM System and rubberizes dials"
+      }
+    ]
+  },
+  {
+    "maker": "OM System",
+    "model": "OM-5",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "OM System",
+    "model": "Tough TG-7",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Leica",
+    "model": "Q3",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Leica",
+        "model": "Q2",
+        "tell": "Q3 adds a tilting rear screen instead of a fixed flat display"
+      }
+    ]
+  },
+  {
+    "maker": "Leica",
+    "model": "Q2",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Leica",
+        "model": "Q3",
+        "tell": "Q3 adds a tilting rear screen instead of a fixed flat display"
+      }
+    ]
+  },
+  {
+    "maker": "Leica",
+    "model": "M11",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Leica",
+        "model": "M6",
+        "tell": "M11 lacks the film rewind crank and has a rear LCD screen"
+      }
+    ]
+  },
+  {
+    "maker": "Leica",
+    "model": "M6",
+    "year": 1984,
+    "twins": [
+      {
+        "maker": "Leica",
+        "model": "M11",
+        "tell": "M11 lacks the film rewind crank and has a rear LCD screen"
+      }
+    ]
+  },
+  {
+    "maker": "Leica",
+    "model": "SL3",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Leica",
+    "model": "D-Lux 8",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Ricoh",
+    "model": "GR III",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Ricoh",
+        "model": "GR IIIx",
+        "tell": "GR IIIx has a slightly thicker protruding lens barrel"
+      }
+    ]
+  },
+  {
+    "maker": "Ricoh",
+    "model": "GR IIIx",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Ricoh",
+        "model": "GR III",
+        "tell": "GR IIIx has a slightly thicker protruding lens barrel"
+      }
+    ]
+  },
+  {
+    "maker": "GoPro",
+    "model": "HERO11 Black",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "GoPro",
+        "model": "HERO12 Black",
+        "tell": "HERO12 has blue-speckled matte housing and a tripod mount between fingers"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO10 Black",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "GoPro",
+    "model": "HERO12 Black",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "GoPro",
+        "model": "HERO11 Black",
+        "tell": "HERO12 has blue-speckled matte housing and a tripod mount between fingers"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO13 Black",
+        "tell": "HERO13 adds horizontal cooling fins under the front lens"
+      }
+    ]
+  },
+  {
+    "maker": "GoPro",
+    "model": "HERO13 Black",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "GoPro",
+        "model": "HERO12 Black",
+        "tell": "HERO13 adds horizontal cooling fins under the front lens"
+      }
+    ]
+  },
+  {
+    "maker": "DJI",
+    "model": "Osmo Pocket 3",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "DJI",
+    "model": "Osmo Action 4",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "DJI",
+        "model": "Osmo Action 5 Pro",
+        "tell": "Action 5 Pro has slightly larger OLED screen bezels and new side text"
+      }
+    ]
+  },
+  {
+    "maker": "DJI",
+    "model": "Osmo Action 5 Pro",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "DJI",
+        "model": "Osmo Action 4",
+        "tell": "Action 5 Pro has slightly larger OLED screen bezels and new side text"
+      }
+    ]
+  },
+  {
+    "maker": "Insta360",
+    "model": "X3",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Insta360",
+        "model": "X4",
+        "tell": "X4 is taller with a diagonal-textured rear shell and removable lens guards"
+      }
+    ]
+  },
+  {
+    "maker": "Insta360",
+    "model": "X4",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Insta360",
+        "model": "X3",
+        "tell": "X4 is taller with a diagonal-textured rear shell and removable lens guards"
+      }
+    ]
+  },
+  {
+    "maker": "Insta360",
+    "model": "Ace Pro",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Polaroid",
+    "model": "Now (Generation 2)",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Polaroid",
+    "model": "I-2",
+    "year": 2023,
+    "twins": []
+  },
+  {
+    "maker": "Hasselblad",
+    "model": "X2D 100C",
+    "year": 2022,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "ZV-1F",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "ZV-1",
+        "tell": "ZV-1F uses a fixed 20mm prime lens with a visibly wider front element"
+      }
+    ]
+  },
+  {
+    "maker": "GoPro",
+    "model": "HERO10 Black",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "GoPro",
+        "model": "HERO11 Black",
+        "tell": "nothing visible"
+      }
+    ]
+  }
+]
