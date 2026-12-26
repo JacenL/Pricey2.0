@@ -289,6 +289,10 @@
 
   // The pages of the things in view are written ahead of time, so a tap has nothing to wait for.
   const ready = new Map();
+  function unprepare() {
+    for (const page of ready.values()) paint.forget(page);
+    ready.clear();
+  }
   function prepare() {
     const next = inView().find((t) => !ready.has(t.id));
     if (next) ready.set(next.id, next.unsure ? compose("closer") : compose("price", next, { look: themeName }));
@@ -412,7 +416,7 @@
     moment = name;
     thing = t;
     queue = [];
-    missed = null;
+    unmiss();
     glass.r.to = name === "closer" ? LENS : 0;
     wake(1.5);
 
@@ -439,17 +443,18 @@
       settle(name, { ...spot("look"), x, y: y + 17 }, { time: before === "first" ? 0.5 : 0.4, speed: before === "first" ? 12 : 15, roll: 0 });
       retie();
       showMinis(false);
-      ready.clear();
+      unprepare();
       for (let i = 0; i < Things.length; i++) later((before === "first" ? 1 : 0.5) + i * 0.15, prepare);
     }
 
     if (name === "closer" || name === "price") {
       const fresh = before === "look";
-      const page = ready.get(t.id);
-      ready.delete(t.id);
+      const page = fresh && ready.get(t.id);
+      if (page) ready.delete(t.id); // Now it is on the tag, and goes when it is rubbed out.
+      unprepare(); // The others are written again on the way back.
       if (name === "price" && !found) found = { ...t };
       if (name === "closer") put(front, page || compose("closer"));
-      else if (before !== "details") put(front, (fresh && page) || compose("price", found, { fast: fresh, corrected: found.corrected, look: themeName }));
+      else if (before !== "details") put(front, page || compose("price", found, { fast: fresh, corrected: found.corrected, look: themeName }));
       frontUp(from);
       const spec = frame(t, name);
       if (fresh) {
@@ -1043,14 +1048,19 @@
     } else if (moment === "details" || moment === "fix") go("price");
   }
 
+  function unmiss() {
+    if (missed && missed.mesh) paint.drop(missed.mesh);
+    missed = null;
+  }
   /** Nothing there: the tag shakes its head, and the strip says what helps. */
   function miss(x, y) {
+    unmiss();
     missed = { x, y, at: now, mesh: null };
     hint("Move closer to one thing");
     tag.yaw.go += 11;
     later(0.16, () => { tag.yaw.go -= 17; });
     queue = queue.filter((q) => q.name !== "hint");
-    queue.push({ at: now + 2.4, name: "hint", run: () => { missed = null; hint("Tap a thing to see its price"); } });
+    queue.push({ at: now + 2.4, name: "hint", run: () => { unmiss(); hint("Tap a thing to see its price"); } });
     wake(1);
   }
 
@@ -1345,7 +1355,7 @@
     const slow = flat(0.05); // The outlines follow the picture a moment late.
     const gone = rub.at === null ? 0 : calm.matches ? 1 : clamp((now - rub.at) / 0.95, 0, 1);
 
-    photo.style.transform = `translate3d(${f[1]}px, ${f[2]}px, 0) scale(${f[0]})`;
+    photo.style.transform = `translate3d(${f[1]}px, ${f[2]}px, 0) scale(${f[0] * dense})`;
     paint.begin(view.W, view.H);
     if (gone < 1) {
       paint.wall(colors, gone);
@@ -1393,18 +1403,18 @@
     if (r > 2) {
       const gx = glass.x.v, gy = glass.y.v;
       const big = 1.85;
-      lens.style.visibility = "visible";
+      lens.style.display = "block";
       lens.style.transform = `translate3d(${gx - LENS}px, ${gy - LENS}px, 0) scale(${r / LENS})`;
       const s = f[0] * big * (LENS / r);
       const px = (gx - f[1]) / f[0], py = (gy - f[2]) / f[0];
-      lensPhoto.style.transform = `translate(${LENS - px * s}px, ${LENS - py * s}px) scale(${s})`;
+      lensPhoto.style.transform = `translate(${LENS - px * s}px, ${LENS - py * s}px) scale(${s * dense})`;
       const m = paint.quickLines([{ points: ring(gx, gy, r * 2.06, r * 2.06, 3).map(([x, y]) => {
         const d = Math.hypot(x - gx, y - gy) || 1;
         const q = r + 2.2 + (d - r) * 0.10;
         return [gx + ((x - gx) / d) * q, gy + ((y - gy) / d) * q];
       }), w: 5, press: 1.15, seed: 14, wobble: 1 }]);
       paint.onPicture(m, [1, 0, 0], colors, { under: 0.6 });
-    } else if (lens.style.visibility !== "hidden") lens.style.visibility = "hidden";
+    } else if (lens.style.display !== "none") lens.style.display = "none";
 
     // ---- the line and what hangs from it
     const points = line.nodes.map((p) => [p.x, p.y]);
@@ -1544,11 +1554,17 @@
 
   // ------------------------------------------------------------------- begin
 
+  let dense = 3; // the photo is laid out this much smaller than its file: see style.css
+  let fitted = "";
   function fit() {
     const r = stage.getBoundingClientRect();
+    const edges = getComputedStyle(find("inset"));
+    const now_ = [r.width, r.height, window.devicePixelRatio, edges.height, edges.paddingLeft, edges.paddingRight].join();
+    if (now_ === fitted) return; // Nothing has changed, and a canvas that is given its own size is made anew.
+    fitted = now_;
     view.W = r.width || 402;
     view.H = r.height || 874;
-    const inset = getComputedStyle(find("inset"));
+    const inset = edges;
     view.safe = find("inset").clientHeight;
     view.left = parseFloat(inset.paddingLeft) || 0;
     view.right = parseFloat(inset.paddingRight) || 0;
@@ -1563,6 +1579,8 @@
     view.dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     view.least = Math.max((view.H + 26) / window.Photo.h, (view.W + 26) / window.Photo.w);
     view.line = view.H - (wide ? 108 : mix(98, 122, clamp((view.H - 560) / 240, 0, 1))) - Math.max(0, view.safe - 20);
+    dense = view.dpr;
+    document.documentElement.style.setProperty("--dense", dense);
     canvas.width = Math.round(view.W * view.dpr);
     canvas.height = Math.round(view.H * view.dpr);
     line.fit(view.W, view.line);
@@ -1575,7 +1593,7 @@
 
   /** The phone was turned: everything is written again on paper of the other cut. */
   function rewrite() {
-    ready.clear();
+    unprepare();
     for (const list of [front, back, onStrip]) {
       const ink = top(list);
       for (const old of list.splice(0)) paint.forget(old.page);
@@ -1647,6 +1665,7 @@
     tidy();
   }
 
+  let posed = false; // a still for a picture: it is drawn once
   function begin() {
     dressPage();
     paint = makePainter(canvas);
@@ -1665,10 +1684,25 @@
     showMinis(true);
     place();
     buildTargets();
-    window.addEventListener("resize", fit);
+    // Turning a phone sends many of these. One is enough for each picture.
+    let due = false;
+    window.addEventListener("resize", () => {
+      if (due) return;
+      due = true;
+      requestAnimationFrame(() => {
+        due = false;
+        fit();
+        if (posed) draw();
+      });
+    });
+    // A page that is kept to come back to keeps its drawing. Any other gives everything back at once.
+    window.addEventListener("pagehide", (e) => {
+      if (!e.persisted) paint.close();
+    });
     if (calm.matches) still();
 
     const still_ = asked.map((a) => /^(\w+)(?:@([\d.]+))?$/.exec(a)).find((m) => m && MOMENTS[m[1]]);
+    posed = Boolean(still_);
     if (still_) {
       run(2);
       for (const item of MOMENTS[still_[1]]) {

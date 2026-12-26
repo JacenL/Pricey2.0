@@ -463,6 +463,7 @@
       }
     }
     const hairs = h.getImageData(0, 0, size, size).data;
+    hair.width = hair.height = 0;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4;
@@ -497,6 +498,10 @@
       for (let i = 0; i < count; i++) {
         const info = gl.getActiveUniform(program, i);
         at[info.name] = [gl.getUniformLocation(program, info.name), info.type];
+      }
+      for (const shader of gl.getAttachedShaders(program) || []) {
+        gl.detachShader(program, shader);
+        gl.deleteShader(shader);
       }
       programs[name] = { program, at };
     }
@@ -689,6 +694,8 @@
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      // The words are on the graphics chip now. A canvas keeps its memory until somebody collects it, so it is given back here.
+      picture.width = picture.height = 0;
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -861,7 +868,14 @@
       if (writing.rider) drop(writing.rider.mesh);
     }
 
-    return { gl, begin, wall, veil, onPicture, shadow, paper, ink, twine, pencil, lines, quickLines, words, measure, forget, drop };
+    /** The page is going: everything goes with it, instead of when the browser finds the time. */
+    function close() {
+      const lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+      canvas.width = canvas.height = 0;
+    }
+
+    return { gl, close, begin, wall, veil, onPicture, shadow, paper, ink, twine, pencil, lines, quickLines, words, measure, forget, drop };
   }
 
   /** Where a point of a sheet lands on the screen. The same sums as in the shaders, without the flutter. */
