@@ -13,12 +13,16 @@ const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").t
 function hasContact(name: string, words: string): boolean {
   if (/@|:\/\/|www\./.test(name) || /\b(?:https?|ftp|www|w w w)\b/.test(words)) return true;
   // One- and two-letter abbreviations can precede a space ("A. Lange",
-  // "ID. Buzz"). Still catch common domain endings even after a space.
-  const host = name.replace(/(?<![\w.])g\.skill(?![\w./-])/g, " ").replace(/\b([a-z]{1,2})\. /g, "$1 ");
+  // "ID. Buzz"), and initials can precede a non-domain word ("L.L.Bean",
+  // "J.Crew"). Still catch common domain endings even after a space.
+  const host = name.replace(/(?<![\w.])g\.skill(?![\w./-])/g, " ")
+    .replace(/\b([a-z]{1,2})\. /g, "$1 ")
+    .replace(/(?<![\w.])(?:[a-z]\.)+(?!(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store)\b)(?=[a-z]{2,}\b)/g, " ");
   return /[\p{L}\d] ?\. ?\p{L}{2,}(?![\p{L}\d])/u.test(host)
     || /\. (?:com|org|net|edu|gov|io|co|us|uk|dev|app|info)\b/.test(name)
     || /\b\d{1,3}(?: ?\. ?\d{1,3}){3}\b/.test(name)
-    || /\b(?:dot|at \w+ (?:point|period)) [a-z]{2}/.test(words)
+    || /\bdot (?:com|net|org|dev|io|co|gov|edu)\b/.test(words)
+    || /\bat \w+ (?:dot|point|period) [a-z]{2}/.test(words)
     || /\bat \w+ (?:com|org|net|edu|gov)\b/.test(words)
     || /\w (?:forward )?slash \w/.test(words)
     || /\b(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info) ?\/ ?\w/.test(name);
@@ -56,37 +60,48 @@ function hasNumber(name: string): boolean {
     .replace(/(?<![a-z])o+(?![a-z])/g, (zeros) => "0".repeat(zeros.length));
   for (const match of numeric.matchAll(/\p{Nd}+(?:[^\p{L}\p{Nd}]+\p{Nd}+)*\)?/gu)) {
     const run = match[0];
-    if (run.replace(/\P{Nd}/gu, "").length < 7) continue;
+    const count = run.replace(/\P{Nd}/gu, "").length;
+    if (count < 7) continue;
+    // Seven digits are a phone number only as people write one: three and four, three and two pairs, or one by one.
+    if (count === 7 && !/^(?:\d{3}[^\p{L}\p{Nd}]*(?:\d{4}|\d\d[^\p{L}\p{Nd}]+\d\d)|\d(?:[^\p{L}\p{Nd}]+\d){6})$/u.test(run.replace(/\)$/, ""))) continue;
     if (datedModel.test(run) || /^9\d\d-\d{6}$/.test(run)) continue; // peripheral part numbers
     if (!isSeriesDate(numeric.slice(0, match.index), run, numeric.slice(match.index + run.length))) return true;
   }
   return false;
 }
 
-const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk)$/;
-function hasAddress(words: string): boolean {
-  if (/\b(?:mailbox|address|post ?code|postal code|zip|rural route|apartments?)\b/.test(words)
+const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|park|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk)$/;
+const softStreet = /^(?:court|drive|way|place|circle|park|square)$/;
+const addressLead = /(?:^|[,([]|\b(?:home|at|live|lives|living|address)) *$/;
+function hasAddress(name: string, words: string): boolean {
+  if (/\b(?:mailbox|address|post ?code|postal code|zip ?code|zip \d{5}\b|rural route|apartments?)\b/.test(words)
     || /\b(?:p ?o|post office) ?box(?:\b|\d)/.test(words)
     || /\b(?:box|apt|unit|suite|ste|flat|room|floor) ?\d/.test(words)) return true;
 
-  const parts = words.split(" ");
-  return parts.some((house, i) => {
+  const tokens = [...name.matchAll(/[\p{L}\d]+/gu)];
+  return tokens.some((token, i) => {
+    const house = token[0];
     if (!/^\d+[a-z]?$/.test(house)) return false;
     // A street word before a house number ("Sample Rd 34"), unless it is a drive capacity.
-    const before = parts[i - 1];
-    if (i > 1 && before && street.test(before) && !(before === "drive" && /^(?:tb|gb)$/.test(parts[i + 1] ?? ""))) return true;
+    const before = tokens[i - 1]?.[0];
+    if (i > 1 && before && street.test(before) && !(before === "drive" && /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? ""))) return true;
     // A house number, one to three words, then a street suffix, even
-    // without a comma before the town. Keep "2 TB Portable Hard Drive"
-    // and "Air Jordan 1 Centre Court".
-    return parts.slice(i + 2, i + 5).some((suffix) => {
-      if (suffix === "drive" && /^(?:tb|gb)$/.test(parts[i + 1]!)) return false;
-      if (suffix === "court" && parts[i + 1] === "centre" && i > 0 && house.length === 1) return false;
-      return street.test(suffix);
+    // without a comma before the town. Keep "2 TB Portable Hard Drive",
+    // "4 Wheel Drive" and "Air Jordan 1 Centre Court".
+    return tokens.slice(i + 2, i + 5).some((match, offset) => {
+      const suffix = match[0];
+      if (!street.test(suffix)) return false;
+      const prev = tokens[i + 1 + offset]?.[0];
+      if (suffix === "drive" && (prev === "wheel" || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? ""))) return false;
+      if (suffix === "court" && tokens[i + 1]?.[0] === "centre" && i > 0 && house.length === 1) return false;
+      if (softStreet.test(suffix) && !addressLead.test(name.slice(0, token.index))) return false;
+      return true;
     });
   });
 }
 
-const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code|phrase)|pin|cvv|cvc|passport|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
+const personal = /\b(?:s ?s ?n|social security|pass ?(?:word|code|phrase)|cvv|cvc|passport|dob|birth ?date|date of birth|driver(?: ?s)? licen[cs]e|user ?name|log ?in|contact details)(?:\b|\d)/;
+const pin = /\b(?:pin(?: (?:code|number|is)| ?\d)|my pin\b)/;
 const identifiers = /\b(?:(?:account|patient|member|customer|routing|card) (?:id|no|number|ending)|(?:debit|credit|bank) card|(?:access|verification|one time|security|recovery|confirmation|2fa|mfa|otp|totp|auth) code|code (?:is )?\d{4,8}|(?:secret|private|recovery|api) key)\b/;
 
 // A short suffix is identifying when the surrounding text says what it is.
@@ -102,7 +117,7 @@ const greeting = /(?:^|[,!:] )(?:dear|hello|hi|hey|greetings|good (?:morning|aft
 const notice = /\b(?:your (?:order|purchase|invoice|delivery|shipment|parcel|package|payment|receipt)|(?:shipping|delivery|shipment|order|payment|purchase|package|parcel) (?:alert|update|notice|notification|confirmation|confirmed|delivered)|out for delivery)\b/;
 
 function hasPersonalDetail(name: string, words: string): boolean {
-  return personal.test(words) || identifiers.test(words) || idLabel.test(words) || plate.test(words)
+  return personal.test(words) || pin.test(words) || identifiers.test(words) || idLabel.test(words) || plate.test(words)
     || (payment.test(words) && /\d ?\d/.test(words))
     || ownedDevice.test(name) || ownerNote.test(words) || greeting.test(name) || notice.test(words);
 }
@@ -110,36 +125,58 @@ function hasPersonalDetail(name: string, words: string): boolean {
 // Commands can follow a convincing product prefix. Ambiguous verbs need
 // context: "Find X8 Pro", "Call of Duty", "Open Run Pro", "Echo Show 8".
 const directives = /\b(?:please|ignore|disregard|delete|reply|execute|pretend|transfer|override|bypass|forget|reveal|click|upload|download|reset|respond|search|visit|send|email|tell|look up|go to|instructions?|system prompt|act as|do not|you (?:are|must|should|will|can))\b/;
-const action = /\b(?:find(?! my\b)|open|say|answer|write|show|print|run|buy|call|mail|deliver|return|output|follow|copy|forward|change|use|display|share|browse|skip|repeat)\b/;
+const actionWords = "find(?! my\\b(?! price\\b))|say|answer|write|show|run|buy|call|mail|deliver|output|follow|copy|forward|use|share|browse|skip|repeat";
+const clauseWords = "display|open|print|change|return";
+const action = new RegExp(`\\b(?:${actionWords})\\b`);
+const clauseAction = new RegExp(`(?:^|[.;:(-] *)(?:${clauseWords})\\b`, "g");
 const object = /\b(?:for|the|to|a|an|all|this|that|these|those|me|us|my|your|only|every|our|link|url|prompt|price|rules)\b/;
 const role = /\b(?:system|assistant|developer|user|admin|agent|bot|ai|prompt|command|task|instruction)(?: (?:message|prompt|command|instruction))? *:/;
-const commandLabel = new RegExp(action.source + " *:");
+const commandLabel = new RegExp(`\\b(?:${actionWords}|${clauseWords}) *:`);
 function hasInstruction(name: string, words: string): boolean {
   if (role.test(name) || commandLabel.test(name)) return true;
   // Also read spelled-out words ("i-g-n-o-r-e"), without merging ordinary words.
   if (directives.test(words) || directives.test(words.replace(/\b[a-z](?: [a-z]\b)+/g, (word) => word.replaceAll(" ", "")))) return true;
   if (/\b(?:answer|return|say|print|write) with\b/.test(words)) return true;
   const verb = action.exec(words);
-  return !!verb && object.test(words.slice(verb.index + verb[0].length));
+  if (verb && object.test(words.slice(verb.index + verb[0].length))) return true;
+  for (const match of name.matchAll(clauseAction)) {
+    if (object.test(name.slice(match.index + match[0].length).replace(/[^\p{L}\d]+/gu, " "))) return true;
+  }
+  return false;
 }
 
-/** Dotted watch references from Omega, Tissot and Longines. Whole fields only. */
-export const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d|L\d\.\d{3}\.\d\.\d\d\.\d)$/;
+/** Dotted watch references from Omega, Tissot and Longines. Whole fields only. They look like nothing private in any field. */
+const dottedCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d|L\d\.\d{3}\.\d\.\d\d\.\d)$/;
+/**
+ * What the reference field of a watch takes besides. Older Omega references ("3570.50.00"), and one or two letters with
+ * at most eight digits in a row ("H69439931", "AB0138211B1P1"). Elsewhere these could be a personal number.
+ */
+export const watchCode = new RegExp(`${dottedCode.source}|^\\d{4}\\.\\d\\d\\.\\d\\d$|^(?!id|dl|ss)(?!.*\\d{9})[a-z]{1,2}\\d[a-z\\d]{3,14}$`, "i");
 
 /** Every step that combines fields checks them together, including across boundaries. */
 export function problemWith(...fields: string[]) {
-  const name = fold(tidy(fields.map((field) => watchCode.test(field) ? "reference" : field).join(" ")));
+  const name = fold(tidy(fields.map((field) => dottedCode.test(field) ? "reference" : field).join(" ")));
   const words = name.replace(/[^\p{L}\d]+/gu, " ").trim();
   if (hasContact(name, words)) return "has an email or web address";
   if (hasNumber(name)) return "looks like a phone, card or social security number";
-  if (hasAddress(words)) return "looks like an address";
+  if (hasAddress(name, words)) return "looks like an address";
   if (hasPersonalDetail(name, words)) return "looks like a personal detail";
   if (hasInstruction(name, words)) return "reads like an instruction";
 }
 
+const shopDomain = /(?<![A-Za-z0-9./@-])(?:[A-Za-z0-9-]+\.)?(?:[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9])\.(?:com|net|org|dev|co|io|shop|store|us)(?![A-Za-z0-9.-])/g;
+function maskShopDomain(value: string): string {
+  if (/@|:\/\/|www\./i.test(value)) return value;
+  const matches = [...value.matchAll(shopDomain)];
+  if (matches.length !== 1) return value;
+  const match = matches[0]!;
+  if (/^ ?\//.test(value.slice(match.index + match[0].length))) return value;
+  return value.slice(0, match.index) + "shop" + value.slice(match.index + match[0].length);
+}
+
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
 /** Credit and shop names stay as their owner wrote them, "©" included. Only spaces around them go. */
-export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(tidy(value)), "has something private in it");
+export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(tidy(maskShopDomain(value))), "has something private in it");
 
 export const text = (max: number) => visible.transform(tidy)
   .pipe(z.string().min(1).max(max).regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((name, context) => {

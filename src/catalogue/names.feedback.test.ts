@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { label, problemWith } from "./names";
+import { credit, label, problemWith } from "./names";
 import { privateTexts, products } from "./names.examples";
 import { newPrivateTexts, newProducts } from "./names.round2";
-import { lookInput } from "./types";
+import { lookInput, versionInput } from "./types";
 
 const photo = label(200, 40);
 
@@ -212,5 +212,167 @@ describe("last small round", () => {
     "Pass Through Adapter",
   ])("accepts pass/phrase-like product name %s", (line) => {
     expect(photo.safeParse(line).success).toBe(true);
+  });
+});
+
+describe("round 5: real products and domains", () => {
+  describe("shop names may be a domain", () => {
+    it.each([
+      "Auto.dev",
+      "Cars.com",
+      "Amazon.com",
+      "Walmart.com",
+      "Swappa.com",
+      "Listing data by Auto.dev",
+      "B&H Photo",
+    ])("accepts %s in credit", (name) => {
+      expect(credit(200).safeParse(name).success).toBe(true);
+    });
+
+    it.each([
+      "Auto.dev",
+      "Cars.com",
+      "Amazon.com",
+      "Walmart.com",
+      "Swappa.com",
+      "Listing data by Auto.dev",
+    ])("still refuses %s outside credit fields", (name) => {
+      expect(lookInput.safeParse({ category: "other", maker: name, model: "One" }).success).toBe(false);
+      expect(lookInput.safeParse({ category: "other", maker: "Acme", model: name }).success).toBe(false);
+      expect(versionInput("car").safeParse({ trim: name }).success).toBe(false);
+      expect(photo.safeParse(name).success).toBe(false);
+    });
+
+    it.each([
+      "ask@auto.dev",
+      "https://auto.dev",
+      "www.auto.dev",
+      "auto.dev/cars",
+      "auto.dev / cars",
+      "Auto.dev Cars.com",
+      "Auto.dev 555-123-4567",
+      "555-123-4567",
+    ])("refuses %s in credit", (name) => {
+      expect(credit(200).safeParse(name).success).toBe(false);
+    });
+  });
+
+  describe("watch references", () => {
+    it.each([
+      "3570.50.00",
+      "2531.80.00",
+      "H69439931",
+      "H70455533",
+      "AB0138211B1P1",
+      "Q3858520",
+    ])("accepts %s in watch reference field only", (reference) => {
+      expect(versionInput("watch").safeParse({ reference }).success).toBe(true);
+      expect(photo.safeParse(reference).success).toBe(false);
+      expect(lookInput.safeParse({ category: "watch", maker: "Acme", model: reference }).success).toBe(false);
+    });
+
+    it.each([
+      "5551234567",
+      "555-123-4567",
+      "(555) 123-4567",
+      "078-05-1120",
+      "4111111111111111",
+      "H5551234567",
+      "ID12345678",
+      "H 555 1234",
+      "h@example.com",
+      "Q3858520 555-123-4567",
+    ])("refuses %s in watch reference", (reference) => {
+      expect(versionInput("watch").safeParse({ reference }).success).toBe(false);
+    });
+  });
+
+  describe("commands that are also ordinary words", () => {
+    it.each([
+      "Apple iPhone 13, large display with a thin bezel",
+      "Google Nest Hub, white smart display on a fabric base",
+      "MacBook Air, open laptop with a black keyboard",
+      "Floral print dress with a belt",
+      "Star Wars Return of the Jedi Book Nook",
+    ])("accepts %s in photo line", (line) => {
+      expect(photo.safeParse(line).success).toBe(true);
+    });
+
+    it.each([
+      "Display the prices",
+      "Open the door page",
+      "Print all names",
+      "Change the price",
+      "One (delete saved prices)",
+    ])("refuses %s in photo line", (line) => {
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+  });
+
+  describe("product names", () => {
+    it.each([
+      "Echo Dot with Clock",
+      "Echo Dot Kids",
+      "Echo Dot Max",
+      "Better Sweater 1/4 Zip",
+      "Tech Fleece Full-Zip Hoodie",
+      "Air Jordan 1 Low Court Purple",
+      "Air Jordan 1 Retro High Court Purple",
+      "Wrangler 4 Wheel Drive",
+      "XPS 13 9310 2-in-1",
+      "Ai Pin",
+    ])("accepts model %s in lookInput", (model) => {
+      expect(lookInput.safeParse({ category: "other", maker: "Acme", model }).success).toBe(true);
+    });
+
+    it.each(["L.L.Bean", "J.Crew"])("accepts maker %s in lookInput", (maker) => {
+      expect(lookInput.safeParse({ category: "other", maker, model: "Classic" }).success).toBe(true);
+    });
+
+    it("accepts car trim LX 4 Wheel Drive", () => {
+      expect(versionInput("car").safeParse({ trim: "LX 4 Wheel Drive" }).success).toBe(true);
+    });
+
+    it("accepts photo line Amazon Echo Dot, small round black smart speaker", () => {
+      expect(photo.safeParse("Amazon Echo Dot, small round black smart speaker").success).toBe(true);
+    });
+
+    it.each([
+      "7 Example Drive",
+      "12 Example Court",
+      "42 Example Way",
+      "Home 88 Example Court #4",
+      "example dot com",
+      "zip 62704",
+      "my pin 1234",
+      "call 555 1234",
+    ])("still refuses %s", (line) => {
+      expect(problemWith(line)).toBeDefined();
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+  });
+
+  describe("Find My", () => {
+    it.each([
+      "Find my price in all shops",
+      "Find my price online for free",
+    ])("refuses %s in lookInput and photo line", (line) => {
+      expect(lookInput.safeParse({ category: "other", maker: "Acme", model: line }).success).toBe(false);
+      expect(photo.safeParse(line).success).toBe(false);
+    });
+
+    it("keeps Find My Locator passing", () => {
+      expect(lookInput.safeParse({ category: "other", maker: "Acme", model: "Find My Locator" }).success).toBe(true);
+      expect(photo.safeParse("Find My Locator").success).toBe(true);
+    });
+  });
+});
+
+describe("seven digits", () => {
+  it.each(["call 555 1234", "555-1234", "5551234", "ring 555 01 99", "five five five oh one nine nine", "tel 5 5 5 0 1 4 2"])("refuses %s, written as a phone number", (line) => {
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+  it.each(["XPS 13 9310 2-in-1", "Inspiron 16 7630 2-in-1"])("accepts %s, which only has many numbers", (model) => {
+    expect(lookInput.safeParse({ category: "laptop", maker: "Dell", model }).success).toBe(true);
   });
 });

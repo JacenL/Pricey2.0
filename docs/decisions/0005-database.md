@@ -46,6 +46,8 @@ Before search or storage, including bulk additions, validate maker and model wit
 
 These are spelling checks. A person's name, an unlabelled short number, digits in a product-code or year format, an unlisted street ending, a disguised domain, letters interleaved with digits, a word split between fields, or a paraphrased instruction can pass. Private numbers shaped like a dated series or a part number can pass. Real products with long numeric codes, domain-like names, possessive titles or command words can be refused. The [results file](../../src/catalogue/names.results.md) records the benchmark outcomes. The rates do not guarantee recognition of new spellings.
 
+Street names of four or more words get through, and a shop may be named after its domain.
+
 On 100 private texts written by someone else, about 9 of 10 were refused, so the filter is the second line of defence, never the only one.
 
 The picture step still limits the fields it can fill, a person confirms before search or storage (S3.3), and search treats names as data and takes links only from results (0002).
