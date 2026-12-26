@@ -19,6 +19,7 @@ export type Line = {
   condition: "new" | "used";
   amount: string;
   age: string | null;
+  onlyFor: string | null;
   sources: {
     name: string;
     url: string;
@@ -30,7 +31,6 @@ export type Line = {
 export type Tag = {
   lines: Line[];
   dependsOn: string | null;
-  onlyFor: string | null;
 };
 
 const MS_PER_DAY = 86_400_000;
@@ -145,6 +145,14 @@ function amountsDiffer(
   return false;
 }
 
+function isProperSubset(a: Set<string>, b: Set<string>): boolean {
+  if (a.size >= b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
 function computeDependsOn(pricedVersions: Version[]): string | null {
   if (pricedVersions.length <= 1) return null;
 
@@ -163,7 +171,7 @@ function computeDependsOn(pricedVersions: Version[]): string | null {
     }
   }
 
-  const differingKeys = new Set<string>();
+  const groups: Set<string>[] = [];
   for (let i = 0; i < pricedVersions.length; i++) {
     for (let j = i + 1; j < pricedVersions.length; j++) {
       const aAmounts = amounts[i];
@@ -172,11 +180,23 @@ function computeDependsOn(pricedVersions: Version[]): string | null {
       const a = pricedVersions[i];
       const b = pricedVersions[j];
       if (!a || !b) continue;
+      const group = new Set<string>();
       for (const key of orderedKeys) {
         if (a.details[key] !== b.details[key]) {
-          differingKeys.add(key);
+          group.add(key);
         }
       }
+      if (group.size > 0) {
+        groups.push(group);
+      }
+    }
+  }
+
+  const differingKeys = new Set<string>();
+  for (const group of groups) {
+    if (groups.some((other) => isProperSubset(other, group))) continue;
+    for (const key of group) {
+      differingKeys.add(key);
     }
   }
 
@@ -191,20 +211,23 @@ function describeVersion(version: Version): string {
   return values.join(", ");
 }
 
-function computeOnlyFor(versions: Version[], pricedVersions: Version[]): string | null {
-  if (pricedVersions.length === 0 || pricedVersions.length === versions.length) {
+function computeOnlyFor(versions: Version[], condition: "new" | "used"): string | null {
+  const withCondition = versions.filter((v) => v.prices.some((p) => p.condition === condition));
+  if (withCondition.length === 0 || withCondition.length === versions.length) {
     return null;
   }
-  if (pricedVersions.length >= 4) {
-    return `Price is for ${pricedVersions.length} of ${versions.length} versions`;
+  const hasMultiDetail = withCondition.some((v) => Object.keys(v.details).length >= 2);
+  if (withCondition.length >= 4 || (withCondition.length >= 2 && hasMultiDetail)) {
+    return `Price is for ${withCondition.length} of ${versions.length} versions`;
   }
-  return `Price is for ${joinList(pricedVersions.map(describeVersion))}`;
+  return `Price is for ${joinList(withCondition.map(describeVersion))}`;
 }
 
 function buildLine(
   activeVersions: Version[],
   condition: "new" | "used",
   today: string,
+  chosen: string | undefined,
 ): Line | null {
   const prices: Price[] = [];
   for (const version of activeVersions) {
@@ -241,9 +264,14 @@ function buildLine(
         },
         oldestUtcDay: utcDay,
       });
-    } else if (utcDay < existing.oldestUtcDay) {
-      existing.oldestUtcDay = utcDay;
-      existing.source.checked = formatCheckedDate(price.pricedOn);
+    } else {
+      if (existing.source.credit === null && price.sourceCredit !== null) {
+        existing.source.credit = price.sourceCredit;
+      }
+      if (utcDay < existing.oldestUtcDay) {
+        existing.oldestUtcDay = utcDay;
+        existing.source.checked = formatCheckedDate(price.pricedOn);
+      }
     }
   }
 
@@ -251,6 +279,7 @@ function buildLine(
     condition,
     amount: formatRange(lowCents, highCents),
     age: formatAge(maxAge),
+    onlyFor: chosen !== undefined ? null : computeOnlyFor(activeVersions, condition),
     sources: Array.from(sourceByUrl.values(), (entry) => entry.source),
   };
 }
@@ -261,18 +290,17 @@ export function priceTag(versions: Version[], today: string, chosen?: string): T
 
   const lines: Line[] = [];
   for (const condition of CONDITIONS) {
-    const line = buildLine(activeVersions, condition, today);
+    const line = buildLine(activeVersions, condition, today, chosen);
     if (line !== null) lines.push(line);
   }
 
   if (chosen !== undefined) {
-    return { lines, dependsOn: null, onlyFor: null };
+    return { lines, dependsOn: null };
   }
 
   const pricedVersions = versions.filter((v) => v.prices.length > 0);
   return {
     lines,
     dependsOn: computeDependsOn(pricedVersions),
-    onlyFor: computeOnlyFor(versions, pricedVersions),
   };
 }

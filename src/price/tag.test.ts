@@ -30,12 +30,10 @@ describe("priceTag", () => {
     expect(priceTag([], "2026-12-25")).toEqual({
       lines: [],
       dependsOn: null,
-      onlyFor: null,
     });
     expect(priceTag([makeVersion({ prices: [] })], "2026-12-25")).toEqual({
       lines: [],
       dependsOn: null,
-      onlyFor: null,
     });
   });
 
@@ -71,6 +69,7 @@ describe("priceTag", () => {
           condition: "new",
           amount: "$199",
           age: null,
+          onlyFor: null,
           sources: [
             {
               name: "Maker Store",
@@ -84,6 +83,7 @@ describe("priceTag", () => {
           condition: "used",
           amount: "$120 to $150",
           age: null,
+          onlyFor: null,
           sources: [
             {
               name: "Resale Site",
@@ -95,7 +95,6 @@ describe("priceTag", () => {
         },
       ],
       dependsOn: null,
-      onlyFor: null,
     });
 
     const usedOnly = priceTag(
@@ -189,15 +188,13 @@ describe("priceTag", () => {
     ];
 
     expect(priceTag(versions, "2026-12-25")).toMatchObject({
-      lines: [{ condition: "new", amount: "$999 to $1,199" }],
+      lines: [{ condition: "new", amount: "$999 to $1,199", onlyFor: null }],
       dependsOn: "Depends on storage",
-      onlyFor: null,
     });
 
     expect(priceTag(versions, "2026-12-25", "v2")).toMatchObject({
-      lines: [{ condition: "new", amount: "$1,099 to $1,199" }],
+      lines: [{ condition: "new", amount: "$1,099 to $1,199", onlyFor: null }],
       dependsOn: null,
-      onlyFor: null,
     });
   });
 
@@ -229,31 +226,133 @@ describe("priceTag", () => {
     expect(priceTag(sneakerVersions, "2026-12-25").dependsOn).toBe("Depends on colors");
   });
 
-  it("formats onlyFor for one, two, three, four+, and basic versions (S3.6)", () => {
+  it("formats onlyFor per line for one, two, three, four+, multi-detail, and basic versions (S3.6)", () => {
     const v1 = makeVersion({ id: "v1", details: { storage: "128 GB" }, prices: [makePrice()] });
     const v2 = makeVersion({ id: "v2", details: { storage: "256 GB" }, prices: [makePrice()] });
     const v3 = makeVersion({ id: "v3", details: { storage: "512 GB" }, prices: [makePrice()] });
     const v4 = makeVersion({ id: "v4", details: { storage: "1 TB" }, prices: [makePrice()] });
     const empty = makeVersion({ id: "u1", details: { storage: "2 TB" }, prices: [] });
 
-    expect(priceTag([v1, empty], "2026-12-25").onlyFor).toBe("Price is for 128 GB");
-    expect(priceTag([v1, v2, empty], "2026-12-25").onlyFor).toBe("Price is for 128 GB and 256 GB");
-    expect(priceTag([v1, v2, v3, empty], "2026-12-25").onlyFor).toBe(
+    expect(priceTag([v1, empty], "2026-12-25").lines[0]?.onlyFor).toBe("Price is for 128 GB");
+    expect(priceTag([v1, v2, empty], "2026-12-25").lines[0]?.onlyFor).toBe(
+      "Price is for 128 GB and 256 GB",
+    );
+    expect(priceTag([v1, v2, v3, empty], "2026-12-25").lines[0]?.onlyFor).toBe(
       "Price is for 128 GB, 256 GB and 512 GB",
     );
-    expect(priceTag([v1, v2, v3, v4, empty], "2026-12-25").onlyFor).toBe("Price is for 4 of 5 versions");
+    expect(priceTag([v1, v2, v3, v4, empty], "2026-12-25").lines[0]?.onlyFor).toBe(
+      "Price is for 4 of 5 versions",
+    );
 
     const basic = makeVersion({ id: "b1", details: {}, prices: [makePrice()] });
-    expect(priceTag([basic, empty], "2026-12-25").onlyFor).toBe("Price is for the basic version");
+    expect(priceTag([basic, empty], "2026-12-25").lines[0]?.onlyFor).toBe(
+      "Price is for the basic version",
+    );
+
+    // single version with several details names them all
+    const car1 = makeVersion({ id: "c1", details: { year: "2022", trim: "LX" }, prices: [makePrice()] });
+    const car2 = makeVersion({ id: "c2", details: { year: "2023", trim: "EX" }, prices: [makePrice()] });
+    const carEmpty = makeVersion({ id: "c3", details: { year: "2024", trim: "SX" }, prices: [] });
+    expect(priceTag([car1, carEmpty], "2026-12-25").lines[0]?.onlyFor).toBe("Price is for 2022, LX");
+    // two or more when one has several details -> count
+    expect(priceTag([car1, car2, carEmpty], "2026-12-25").lines[0]?.onlyFor).toBe(
+      "Price is for 2 of 3 versions",
+    );
+
+    // per-condition onlyFor
+    const newOnly = makeVersion({
+      id: "n1",
+      details: { storage: "128 GB" },
+      prices: [makePrice({ condition: "new", lowCents: 10000, highCents: 10000 })],
+    });
+    const usedOnly = makeVersion({
+      id: "u2",
+      details: { storage: "256 GB" },
+      prices: [makePrice({ condition: "used", lowCents: 5000, highCents: 5000 })],
+    });
+    expect(priceTag([newOnly, usedOnly], "2026-12-25").lines.map((l) => [l.condition, l.onlyFor])).toEqual([
+      ["new", "Price is for 128 GB"],
+      ["used", "Price is for 256 GB"],
+    ]);
 
     // chosen clears onlyFor
-    expect(priceTag([v1, empty], "2026-12-25", "v1").onlyFor).toBeNull();
+    expect(priceTag([v1, empty], "2026-12-25", "v1").lines[0]?.onlyFor).toBeNull();
     // missing chosen id yields empty lines
     expect(priceTag([v1], "2026-12-25", "missing")).toEqual({
       lines: [],
       dependsOn: null,
-      onlyFor: null,
     });
+  });
+
+  it("keeps the first non-null credit among prices sharing a source link", () => {
+    const versions = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB" },
+        prices: [
+          makePrice({
+            sourceUrl: "https://example.com/shared",
+            sourceName: "Shared Store",
+            sourceCredit: null,
+            pricedOn: "2026-12-25",
+          }),
+        ],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB" },
+        prices: [
+          makePrice({
+            sourceUrl: "https://example.com/shared",
+            sourceName: "Second Entry",
+            sourceCredit: "First Credit",
+            pricedOn: "2026-12-20",
+          }),
+        ],
+      }),
+      makeVersion({
+        id: "v3",
+        details: { storage: "512 GB" },
+        prices: [
+          makePrice({
+            sourceUrl: "https://example.com/shared",
+            sourceName: "Third Entry",
+            sourceCredit: "Later Credit",
+            pricedOn: "2026-12-21",
+          }),
+        ],
+      }),
+    ];
+
+    expect(priceTag(versions, "2026-12-25").lines[0]?.sources).toEqual([
+      {
+        name: "Shared Store",
+        url: "https://example.com/shared",
+        credit: "First Credit",
+        checked: "Dec 20, 2026",
+      },
+    ]);
+  });
+
+  it("drops larger differing detail groups in dependsOn when a smaller pair differs in a subset", () => {
+    const versions = [
+      makeVersion({
+        id: "v1",
+        details: { storage: "128 GB", colour: "red" },
+        prices: [makePrice({ lowCents: 10000, highCents: 10000 })],
+      }),
+      makeVersion({
+        id: "v2",
+        details: { storage: "256 GB", colour: "red" },
+        prices: [makePrice({ lowCents: 20000, highCents: 20000 })],
+      }),
+      makeVersion({
+        id: "v3",
+        details: { storage: "256 GB", colour: "blue" },
+        prices: [makePrice({ lowCents: 20000, highCents: 20000 })],
+      }),
+    ];
+    expect(priceTag(versions, "2026-12-25").dependsOn).toBe("Depends on storage");
   });
 
   it("shows the oldest checked date when multiple prices share a source link", () => {
@@ -409,6 +508,7 @@ describe("priceTag", () => {
           condition: "new",
           amount: "$180 to $320",
           age: "31 days old",
+          onlyFor: null,
           sources: [
             { name: "Store A", url: "https://example.com/a", credit: null, checked: "Nov 24, 2026" },
             { name: "Store C", url: "https://example.com/c", credit: null, checked: "Dec 20, 2026" },
@@ -418,13 +518,13 @@ describe("priceTag", () => {
           condition: "used",
           amount: "$120 to $150",
           age: "last known price",
+          onlyFor: "Price is for 256 GB",
           sources: [
             { name: "Store B", url: "https://example.com/b", credit: "Credit B", checked: "Jun 27, 2026" },
           ],
         },
       ],
       dependsOn: "Depends on storage",
-      onlyFor: null,
     });
   });
 });
