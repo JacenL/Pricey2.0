@@ -15,11 +15,11 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 - Each price names its provider, so all of Auto.dev's can be deleted at once (0003).
 
 ## What only the app checks
-The database does not know which price is sensible for a category, that the amount was stated in dollars, that a date is not in the future, or that two price guides are really two different sites. Every price must pass `priceInput` before it is saved.
+The database does not know which price is sensible for a category, that the amount was stated in dollars, that a date is not in the future, or that two price guides are really two different sites. It refuses email and web addresses in names, but not phone numbers or street addresses. So every name, version and price must pass `lookInput`, `versionInput` and `priceInput` before it is saved. These rules cannot spot a person's name, which is why people confirm a name first (S3.3).
 
 ## Copies
 - `production` is for the real site. `dev` is for building and trying things out.
-- `scripts/migrate.mjs` changes a copy only when it is named and `.env.local` points at it. Try a migration on `dev` first.
+- `scripts/migrate.mjs` changes a copy only when it is named, `.env.local` points at it, and the database itself says it is that copy. Try a migration on `dev` first.
 - Never edit a migration that was applied. The script refuses it. Add a new one.
 - Tests use a small Postgres in memory (PGlite), so they need no connection and no password. It is a newer Postgres than Neon's, so try each migration on `dev` as well.
 

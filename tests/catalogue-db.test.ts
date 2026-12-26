@@ -38,7 +38,7 @@ const known = async () => Object.fromEntries((await db.query<{ model: string; tw
 describe("names", () => {
   const key = async (name: string) => (await db.query<{ key: string }>("select name_key($1) as key", [name]))[0]!.key;
 
-  it.each([["WH-1000XM5", "wh1000 xm5"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"]])("treats %j and %j as the same", async (a, b) => {
+  it.each([["WH-1000XM5", "wh1000 xm5"], ["WH-1000XM5", "WH - 1000XM5"], ["WH-1000XM5", "WH -1000XM5"], ["Model O-", "Model O -"], ["Levi's", "LEVI’S"], ["Air  Max 90", "air max 90"], ["Mavic Mini", "Mavic‑Mini"], ["Ｇ Pro", "G Pro"]])("treats %j and %j as the same", async (a, b) => {
     expect(await key(a)).toBe(await key(b));
   });
 
@@ -71,6 +71,21 @@ describe("versions", () => {
     await expect(addVersion(look)).rejects.toThrow("unique");
   });
 
+  it("does not mistake what is inside a value for another field", async () => {
+    const look = await addLook("Acme", "One");
+    for (const details of [{ chip: "M4;memory=16 GB" }, { chip: 'M4", "memory": "16 GB' }, { chip: "M4", memory: "16 GB" }]) await addVersion(look, details);
+  });
+
+  it("keeps email and web addresses out of every name (S5.5)", async () => {
+    const look = await addLook("Acme", "One");
+    for (const bad of ["demo@example.invalid", "see https://example.com", "WWW.example.com"]) {
+      await expect(addLook(bad, "Two")).rejects.toThrow("check");
+      await expect(addLook("Acme", bad)).rejects.toThrow("check");
+      await expect(addVersion(look, { chip: bad })).rejects.toThrow("check");
+      await expect(db.query("insert into outside_twins (look_id, name, source_url) values ($1, $2, $3)", [look, bad, link])).rejects.toThrow("check");
+    }
+  });
+
   it.each([[["256 GB"]], ["256 GB"], [{ storage: 256 }], [{ storage: ["256 GB"] }], [{ storage: null }]])("refuses the details %j", async (details) => {
     const look = await addLook("Acme", "One");
     await expect(db.query("insert into versions (look_id, details) values ($1, $2::text::jsonb)", [look, JSON.stringify(details)])).rejects.toThrow();
@@ -83,7 +98,7 @@ describe("prices (S5.2)", () => {
     const version = await addVersion(look);
     await addPrice(version);
     await addPrice(version, { condition: "new", basis: "retail", evidence_count: 1 });
-    await addPrice(await addVersion(look, { storage: "1 TB" }), { basis: "guides", evidence_count: 2, more_source_urls: ["https://guide.example.org/"] });
+    await addPrice(await addVersion(look, { storage: "1 TB" }), { basis: "guides", evidence_count: 2, high_cents: 12_000, more_source_urls: ["https://guide.example.org/"] });
     await expect(addPrice(version)).rejects.toThrow("unique");
   });
 
@@ -92,7 +107,7 @@ describe("prices (S5.2)", () => {
     ["no date", { priced_on: null }], ["no condition", { condition: null }], ["an unknown condition", { condition: "refurbished" }],
     ["a price of nothing", { low_cents: 0 }], ["a range the wrong way round", { low_cents: 20_000 }],
     ["four sellers", { evidence_count: 4 }], ["one guide", { basis: "guides", evidence_count: 1 }],
-    ["two guides with one link", { basis: "guides", evidence_count: 2 }], ["a used price from a shop", { basis: "retail" }],
+    ["two guides with one link", { basis: "guides", evidence_count: 2, high_cents: 12_000 }], ["guides more than 20% apart", { basis: "guides", evidence_count: 2, high_cents: 12_001, more_source_urls: [link] }], ["a used price from a shop", { basis: "retail" }],
     ["a new price from listings", { condition: "new" }], ["a bad second link", { more_source_urls: [link, "ftp://example.com"] }],
     ["an empty second link", { more_source_urls: [null] }], ["an unknown provider", { provider: "ebay" }],
   ])("refuses %s", async (_, change) => {

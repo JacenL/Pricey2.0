@@ -2,22 +2,27 @@
 -- The words are explained in SPEC.md, the reasons in docs/decisions/0005-database.md.
 create extension if not exists vector;
 
--- The same name in different spellings gives the same key: "WH-1000XM5" and "wh1000 xm5".
+-- The same name in different spellings gives the same key: "WH-1000XM5", "wh1000 xm5" and "WH - 1000XM5".
 -- What tells products apart stays: "S24" and "S24+", "Model O" and "Model O-", "1 2" and "12".
 create function public.name_key(name text) returns text
 language sql immutable strict parallel safe as $$
-  select regexp_replace(regexp_replace(regexp_replace(
+  select regexp_replace(regexp_replace(regexp_replace(regexp_replace(
     translate(lower(normalize(name, NFKC)), U&'_\2010\2011\2012\2013\2014\2212\2019', ' ------'''),
+    '\s+-\s*(?=[[:alnum:]])', '-', 'g'),
     '([0-9])[-\s]+(?=[0-9])', '\1_', 'g'),
     '(?<=[[:alnum:]])[-''](?=[[:alnum:]])', '', 'g'),
     '\s+', '', 'g')
 $$;
 
+-- Written as JSON, so a value can never be read as another field.
 create function public.version_key(details jsonb) returns text
 language sql immutable strict parallel safe as $$
-  select coalesce(string_agg(d.key || '=' || public.name_key(d.value), ';' order by d.key collate "C"), '')
-  from jsonb_each_text(details) as d
+  select coalesce(jsonb_object_agg(d.key, public.name_key(d.value))::text, '{}') from jsonb_each_text(details) as d
 $$;
+
+-- Email and web addresses never belong in a name (S5.5). The app also refuses phone numbers and street addresses.
+create function public.has_contact(words text) returns boolean
+language sql immutable parallel safe as $$ select coalesce(words ~* '\S@\S|://|www\.', false) $$;
 
 -- https only, with a normal host name: no sign-in part, port or bare number address.
 create function public.is_web_link(url text) returns boolean
@@ -34,8 +39,8 @@ create table looks (
   id bigint generated always as identity primary key,
   category text not null check (category in
     ('phone', 'laptop', 'tablet', 'keyboard', 'headphones', 'console', 'camera', 'watch', 'sneaker', 'car', 'other')),
-  maker text not null check (length(maker) <= 60),
-  model text not null check (length(model) <= 120),
+  maker text not null check (length(maker) <= 60 and not public.has_contact(maker)),
+  model text not null check (length(model) <= 120 and not public.has_contact(model)),
   maker_key text not null generated always as (public.name_key(maker)) stored check (maker_key <> ''),
   model_key text not null generated always as (public.name_key(model)) stored check (model_key <> ''),
   created_at timestamptz not null default now(),
@@ -49,7 +54,8 @@ create table versions (
   look_id bigint not null references looks on delete cascade,
   -- For example {"storage": "256 GB"}. Empty means the version is not known.
   details jsonb not null default '{}'
-    check (jsonb_typeof(details) = 'object' and not jsonb_path_exists(details, 'strict $.* ? (@.type() != "string")')),
+    check (jsonb_typeof(details) = 'object' and not jsonb_path_exists(details, 'strict $.* ? (@.type() != "string")'))
+    check (not public.has_contact(details::text)),
   details_key text not null generated always as (public.version_key(details)) stored,
   created_at timestamptz not null default now(),
   checked_at timestamptz,
@@ -75,9 +81,9 @@ create table prices (
   unique (version_id, condition),
   check (high_cents >= low_cents),
   check ((condition = 'new') = (basis = 'retail')),
-  -- "Typical used price" in SPEC.md: five sellers, or two independent guides with a link to each.
+  -- "Typical used price" in SPEC.md: five sellers, or two independent guides within 20% of each other, with a link to each.
   check (evidence_count >= case basis when 'retail' then 1 when 'listings' then 5 else 2 end),
-  check (basis <> 'guides' or cardinality(more_source_urls) >= 1)
+  check (basis <> 'guides' or (cardinality(more_source_urls) >= 1 and high_cents::bigint * 5 <= low_cents::bigint * 6))
 );
 
 -- Two looks people could mix up, stored once. A look cannot be deleted while it is here:
@@ -93,7 +99,7 @@ create index on look_twins (twin_id);
 -- Near twins we have no entry for.
 create table outside_twins (
   look_id bigint not null references looks on delete cascade,
-  name text not null check (length(name) <= 180),
+  name text not null check (length(name) <= 180 and not public.has_contact(name)),
   name_key text not null generated always as (public.name_key(name)) stored check (name_key <> ''),
   source_url text not null check (public.is_web_link(source_url)),
   primary key (look_id, name_key)
