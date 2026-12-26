@@ -16,17 +16,18 @@ function read(answer: Answers, name: string, rows: number, width: number, min: n
   return data;
 }
 
+/** Whether a box has a real area on the picture. */
+const possible = ({ left, top, right, bottom }: Box) =>
+  [left, top, right, bottom].every(Number.isFinite) && left < right && top < bottom && left < 1 && top < 1 && right > 0 && bottom > 0;
 function validate(box: Box) {
-  const { left, top, right, bottom } = box;
-  check([left, top, right, bottom].every(Number.isFinite));
-  check(left < right && top < bottom && left < 1 && top < 1 && right > 0 && bottom > 0);
+  check(possible(box));
   return box;
 }
 
 export function plates(answer: Answers, zoomed = false) {
   const scores = read(answer, "scores", 300, 1, 0, 1);
   // D-FINE's raw proposals can extend outside the image and even have negative
-  // widths at low scores. A selected detection must have a real area on the crop.
+  // widths at low scores. Such a weak one shows nothing. A sure one must have a real area on the crop.
   const boxes = read(answer, "boxes", 300, 4, -8, 8);
   check(boxes.some(value => value !== 0));
   check(scores.some(score => score > 0));
@@ -37,8 +38,11 @@ export function plates(answer: Answers, zoomed = false) {
     const score = scores[i]!;
     const x = boxes[4 * i]!, y = boxes[4 * i + 1]!, w = boxes[4 * i + 2]!, h = boxes[4 * i + 3]!;
     if (score >= 0.25) {
-      check(w <= 2 && h <= 2);
-      const box = validate({ left: x - w / 2, top: y - h / 2, right: x + w / 2, bottom: y + h / 2 });
+      const box = { left: x - w / 2, top: y - h / 2, right: x + w / 2, bottom: y + h / 2 };
+      if (!(possible(box) && w <= 2 && h <= 2)) {
+        check(score < 0.35);
+        continue;
+      }
       // Whole keyboards and screens can look like plates. Retain strong
       // detections at any size. A 2x close-up shows a quarter of the area.
       if (w * h * (zoomed ? 0.25 : 1) <= 0.2 || score >= 0.75) found.push(box);

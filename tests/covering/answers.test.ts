@@ -83,6 +83,17 @@ describe("reading full model answers", () => {
     }
   });
 
+  it("leaves out a weak guess with an impossible box, and stops at a sure one", () => {
+    for (const box of [[0.5, 0.5, -0.02, 0.1], [0.5, 0.5, 0.1, 0], [1.4, 0.5, 0.1, 0.1], [0.5, 0.5, 3, 0.1]]) {
+      const out = plateOutput();
+      out.boxes.data.set(box, 0);
+      out.scores.data.set([0.3, 0.01, 0.01]);
+      expect(plates(out).found).toEqual([]);
+      out.scores.data.set([0.4, 0.01, 0.01]);
+      expect(() => plates(out)).toThrow("Invalid covering result");
+    }
+  });
+
   it("keeps the strongest small candidate's close-up in bounds", () => {
     const out = plateOutput();
     out.scores.data.set([0.22, 0.24, 0.15]); // all below the limit of 0.25
