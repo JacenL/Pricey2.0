@@ -316,8 +316,9 @@ describe("addItems", () => {
       pictures: [goodPicture(0), goodPicture(0, { url: "https://example.com/dup.jpg" })],
     });
     const report = await addItems(db, [item], TODAY);
-    expect(report.refused).toHaveLength(3);
+    expect(report.refused).toHaveLength(4);
     expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused).toContain("Apple iPhone 15 Pro, 256 GB: Appears twice in this item.");
     expect(report.refused.some((r) => r.includes("used price") && r.includes("twice"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("twice"))).toBe(true);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
@@ -1612,6 +1613,43 @@ describe("one wrong part refuses the whole item", () => {
       expect(saved.length, `question ${failing}`).toBeGreaterThanOrEqual(1);
       expect([...report.refused, ...report.recognition].join(" ")).toContain("the connection was lost");
     }
+  });
+
+  it("counts neither of two items as unlike all others when saving them as twins fails", async () => {
+    const [phone, other] = [goodItem({ twins: [] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], twins: [] })];
+    await addItems(db, [phone, other], TODAY);
+    await checkItems(db, [phone, other], TODAY);
+    const known = () => db.query<{ n: number }>("select count(*)::int as n from looks where twins_checked_at is not null");
+    expect(await known()).toEqual([{ n: 2 }]);
+    const failing: WritingDb = {
+      query: db.query,
+      together: ((steps: Parameters<WritingDb["together"]>[0]) => steps.some(([text]) => text.includes("insert into look_twins")) ? Promise.reject(new Error("the connection was lost")) : db.together(steps)) as WritingDb["together"],
+    };
+    const report = await addItems(failing, [{ ...phone, twins: [{ maker: "Google", model: "Pixel 9" }] }], TODAY);
+    expect(report.refused.join(" ")).toContain("the connection was lost");
+    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
+    expect(await known()).toEqual([{ n: 0 }]);
+  });
+
+  it("refuses an item whose twin has a wrong entry in the same file, also with a link or when the twin is saved", async () => {
+    const twin = { maker: "Google", model: "Pixel 9" };
+    const other = goodItem({ ...twin, pictures: [goodPicture(1)] });
+    const refused = "Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.";
+    const linked = await addItems(db, [goodItem({ twins: [{ ...twin, sourceUrl: "https://example.com/p9" }] }), { ...other, extra: 1 }], TODAY);
+    expect(linked.refused).toContain(refused);
+    expect(linked.added).toEqual([]);
+    await addItems(db, [other], TODAY);
+    const saved = await addItems(db, [goodItem({ twins: [twin] }), { ...other, extra: 1 }], TODAY);
+    expect(saved.refused).toContain(refused);
+    expect(saved.added).toEqual([]);
+  });
+
+  it("lists what stands twice also in an item with an unknown field", async () => {
+    const version = { details: { storage: "256 GB" }, prices: [goodPrice()] };
+    const { refused } = await addItems(db, [{ ...goodItem({ versions: [version, version], twins: [{ maker: "apple", model: "iphone 15 pro" }] }), extra: 1 }], TODAY);
+    expect(refused).toContain('Apple iPhone 15 Pro: Unrecognized key: "extra".');
+    expect(refused).toContain("Apple iPhone 15 Pro, 256 GB: Appears twice in this item.");
+    expect(refused.some((line) => line.endsWith("An item cannot be its own twin."))).toBe(true);
   });
 
   it("lists every wrong field of one entry, not only the first five", async () => {

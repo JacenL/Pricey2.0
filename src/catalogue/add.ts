@@ -6,7 +6,7 @@ import { categories, lookInput, priceInput, versionInput, webLink, type LookInpu
 
 export type Report = { added: string[]; refreshed: string[]; checked: string[]; unchanged: string[]; removed: string[]; refused: string[]; recognition: string[] };
 
-type ParsedVersion = { label: string; details: VersionDetails; json: string; prices: PriceInput[] };
+type ParsedVersion = { label: string; details: VersionDetails; json: string; prices: PriceInput[]; wrong: boolean };
 type ParsedPicture = { url: string; credit?: string; sha256: string; width: number; height: number; vector: string };
 type ParsedName = { words: string; vector: string };
 type ParsedTwin = { maker: string; model: string; sourceUrl?: string };
@@ -249,7 +249,7 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
       seen.add(pRes.data.condition);
       prices.push(pRes.data);
     }
-    versions.push({ label: vLabel, details, json: JSON.stringify(details), prices });
+    versions.push({ label: vLabel, details, json: JSON.stringify(details), prices, wrong: !detailsRes?.success });
   }
 
   const pictures: ParsedPicture[] = [];
@@ -325,8 +325,7 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
     if (whole) { refused.push(`${fallback}: ${issues(lookRes.error)}.`); return { whole, refused }; }
     return { whole: `${fallback}: ${issues(lookRes.error)}.`, refused };
   }
-  if (whole) return { whole, refused };
-  return { refused, item: { name, label, look: lookRes.data, different, versions, pictures, hasPictures: data.pictures !== undefined, twins, wrongPictures } };
+  return { ...(whole ? { whole } : {}), refused, item: { name, label, look: lookRes.data, different, versions, pictures, hasPictures: data.pictures !== undefined, twins, wrongPictures } };
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
@@ -384,22 +383,25 @@ const versionKeyOf = async (db: WritingDb, json: string) =>
 const nameKeysOf = async (db: WritingDb, maker: string, model: string) =>
   (await db.query<{ maker_key: string; model_key: string }>("select name_key($1) as maker_key, name_key($2) as model_key", [maker, model]))[0]!;
 
-/** Refuses a twin that stands twice in one item, however it is spelled. */
-async function dropRepeatedTwins(db: WritingDb, item: ParsedItem, report: Report) {
-  if (!item.twins) return;
+/** What stands twice in one item, however it is spelled, and an item that is its own twin. */
+async function repeats(db: WritingDb, { label, look, versions, twins }: ParsedItem): Promise<string[]> {
+  const refused: string[] = [];
   const seen = new Set<string>();
-  const once: ParsedTwin[] = [];
-  for (const twin of item.twins) {
-    const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-    const key = `${maker_key}\0${model_key}`;
-    if (seen.has(key)) {
-      report.refused.push(`${item.label}, twin ${lookLabel(twin.maker, twin.model)}: Appears twice in this item.`);
-      continue;
-    }
+  for (const version of versions) {
+    if (version.wrong) continue; // it has its own line already
+    const key = await versionKeyOf(db, version.json);
+    if (seen.has(key)) refused.push(`${version.label}: Appears twice in this item.`);
     seen.add(key);
-    once.push(twin);
   }
-  item.twins = once;
+  const own = await nameKeyOf(db, look.maker, look.model);
+  const names = new Set<string>();
+  for (const twin of twins ?? []) {
+    const key = await nameKeyOf(db, twin.maker, twin.model);
+    if (key === own) refused.push(`${label}, twin ${lookLabel(twin.maker, twin.model)}: An item cannot be its own twin.`);
+    else if (names.has(key)) refused.push(`${label}, twin ${lookLabel(twin.maker, twin.model)}: Appears twice in this item.`);
+    names.add(key);
+  }
+  return refused;
 }
 
 /** A spread into push() passes every entry as an argument, and a long list ends the run. */
@@ -445,10 +447,10 @@ async function forEachItem(
       own.label = rawName(raw, index);
       const read = reads[index]!;
       append(report.refused, read.refused);
+      if (read.item) append(report.refused, await repeats(db, read.item));
       if (read.whole || !read.item) { whole.push(read.whole ?? `${own.label}: ${NOTHING}`); continue; }
       own.label = read.item.label;
       const shas = read.item.pictures.map((p) => p.sha256);
-      await dropRepeatedTwins(db, read.item, report);
       if (report.refused.length > 0) { whole.push(`${own.label}: ${NOTHING}`); continue; }
       const saved = await loadSaved(db, read.item.look, shas, read.item.twins ?? []);
       if (saved.exact && saved.exact.category !== read.item.look.category) {
@@ -561,25 +563,23 @@ type FileNames = { all: Set<string>; bad: Set<string> };
 const nameKeyOf = async (db: WritingDb, maker: string, model: string) => Object.values(await nameKeysOf(db, maker, model)).join("\0");
 
 /**
- * The names in a file, and those whose entry the file itself shows to be wrong, before anything is saved. Whoever needs
+ * The names in a file, and those whose entry the file itself shows to be wrong, before anything is saved. Whoever names
  * a wrong entry as a twin is wrong too, and so on through the whole file. The reasons come later, item by item.
  */
 async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof readItem>[]): Promise<FileNames> {
   const file: FileNames = { all: new Set(), bad: new Set() };
-  const needs: { key: string; twins: string[] }[] = [];
-  const twice = (keys: string[]) => new Set(keys).size < keys.length;
+  const needs: { key: string; twins: { key: string; open: boolean }[] }[] = [];
   async function readName({ maker, model }: LookInput, { item, whole, refused }: ReturnType<typeof readItem>) {
     const key = await nameKeyOf(db, maker, model);
     file.all.add(key);
     file.bad.add(key); // until everything about it is known to be right
     if (!item || whole || refused.length > 0 || item.wrongPictures.length > 0) return;
-    const versions = [];
-    for (const { json } of item.versions) versions.push(await versionKeyOf(db, json));
+    if ((await repeats(db, item)).length > 0) return;
     const twins = [];
+    // Without a link and not saved yet, a twin needs an entry in this file.
     for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !(await findLook(db, maker, model)) });
-    if (twice(versions) || twice([key, ...twins.map((twin) => twin.key)])) return;
     file.bad.delete(key);
-    needs.push({ key, twins: twins.filter((twin) => twin.open).map((twin) => twin.key) });
+    needs.push({ key, twins });
   }
   for (const [index, read] of reads.entries()) {
     const raw = (input as ({ maker?: unknown; model?: unknown } | null)[])[index];
@@ -595,17 +595,16 @@ async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof
   }
   for (let before = -1; before < file.bad.size;) {
     before = file.bad.size;
-    for (const { key, twins } of needs) if (twins.some((twin) => file.bad.has(twin) || !file.all.has(twin))) file.bad.add(key);
+    for (const { key, twins } of needs) if (twins.some((twin) => file.bad.has(twin.key) || (twin.open && !file.all.has(twin.key)))) file.bad.add(key);
   }
   return file;
 }
 
 /** Why a twin could not be saved after all items of the file are, as far as that can be known before. */
-async function twinProblem(db: WritingDb, item: ParsedItem, saved: SavedState, twin: ParsedTwin, file: FileNames): Promise<string | undefined> {
+async function twinProblem(db: WritingDb, saved: SavedState, twin: ParsedTwin, file: FileNames): Promise<string | undefined> {
   const key = await nameKeyOf(db, twin.maker, twin.model);
-  if (key === (await nameKeyOf(db, item.look.maker, item.look.model))) return "An item cannot be its own twin.";
+  if (file.bad.has(key)) return "Its entry in this file is refused, so it cannot be saved.";
   if (await findLook(db, twin.maker, twin.model)) return undefined;
-  if (!twin.sourceUrl && file.bad.has(key)) return "Its entry in this file is refused, so it cannot be saved.";
   // Whether the item of that name in this file is saved, only the end shows. So its place in the file makes no difference.
   if (file.all.has(key)) return undefined;
   if (!twin.sourceUrl) return "An outside twin needs a source link.";
@@ -637,11 +636,8 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
       pending.added.push(item.label);
     }
 
-    const seenKeys = new Set<string>();
     for (const version of item.versions) {
       const vKey = await versionKeyOf(db, version.json);
-      if (seenKeys.has(vKey)) { report.refused.push(`${version.label}: Appears twice in this item.`); continue; }
-      seenKeys.add(vKey);
       const existingVersion = saved.versionsByKey.get(vKey);
       if (existingVersion) pending.unchanged.push(version.label);
       else {
@@ -737,19 +733,27 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
     }
 
     let unsavedTwin = false;
+    const newTwins: number[] = []; // saved items that are not yet saved as twins of this one
     for (const twin of item.twins ?? []) {
-      const problem = await twinProblem(db, item, saved, twin, file);
+      const problem = await twinProblem(db, saved, twin, file);
       if (problem) report.refused.push(`${item.label}, twin ${lookLabel(twin.maker, twin.model)}: ${problem}`);
-      else if (!(await findLook(db, twin.maker, twin.model))) {
+      if (problem) continue;
+      const look = await findLook(db, twin.maker, twin.model);
+      if (look) {
+        const pair = saved.exact ? await db.query("select 1 from look_twins where look_id = least($1::bigint, $2::bigint) and twin_id = greatest($1::bigint, $2::bigint)", [saved.exact.id, look.id]) : [];
+        if (pair.length === 0) newTwins.push(look.id);
+      } else {
         // The outside twins that are saved already have the same link, or `twinProblem` would have said so.
         if (!saved.outsideTwins.has(await nameKeyOf(db, twin.maker, twin.model))) unsavedTwin = true;
       }
     }
     if (touchedPicture || addedName) {
       steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
-    } else if (unsavedTwin) {
+    } else if (unsavedTwin || newTwins.length > 0) {
       steps.push(["update looks set twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
+    // The twins are saved after all items. If that fails, neither may still count as "looks like nothing else".
+    if (newTwins.length > 0) steps.push(["update looks set twins_checked_at = null where id = any($1::bigint[])", [newTwins]]);
     if (!(await change(db, saved, steps, pending, own))) return;
     savedItems.push({ look: item.look, label: item.label });
 
@@ -812,7 +816,6 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
     const inFile = new Map<string, Set<string>>();
     for (const version of item.versions) {
       const vKey = await versionKeyOf(db, version.json);
-      if (inFile.has(vKey)) { report.refused.push(`${version.label}: Appears twice in this item.`); continue; }
       inFile.set(vKey, new Set(version.prices.map((price) => price.condition)));
       const existingVersion = saved.versionsByKey.get(vKey);
       if (!existingVersion) { report.refused.push(`${version.label}: Not found in the database.`); continue; }
