@@ -21,7 +21,7 @@ function copyOf(picture: ImageBitmap): Promise<ImageBitmap> {
  * It rejects when the models cannot run here or give other answers than they should.
  *
  * Wait for each `look` before the next one, so that a tap is next in line. Pictures are not closed here: close
- * each camera picture after its answer. A chosen photo works the same: `look` at it once, then `tap`.
+ * each camera picture after its answer. For a chosen photo, call `choose` once, then `tap`.
  * An answer that never comes, or a crash, rejects, and everything after it too. Then start again.
  */
 export async function startVision(onProgress: (bytes: number) => void) {
@@ -45,6 +45,8 @@ export async function startVision(onProgress: (bytes: number) => void) {
   return {
     /** At most six things. The same thing keeps its number while it stays in view. */
     look: (picture: ImageBitmap): Promise<Thing[]> => inTurn(async () => link.send({ job: "look" }, await copyOf(picture))),
+    /** The boxes of a chosen photo. It forgets the camera's things, and the first `look` afterwards starts fresh too. */
+    choose: (picture: ImageBitmap): Promise<Thing[]> => inTurn(async () => link.send({ job: "choose" }, await copyOf(picture))),
     /** `at` is the place as shares of the picture, like a box. */
     tap: (picture: ImageBitmap, at: Point): Promise<Tap> => inTurn(async () => link.send({ job: "pick", at: { x: at.x, y: at.y } }, await copyOf(picture))),
     stop: () => link.stop("stopped"),

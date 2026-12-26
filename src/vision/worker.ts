@@ -3,8 +3,8 @@ import { openEyes, type Tap } from "./eyes";
 import { downloads, type Download } from "./numbers";
 import type { Point, Thing } from "./things";
 
-/** "boxes" and "tap" are the phone check's, "look" and "pick" the camera's. */
-export type Job = { job: "boxes" | "tap" | "look" } | { job: "pick"; at: Point };
+/** "boxes" and "tap" are the phone check's, "look", "choose" and "pick" the camera's. */
+export type Job = { job: "boxes" | "tap" | "look" | "choose" } | { job: "pick"; at: Point };
 export type Ask = { id: number; job: "start" } | ({ id: number; frame: ImageBitmap } & Job);
 export type Started = { halfPrecision: boolean; runtime: string; sample: Sample; downloads: Download[] };
 /** `progress` is the number of new bytes. */
@@ -26,8 +26,8 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
     if (data.job === "pick") {
       const tap = await eyes.tap(data.frame, data.at);
       say({ id: data.id, result: tap }, "crop" in tap ? [tap.crop] : []);
-    } else if (data.job === "look") {
-      say({ id: data.id, result: await eyes.look(data.frame) });
+    } else if (data.job === "look" || data.job === "choose") {
+      say({ id: data.id, result: await eyes[data.job](data.frame) });
     } else {
       say({ id: data.id, result: data.job === "boxes" ? await engine.findBoxes(data.frame) : await engine.tap(data.frame) });
     }

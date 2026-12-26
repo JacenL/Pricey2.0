@@ -62,6 +62,17 @@ describe("startVision", () => {
     expect(worker.postMessage.mock.calls.slice(1).some(([, give]) => give.includes(mine))).toBe(false);
   });
 
+  it("sends a chosen photo as a job of its own", async () => {
+    const vision = await start();
+    const [mine, box] = [picture(5712, 4284), { x: 0.4, y: 0.4, w: 0.2, h: 0.2 }];
+    const choosing = vision.choose(mine);
+    await settled();
+    expect(sent()).toMatchObject([{ job: "choose", frame: { width: 2000, height: 1500 } }]);
+    say({ id: 1, result: [{ id: 4, category: "watch", box }] });
+    expect(await choosing).toEqual([{ id: 4, category: "watch", box }]);
+    expect(mine.close).not.toHaveBeenCalled();
+  });
+
   it("goes on after one job failed", async () => {
     const vision = await start();
     const [bad, good] = [expect(vision.look(picture())).rejects.toThrow("useless"), vision.look(picture())];

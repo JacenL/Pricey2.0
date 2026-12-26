@@ -23,19 +23,33 @@ export type Tap<Picture = ImageBitmap> =
 export function openEyes<Picture extends Size>(models: Models<Picture>) {
   const following = startFollowing();
   let size = "";
+  /** Whether the last boxes are those of a chosen photo. */
+  let chosen = false;
 
   async function everything(picture: Picture): Promise<Seen[]> {
     const rows = await models.find(picture, WHOLE);
-    // The camera always sends one size, so another one is a chosen photo or a turned phone.
+    // The camera always sends one size, so another one is a turned phone.
     const now = `${picture.width} x ${picture.height}`;
     if (now !== size) following.forget();
     size = now;
     return settle(rows, FAINT);
   }
 
+  async function look(picture: Picture): Promise<Thing[]> {
+    if (chosen) following.forget();
+    chosen = false;
+    return following.follow((await everything(picture)).filter(({ sure }) => sure >= SEEN));
+  }
+
   return {
-    async look(picture: Picture): Promise<Thing[]> {
-      return following.follow((await everything(picture)).filter(({ sure }) => sure >= SEEN));
+    look,
+
+    /** The boxes of one photo, as the model saw them. Nothing from before counts, and the next `look` starts fresh too. */
+    async choose(picture: Picture): Promise<Thing[]> {
+      chosen = true;
+      const things = await look(picture);
+      chosen = true;
+      return things;
     },
 
     async tap(picture: Picture, at: Point): Promise<Tap<Picture>> {

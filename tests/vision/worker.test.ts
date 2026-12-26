@@ -34,12 +34,15 @@ it("answers the phone check and the camera, and hands the crop over", async () =
     await ask({ id: 2, job, frame: frame() });
     expect(post).toHaveBeenLastCalledWith({ id: 2, result }, { transfer: [] });
   }
-  const pictures = [frame(), frame(), frame()] as const;
+  const pictures = [frame(), frame(), frame(), frame()] as const;
   await ask({ id: 3, job: "look", frame: pictures[0] });
   expect(post.mock.lastCall![0]).toMatchObject({ id: 3, result: [{ id: 1, category: "watch" }] });
   await ask({ id: 4, job: "pick", at: { x: 0.5, y: 0.5 }, frame: pictures[1] });
   expect(post).toHaveBeenLastCalledWith({ id: 4, result: { result: "item", thing: { id: 1, category: "watch", box: expect.anything() }, crop, fingerprint: [1, 2] } }, { transfer: [crop] });
   await ask({ id: 5, job: "pick", at: { x: 2, y: 2 }, frame: pictures[2] });
   expect(post).toHaveBeenLastCalledWith({ id: 5, result: { result: "nothing" } }, { transfer: [] });
+  // A chosen photo starts fresh: the watch gets a new number.
+  await ask({ id: 6, job: "choose", frame: pictures[3] });
+  expect(post.mock.lastCall![0]).toMatchObject({ id: 6, result: [{ id: 2, category: "watch" }] });
   for (const { close } of pictures) expect(close).toHaveBeenCalledTimes(1);
 });

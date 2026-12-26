@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { categoryNames } from "@/catalogue/types";
-import { alike, canBeHeld, categoryOf, isBig, isNever, kinds } from "@/vision/kinds";
+import { alike, canBeHeld, categoryOf, isBig, isNever, isPortable, kinds } from "@/vision/kinds";
 import { kindOf } from "./helpers";
 
 describe("kinds", () => {
@@ -33,6 +33,13 @@ describe("kinds", () => {
     expect(categoryOf(kindOf("Refrigerator"))).toBe("other");
     expect(isBig(kindOf("Refrigerator"))).toBe(true);
     expect(categoryOf(999)).toBeNull();
+  });
+
+  it("knows what is too big, or too fixed, to hold or wear", () => {
+    for (const name of ["Person", "Notepaper", "Car", "Truck", "Chair", "Desk", "Street Lights", "Fire Hydrant", "Stop Sign", "Blackboard/Whiteboard"] as const) expect(isPortable(kindOf(name))).toBe(false);
+    for (const name of ["Watch", "Sneakers", "Cup", "Book", "Wallet/Purse", "Guitar"] as const) expect(isPortable(kindOf(name))).toBe(true);
+    // Not known well enough to look for on a person.
+    expect(canBeHeld(kindOf("Book"))).toBe(false);
   });
 
   it("takes two words for a car as one kind, but not two other things", () => {

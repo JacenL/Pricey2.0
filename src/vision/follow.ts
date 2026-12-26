@@ -32,18 +32,25 @@ function smooth(from: Box, to: Box): Box {
   return { x: between(from.x, to.x), y: between(from.y, to.y), w: between(from.w, to.w), h: between(from.h, to.h) };
 }
 
+const inView = ({ shown }: Track) => holds(WHOLE, middle(shown));
+
 /** Keeps numbers on things from picture to picture. */
 export function startFollowing() {
   let tracks: Track[] = [];
   let next = 1;
 
+  /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
   function fit(track: Track, seen: Seen): number {
-    const expected = moved(track.last, track.pace, track.missed + 1);
     const same = alike(track.kind, seen.kind);
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
-    const share = same ? overlap(grow(expected, 0.5), grow(seen.box, 0.5)) : overlap(expected, seen.box);
-    if (share < (same ? 0.3 : 0.5)) return 0;
-    return same ? 1 + share : share;
+    const compare = (box: Box) => (same ? overlap(grow(box, 0.5), grow(seen.box, 0.5)) : overlap(box, seen.box));
+    const least = same ? 0.3 : 0.5;
+    const ahead = compare(moved(track.last, track.pace, track.missed + 1));
+    // It may have stopped, also while it was missing. But in a row of the same things that moves, each soon stands
+    // where the next one was, so this only counts for what is left.
+    const back = compare(track.last);
+    const share = ahead >= least ? 1 + ahead : back >= least ? back : 0;
+    return share && same ? 2 + share : share;
   }
 
   function take(track: Track, seen: Seen) {
@@ -78,7 +85,7 @@ export function startFollowing() {
         track.missed += 1;
         track.shown = moved(track.shown, track.pace);
         // It turned out to be a person, an animal or a paper: the box goes at once.
-        return track.missed <= GAP && holds(WHOLE, middle(track.shown)) && !never.some((other) => samePlace(other, { kind: track.kind, box: track.shown }));
+        return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => samePlace(other, { kind: track.kind, box })));
       });
       for (const thing of things) {
         if (matched.has(thing) || !isShown(thing)) continue;
@@ -86,7 +93,8 @@ export function startFollowing() {
       }
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
       const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
-      const picked = new Set([...tracks].sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
+      // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
+      const picked = new Set(tracks.filter(inView).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
       for (const track of tracks) track.picked = picked.has(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },
