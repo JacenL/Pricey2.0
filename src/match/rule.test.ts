@@ -16,12 +16,35 @@ describe("the matching rule (S3.1, S3.5)", () => {
     expect(answer(look("a", photo, 1))).toBe("a");
   });
 
+  it("compares three digits, because the database is off in the fifth", () => {
+    expect(answer(look("a", photo - 0.0004, 1), look("b", choice - 0.0004, 1 - lead + 0.0004))).toBe("a");
+    expect(answer(look("a", photo - 0.0006, 1))).toEqual(["a"]);
+    expect(answer(look("a", photo, 1), look("b", choice, 1 - lead + 0.0006))).toEqual(["a", "b"]);
+    expect(answer(look("a", photo, 1, "unknown"), look("b", choice - 0.0006, 0.5))).toEqual(["a"]);
+  });
+
   it("gives choices when the best look is not close enough, whatever its name says", () => {
     expect(answer(look("a", photo - 0.001, 5), look("b", 0.7, 1))).toEqual(["a", "b"]);
   });
 
   it("gives choices when the next look is too near", () => {
     expect(answer(look("a", 0.95, 1), look("b", 0.94, 1 - lead + 0.001))).toEqual(["a", "b"]);
+  });
+
+  it("gives choices when a fitting name hides another look with a better photo", () => {
+    expect(answer(look("a", 0.78, 0.78 + 0.35), look("b", 0.95, 0.95 + 0.05))).toEqual(["a", "b"]);
+  });
+
+  it("requires the best photo to be ahead by the limit, rounded to three digits", () => {
+    const { ahead } = limits;
+    expect(answer(look("a", 0.9, 1), look("b", 0.9 - ahead, 1 - lead))).toBe("a");
+    expect(answer(look("a", 0.9, 1), look("b", 0.9 - ahead + 0.0004, 1 - lead))).toBe("a");
+    expect(answer(look("a", 0.9, 1), look("b", 0.9 - ahead + 0.0006, 1 - lead))).toEqual(["a", "b"]);
+  });
+
+  it("checks photos of later candidates too, not only the second by score", () => {
+    expect(answer(look("a", 0.85, 1.2), look("b", 0.7, 1.0), look("c", 0.86, 0.9))).toEqual(["a", "b", "c"]);
+    expect(answer(look("a", 0.85, 1.2), look("b", 0.7, 1.0), look("c", 0.7, 0.95), look("d", 0.86, 0.9))).toEqual(["a", "b", "c"]);
   });
 
   it.each(["present", "unknown"] as const)("gives choices when a twin is %s", (twins) => {
