@@ -307,6 +307,27 @@ describe("a picture that is changed in a way that does not matter", () => {
     });
   });
 
+  it("with second guesses and one thing reported twice, gives the same answer in every order", async () => {
+    await always(16, async (random) => {
+      const loose = looseScene(random);
+      const guessed = (rows: Row[]) => rows.flatMap((one) => {
+        const again = () => {
+          const name = thingKind(random);
+          const other = one.thing.score > one.never.score && random.chance(0.6) && categoryOf(kindOf(name)) !== categoryOf(one.thing.kind);
+          return other ? { ...one, rival: { kind: kindOf(name), score: one.thing.score - random.between(0, 1.2) } } : one;
+        };
+        if (random.chance(0.6)) return [again()];
+        const nudged = random.chance(0.5) ? placeOf(one) : clip(boxAt(middle(placeOf(one)).x + random.between(-0.02, 0.02), middle(placeOf(one)).y, one.box[3], one.box[4]));
+        return [again(), moveRow(again(), nudged)];
+      });
+      const scene = { ...loose, whole: guessed(loose.whole), closer: guessed(loose.closer) };
+      const mixed = { ...scene, whole: random.shuffled(scene.whole), closer: random.shuffled(scene.closer) };
+      const [one, other] = [await tap(scene), await tap(mixed)];
+      if (!same(one, other)) return `${show(scene)}: ${told(one)}, in another order ${told(other)}`;
+      return sameSet(await boxesOf(scene), await boxesOf(mixed)) ? "" : `${show(scene)}: other boxes`;
+    });
+  });
+
   it("with another thing far from the finger that touches nothing, gives the same answer", async () => {
     await always(4, async (random) => {
       const scene = looseScene(random);
@@ -741,5 +762,29 @@ describe("a watch outline when a person takes its exact place (S2.6)", () => {
     expect(await eyes.look(camera)).toEqual([]);
     expect(await eyes.look(camera)).toEqual([]);
     expect(await eyes.look(camera)).toEqual([]);
+  });
+});
+
+describe("one thing that the model reports twice (S2.3)", () => {
+  const at = { x: 0.5, y: 0.5 };
+  const logit = (sure: number) => Math.log(sure / (1 - sure));
+  const place = boxAt(0.5, 0.5, 0.3, 0.3);
+  const phone = row("Cell Phone", place, 0.88);
+  const phoneOrBook = { ...row("Cell Phone", place, 0.88), rival: { kind: kindOf("Book"), score: logit(0.87) } };
+  it("asks first when one of the two answers was nearly a book, in either order", async () => {
+    for (const whole of [[phone, phoneOrBook], [phoneOrBook, phone]]) expect(await tap({ whole, closer: [], at, picture: camera })).toMatchObject({ result: "ask" });
+  });
+  it("gives no outline and no item to a phone in the very box of a clear person, and both to one just inside it", async () => {
+    const person = row("Person", place, 0.95);
+    for (const [size, outlines] of [[0.3, 0], [0.27, 1]] as const) {
+      const held = row("Cell Phone", boxAt(0.5, 0.5, size, size), 0.9);
+      for (const whole of [[person, held], [held, person]]) {
+        const scene = { whole, closer: [] as Row[] };
+        expect(await eyesOn(scene).look(camera)).toHaveLength(outlines);
+        const { result } = await tap({ ...scene, at, picture: camera });
+        if (outlines) expect(result).toBe("item");
+        else expect(result).not.toBe("item");
+      }
+    }
   });
 });
