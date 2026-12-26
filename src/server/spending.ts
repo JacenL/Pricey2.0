@@ -54,21 +54,32 @@ export async function paidCall<T extends Json>(db: Db, call: Call<T>): Promise<P
   // Two clocks: one never goes back, the other also counts the time a stopped server slept.
   const asked = [performance.now(), Date.now()] as const;
   const waited = () => Math.max(performance.now() - asked[0], Date.now() - asked[1]);
-  const [begun] = await db.query<{ state: "go" | "finished" | "busy" | "lost" | "paused" | "phone limit"; call_id: string; answer: string | null }>(
+  type Begun = { state: "go" | "finished" | "busy" | "lost" | "paused" | "phone limit"; call_id: string; answer: string | null };
+  const begin = db.query<Begun>(
     "select state, call_id::text, encode(answer, 'base64') as answer from begin_paid_call($1, $2, $3, $4, $5, $6)",
     [digest("request", call).toString("hex"), call.session, call.service, call.model, call.most, Math.ceil(call.seconds) + HELD],
   );
+  /** The reservation came too late, so nothing is called. By now it may count as lost, and all of it goes back. */
+  const undo = (id: string) => finish(db, id, 0, true, null, false);
+  const answered = await within(begin, LATEST);
+  if (!answered) {
+    void begin.then(([late]) => (late?.state === "go" ? undo(late.call_id) : undefined), () => {});
+    return { state: "failed" };
+  }
+  const [begun] = answered;
   if (!begun) throw new Error("The database did not answer the paid call");
   if (begun.state === "finished") return { state: "finished", answer: unlock(key, begun.answer!) as T };
   if (begun.state !== "go") return { state: begun.state };
 
   const id = begun.call_id;
+  if (waited() > LATEST) {
+    await undo(id);
+    return { state: "failed" };
+  }
   const failed = async (error: unknown): Promise<Paid<T>> => {
     await finish(db, id, error instanceof NotCharged ? 0 : null, true, null);
     return { state: "failed" };
   };
-  // Later than this, the request may already count as lost, and the lead may have given its money to another call.
-  if (waited() > LATEST) return failed(new NotCharged("the reservation came too late"));
   const finished = async (result: { answer: T; cost: number }): Promise<Paid<T>> => {
     if (!result) return failed(new Error("no answer"));
     const known = Number.isFinite(result.cost) && result.cost >= 0;
@@ -108,10 +119,10 @@ async function within<T>(work: Promise<T>, milliseconds: number): Promise<T | un
  * Writes down how a call ended, with up to three tries. A second time changes nothing. If none works, the reservation
  * stays counted and the request counts as lost. That is the safe side, so the person still gets the answer.
  */
-async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null) {
+async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null, made = true) {
   for (const pause of [0, 100, 400]) {
     if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
-    const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'))", [id, cost, failed, answer]).then(() => true, () => false);
+    const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'), $5)", [id, cost, failed, answer, made]).then(() => true, () => false);
     if (await within(written, WRITE)) return;
   }
   console.error(`Paid call ${id} could not be settled`);
