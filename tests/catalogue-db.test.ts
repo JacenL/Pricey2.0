@@ -293,7 +293,7 @@ it("stores a fingerprint as the phone makes it, once it has length 1", async () 
 it("reads every kind of value in our tables the same way from Neon as from the tests' database, alone and in a list", async () => {
   const samples: Record<string, string> = {
     bigint: "9007199254740991", integer: "7", date: "2026-12-25", "timestamp with time zone": "2026-12-25 20:00:00.123+00", uuid: "00000000-0000-4000-8000-000000000001",
-    text: 'a "b", {c} \\ NULL', "text[]": '{a,"b,c",NULL,"NULL"}', jsonb: '{"a": [1, null, "x"]}', vector: "[1,0.5]", // and what functions give back:
+    text: 'a "b", {c} \\ NULL', "text[]": '{a,"b,c",NULL,"NULL"}', jsonb: '{"a": [1, null, "x"]}', vector: "[1,0.5]", bytea: "\\x00ff10", // and what functions give back:
     boolean: "true", numeric: "0.50", real: "0.5",
   };
   const kinds = await db.query<{ type: string }>(`select distinct a.atttypid::regtype::text as type from pg_attribute a join pg_class c on c.oid = a.attrelid
