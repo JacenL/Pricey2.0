@@ -1,0 +1,4 @@
+src/reference/
+scripts/fingerprint-pictures.mjs
+tests/reference-pictures.test.ts
+src/vision/
