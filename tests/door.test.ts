@@ -49,7 +49,8 @@ const start = async (address: string) => (await db.query<{ try_id: string | null
 const finish = async (id: string, isWrong: boolean) => (await db.query<{ finished: boolean }>("select finish_password_try($1, $2) as finished", [id, isWrong]))[0]!.finished;
 const begin = async (address: string) => {
   const row = await start(address);
-  if (row.try_id) await finish(row.try_id, true);
+  expect(row.must_wait).toBe(false);
+  if (row.try_id) expect(await finish(row.try_id, true)).toBe(true);
   return row.blocked;
 };
 
@@ -319,6 +320,25 @@ describe("tries (S6.2)", () => {
     expect(wait).toHaveBeenCalledExactlyOnceWith(3_000);
   });
 
+  it("uses indexes instead of sequential scans when checking a session and starting a try with 20,000 rows", async () => {
+    await db.query("insert into password_tries (address, tried_at, wrong) select 'many-' || n, statement_timestamp(), true from generate_series(1, 20000) n");
+    await db.query("analyze password_tries");
+    await db.query(`do $$
+      declare
+        v uuid := (select version from door);
+        before_scan bigint;
+        after_scan bigint;
+      begin
+        select coalesce(seq_scan, 0) into before_scan from pg_stat_xact_user_tables where relname = 'password_tries';
+        perform check_session(v);
+        perform * from begin_password_try('brand-new');
+        select coalesce(seq_scan, 0) into after_scan from pg_stat_xact_user_tables where relname = 'password_tries';
+        if after_scan <> before_scan then
+          raise exception 'password_tries used % sequential scan(s)', after_scan - before_scan;
+        end if;
+      end $$`);
+  });
+
   it("lets nobody in while no password is set", async () => {
     await db.query("truncate door");
     await expect(tryPassword(db, "a", "", none)).rejects.toThrow("No password has been set");
@@ -470,7 +490,10 @@ describe("addressOf", () => {
   const from = (value: string | null, env: Record<string, string> = { VERCEL: "1" }) => addressOf(new Headers({ "x-forwarded-for": "6.6.6.6", ...(value !== null && { "x-vercel-forwarded-for": value }) }), env);
 
   it.each([
-    ["203.0.113.9", "203.0.113.9"], ["::ffff:203.0.113.9", "203.0.113.9"], [null, "unknown"], ["not an address", "unknown"],
+    ["203.0.113.9", "203.0.113.9"], ["::ffff:203.0.113.9", "203.0.113.9"],
+    ["::ffff:c000:201", "192.0.2.1"], ["0000:0000:0000:0000:0000:ffff:c000:0201", "192.0.2.1"], ["::FFFF:C000:0201", "192.0.2.1"],
+    ["0:0:0:0:0:FFFF:192.0.2.1", "192.0.2.1"],
+    [null, "unknown"], ["not an address", "unknown"],
     ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"], ["2001:DB8:1:2::9", "2001:db8:1:2::/64"], ["2001:0db8:0001:0002::", "2001:db8:1:2::/64"],
     ["2001:db8::1", "2001:db8:0:0::/64"], ["::1", "0:0:0:0::/64"],
   ])("reads %j as %j", (value, address) => expect(from(value)).toBe(address));

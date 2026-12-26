@@ -26,15 +26,15 @@ create index on password_tries (tried_at) where not wrong;
 
 -- Works out when a block from ten tries within 15 minutes ends.
 -- When include_checking is true, active tries being compared count as if they were wrong too.
-create function public.password_block_until(from_address text, include_checking boolean) returns timestamptz
+create function public.password_block_until(from_address text, include_checking boolean, checked_at timestamptz) returns timestamptz
 language sql stable as $$
   select max(t.tried_at) + interval '15 minutes'
   from (
     select p.tried_at, lag(p.tried_at, 9) over (order by p.tried_at, p.id) as ninth_before
     from password_tries p
     where p.address = from_address
-      and (p.wrong or (include_checking and p.tried_at > clock_timestamp() - interval '40 seconds'))
-      and p.tried_at > clock_timestamp() - interval '30 minutes'
+      and (p.wrong or (include_checking and p.tried_at > checked_at - interval '40 seconds'))
+      and p.tried_at > checked_at - interval '30 minutes'
   ) t
   where t.tried_at - t.ninth_before < interval '15 minutes'
 $$;
@@ -46,22 +46,29 @@ create function public.begin_password_try(from_address text)
 returns table (try_id bigint, password_hash text, version uuid, blocked_seconds integer, tries_everywhere integer, must_wait boolean)
 language plpgsql as $$
 declare
+  checked_at timestamptz;
   blocked_until timestamptz;
 begin
   must_wait := false;
   delete from password_tries
   where id in (
     select p.id from password_tries p
-    where p.tried_at < clock_timestamp() - interval '1 day'
-       or (not p.wrong and p.tried_at <= clock_timestamp() - interval '40 seconds')
+    where p.tried_at < statement_timestamp() - interval '1 day'
+    for update skip locked
+  );
+  delete from password_tries
+  where id in (
+    select p.id from password_tries p
+    where not p.wrong and p.tried_at <= statement_timestamp() - interval '40 seconds'
     for update skip locked
   );
 
   perform pg_advisory_xact_lock(hashtextextended('password try from ' || from_address, 0));
+  checked_at := clock_timestamp();
 
-  blocked_until := password_block_until(from_address, false);
-  if blocked_until > clock_timestamp() then
-    blocked_seconds := ceil(extract(epoch from blocked_until - clock_timestamp()));
+  blocked_until := password_block_until(from_address, false, checked_at);
+  if blocked_until > checked_at then
+    blocked_seconds := ceil(extract(epoch from blocked_until - checked_at));
     return next;
     return;
   end if;
@@ -72,17 +79,19 @@ begin
     return;
   end if;
 
-  if password_block_until(from_address, true) > clock_timestamp() then
+  if password_block_until(from_address, true, checked_at) > checked_at then
     must_wait := true;
     return next;
     return;
   end if;
 
-  insert into password_tries (address) values (from_address) returning id into try_id;
-  select count(*) into tries_everywhere
-  from password_tries p
-  where (p.wrong and p.tried_at > clock_timestamp() - interval '15 minutes')
-     or (not p.wrong and p.tried_at > clock_timestamp() - interval '40 seconds');
+  insert into password_tries (address, tried_at) values (from_address, checked_at) returning id into try_id;
+  -- Delay caps at 100 tries (5 seconds), so stop counting there instead of scanning the whole table.
+  select (
+    select count(*) from (select 1 from password_tries p where p.wrong and p.tried_at > checked_at - interval '15 minutes' order by p.tried_at desc limit 100) w
+  ) + (
+    select count(*) from (select 1 from password_tries p where not p.wrong and p.tried_at > checked_at - interval '40 seconds' order by p.tried_at desc limit 100) c
+  ) into tries_everywhere;
   return next;
 end $$;
 
@@ -90,12 +99,13 @@ end $$;
 create function public.finish_password_try(p_try_id bigint, was_wrong boolean) returns boolean
 language plpgsql as $$
 declare
+  checked_at timestamptz := clock_timestamp();
   finished integer;
 begin
   if was_wrong then
-    update password_tries set wrong = true where id = p_try_id and not wrong and tried_at > clock_timestamp() - interval '40 seconds';
+    update password_tries set wrong = true where id = p_try_id and not wrong and tried_at > checked_at - interval '40 seconds';
   else
-    delete from password_tries where id = p_try_id and not wrong and tried_at > clock_timestamp() - interval '40 seconds';
+    delete from password_tries where id = p_try_id and not wrong and tried_at > checked_at - interval '40 seconds';
   end if;
   get diagnostics finished = row_count;
   return finished = 1;
@@ -108,7 +118,7 @@ begin
   delete from password_tries
   where id in (
     select p.id from password_tries p
-    where p.tried_at < clock_timestamp() - interval '1 day'
+    where p.tried_at < statement_timestamp() - interval '1 day'
     for update skip locked
   );
   return exists (select 1 from door where version = session_version);
