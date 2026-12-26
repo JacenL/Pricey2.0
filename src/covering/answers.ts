@@ -169,7 +169,11 @@ export function candidates(hits: Candidate[]) {
   return groups;
 }
 
+/** The first detector is sure enough above this. The close-ups only decide about weaker finds. */
+const sureFace = 0.6;
+
 export function confirmed(group: Candidate[], near: number[], far: number[]) {
+  if (group.some(({ score }) => score >= sureFace)) return true;
   // Dials often score well in every direction. Give extra weight to a
   // distinct peak in one direction, without requiring two turns to agree.
   const scores = near.map((value, turn) => {

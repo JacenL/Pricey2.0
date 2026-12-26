@@ -144,6 +144,15 @@ describe("round two confirmation", () => {
     expect(confirmed([a], [0.6, 0.2, 0.1, 0.2], [0.2, 0.2, 0.2, 0.2])).toBe(true);
   });
 
+  it("always covers a face the first detector is fairly sure of, whatever the close-ups say", () => {
+    const find = (score: number) => ({ left: 0, top: 0, right: 0.2, bottom: 0.2, turn: 0, score });
+    const nothing = [0, 0, 0, 0];
+    // Scores of real faces that the close-ups had thrown out.
+    for (const score of [0.66, 0.77, 0.8, 0.81]) expect(confirmed([find(score)], nothing, nothing)).toBe(true);
+    expect(confirmed([find(0.4), find(0.6)], nothing, nothing)).toBe(true);
+    expect(confirmed([find(0.59)], nothing, nothing)).toBe(false);
+  });
+
   it("keeps strong plate close-ups even when they occupy most of the frame", () => {
     const out = plateOutput();
     out.boxes.data.set([0.5, 0.5, 0.8, 0.5]);
