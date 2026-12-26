@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { POST } from "@/app/api/match/route";
+import { limits } from "@/match/rule";
 import type { MatchAnswer } from "@/match/types";
 import { sessionCookie } from "@/server/auth/session";
 import { match } from "@/server/match";
@@ -23,7 +24,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   state.db = db;
-  await db.query("truncate looks, look_twins, door cascade");
+  await db.query("truncate looks, look_twins, door, password_tries cascade");
   await db.query("select set_password('not used here')");
   version = (await db.query<{ version: string }>("select version from door"))[0]!.version;
 });
@@ -99,6 +100,35 @@ describe("match (S3.1)", () => {
     expect(names(await match(db, version, tap))).toBe("One");
     await db.query("update looks set twins_checked_at = null");
     expect(names(await match(db, version, tap))).toEqual(["One", "Two"]);
+  });
+
+  it("still shows a look that fits, however many with better names and poor photos stand before it", async () => {
+    await addLook("A", [0.64], 0.35);
+    await addLook("B", [0.63], 0.34);
+    await addLook("C", [0.62], 0.33);
+    for (const [model, photo, name] of [["D", 0.74, 0.2], ["E", 0.73, 0.2], ["F", 0.72, 0.2], ["G", 0.71, 0.2]] as const) await addLook(model, [photo], name);
+    expect(names(await match(db, version, tap))).toEqual(["D", "E", "F"]);
+    // The looks with poor photos are not shown, but they still count for how far ahead the best one is.
+    await addLook("Best", [0.95], 0.1);
+    expect(names(await match(db, version, tap))).toEqual(["Best", "D", "E"]);
+  });
+
+  it("counts a value that is exactly on a limit, although the database keeps fewer digits", async () => {
+    const { photo, choice, lead } = limits;
+    await addLook("On the limit", [photo]);
+    expect(names(await match(db, version, tap))).toBe("On the limit");
+    await addLook("Just enough behind", [photo], 0.2 - lead);
+    expect(names(await match(db, version, tap))).toBe("On the limit");
+    await db.query("truncate looks cascade");
+    await addLook("Just a choice", [choice]);
+    await addLook("Just not", [choice - 0.0001]);
+    expect(names(await match(db, version, tap))).toEqual(["Just a choice"]);
+  });
+
+  it("deletes password tries older than a day, like every other use of a session", async () => {
+    await db.query("insert into password_tries (address, wrong, tried_at) values ('one', true, now() - interval '2 days'), ('two', true, now())");
+    await match(db, version, tap);
+    expect(await db.query("select address from password_tries")).toEqual([{ address: "two" }]);
   });
 
   it("never shows a look that is not known yet (S5.3)", async () => {

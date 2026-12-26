@@ -2,13 +2,13 @@
 Status: proposed, 25 December 2026. Covers step 3 of 0002.
 
 ## Decision
-The phone sends 512 numbers to `POST /api/match`. One question to the database checks the door, finds the three nearest known looks and reads their checked prices. The answer is one sure item, or "unsure" with up to three choices.
+The phone sends 512 numbers to `POST /api/match`. One question to the database checks the door (and clears old password tries, as every use of a session does), finds the nearest known looks and reads their checked prices. The answer is one sure item, or "unsure" with up to three choices.
 
 ## The rule
 - **Photo:** how alike the tap and a look's best reference photo are, from -1 to 1.
 - **Score:** photo plus how well the tap fits the look's written description. Looks are ordered by score.
 - The phone gets one answer only when the best look has a photo of at least 0.77, a score at least 0.10 ahead of the next look, and certainly no near twin. A fitting name never makes up for a poor photo.
-- Anything else is "unsure". Looks with a photo of at least 0.65 become choices, for when no closer look is possible (S3.5). Things outside the database get choices too, so the page must always offer "none of these".
+- Anything else is "unsure". The best three looks with a photo of at least 0.65 become choices, even when looks with a better name and a poorer photo stand before them. They are for when no closer look is possible (S3.5). Things outside the database get choices too, so the page must always offer "none of these".
 
 ## Why so simple
 A formula with ten inputs did no better on 1,366 public photos of 1,122 looks, with 30% of the looks taken out as unknowns. Limits were set on half of the looks and judged on the other half:
