@@ -2,11 +2,11 @@
 (() => {
   "use strict";
 
-  const { clamp, mix, noise, soften, even, ring } = window.Hand;
+  const { clamp, mix, hash, noise, soften, even, ring } = window.Hand;
   const { makePainter, project, unproject } = window.Paint;
   const { Line, Tag, Strip, spring, pull } = window.Body;
-  const { write, face: drawnFace } = window.Writing;
-  const { Themes } = window;
+  const { write, cut, face: drawnFace } = window.Writing;
+  const { Themes, Doodles } = window;
 
   const find = (id) => document.getElementById(id);
   const stage = find("stage"), canvas = find("paper"), photo = find("photo"), lens = find("lens");
@@ -16,9 +16,23 @@
   const STEP = 1 / 240;
   const TAG = { size: [150, -32, 388, 44], hole: [0, 0, 9, 1] };
   const STUB = { size: [150, -12, 68, 0], hole: [128, 0, 4.5, -1] };
-  const STUB_AT = 400; // the middle of the stub's holes, below the hole of the tag
+  const MINI = { size: [150, -32, 388, 44], hole: [0, 0, 9, 1] };
+  let STUB_AT = 400; // the middle of the stub's holes, below the hole of the tag
   const LENS = 66;
   const WIDTHS = { outline: 3.5, chosen: 5.2 };
+
+  /** Upright the tag is long. For a phone held sideways it is cut wider and shorter, so it can hang there in its full size. */
+  function cutPaper(wide) {
+    const half = wide ? 190 : 150, low = wide ? 320 : 388;
+    TAG.size = [half, -32, low, 44];
+    STUB.size = [half, -12, 68, 0];
+    STUB.hole = [half - 22, 0, 4.5, -1];
+    STUB_AT = low + 12;
+    tag.half = half;
+    tag.lowEdge = low;
+    strip.reach = half - 22;
+    cut(wide);
+  }
 
   // The address can ask for the other photo, a theme, less motion and a moment: index.html#price@0.5,coal,dark,calm
   const asked = decodeURIComponent(location.hash.slice(1)).split(",").filter(Boolean);
@@ -27,7 +41,7 @@
   const Scene = asked.includes("dark") ? window.Photo.dark : window.Photo.bright;
   const Things = Scene.things;
 
-  const view = { W: 402, H: 874, dpr: 2, safe: 0, least: 0.5, line: 756 };
+  const view = { W: 402, H: 874, dpr: 2, safe: 0, left: 0, right: 0, least: 0.5, line: 756, wide: false, hang: 201 };
   let paint = null;
   let now = 0; // seconds since the page opened, as the sketch counts them
   let moment = "first";
@@ -72,6 +86,7 @@
     tag.turns += from < 0 ? -2 : 2;
     tag.pitch.go += 2;
     say(`${Themes.all[name].name} paper`);
+    redoSmall();
     buildTargets();
     wake(1);
   }
@@ -107,7 +122,7 @@
     }
   }
   let home = null;
-  const homeView = () => ({ k: view.least, x: home === null ? Scene.start : home, y: window.Photo.h / 2 });
+  const homeView = () => ({ k: view.least, x: home ? home[0] : view.wide ? window.Photo.w / 2 : Scene.start, y: home ? home[1] : window.Photo.h * (view.wide ? 0.6 : 0.5) });
 
   // The outlines. They are drawn a little outside each thing, once, and then only moved.
   const outlines = new Map();
@@ -144,12 +159,28 @@
       outlines.set(t.id, {
         points,
         box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-        mesh: paint.lines([{ points: loop(points, Math.floor(points.length * 0.4), 13), w: WIDTHS.outline, press: 0.80, t0: 0, t1: 1, seed: i * 17 + 3, wobble: 2.4, calm: 3 }]),
+        mesh: paint.lines([
+          { points: loop(points, Math.floor(points.length * 0.4), 13), w: WIDTHS.outline, press: 0.80, t0: 0, t1: 0.8, seed: i * 17 + 3, wobble: 2.4, calm: 3 },
+          again(points, 0.40 + 0.2 * hash(i, 61), 0.24, i * 17 + 9),
+        ]),
         from: 0.25 + i * 0.12, // when it is written
         gone: null, // when it is rubbed out
         wide: spring(1, 26, 0.6),
       });
     });
+  }
+  /** A part of the way the pencil goes over it once more, lightly, as a hand does when it looks for the line. */
+  function again(points, from, share, seed) {
+    const n = points.length;
+    const c = points.middle;
+    const part = [];
+    for (let i = 0; i <= n * share; i++) {
+      const p = points[(Math.floor(from * n) + i) % n];
+      const d = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1;
+      const out = 7 * Math.sin((i / (n * share)) * 5 - 0.9);
+      part.push([p[0] + ((p[0] - c[0]) / d) * out, p[1] + ((p[1] - c[1]) / d) * out]);
+    }
+    return { points: part, w: WIDTHS.outline * 0.62, press: 0.62, t0: 0.8, t1: 1, seed, wobble: 2, calm: 3 };
   }
   let chosen = null; // the line around the thing that was tapped
 
@@ -165,7 +196,10 @@
     if (chosen) paint.drop(chosen.mesh);
     const seed = 1 + Math.floor(Math.random() * 900);
     chosen = {
-      mesh: paint.lines([{ points: loop(o.points, start, 20), w: WIDTHS.chosen, press: 0.92, t0: 0, t1: 1, seed, wobble: 3, calm: 3 }]),
+      mesh: paint.lines([
+        { points: loop(o.points, start, 20), w: WIDTHS.chosen, press: 0.92, t0: 0, t1: 0.8, seed, wobble: 3, calm: 3 },
+        again(o.points, Math.random(), 0.3, seed + 5),
+      ]),
       points: o.points, at: now, gone: null,
     };
   }
@@ -176,9 +210,11 @@
     const a = onScreen([l, u], f), b = onScreen([r, d], f);
     return { left: a[0], top: a[1], right: b[0], bottom: b[1] };
   };
+  /** How far down a thing can be tapped. Sideways there is room beside the strip, so nearly to the edge. */
+  const reach = () => (view.wide ? view.H - 10 : view.line - 10);
   const inView = () => Things.filter((t) => {
     const b = boxOf(t);
-    const w = Math.min(b.right, view.W) - Math.max(b.left, 0), h = Math.min(b.bottom, view.line - 10) - Math.max(b.top, 0);
+    const w = Math.min(b.right, view.W) - Math.max(b.left, 0), h = Math.min(b.bottom, reach()) - Math.max(b.top, 0);
     return w > 44 && h > 24;
   });
 
@@ -207,14 +243,25 @@
   const strip = new Strip();
   const minis = Object.keys(Themes.all).map((name) => {
     const t = new Tag({ heavy: 0.16 });
-    t.size = spring(0.165, 14, 0.7);
-    return { name, tag: t, x: spring(900, 7.5, 0.95), ink: null };
+    Object.assign(t.size, spring(0.165, 14, 0.7));
+    return { name, tag: t, x: spring(900, 7.5, 0.95), ink: null, badge: null, high: false, hook: { line: null, x: 0 } };
   });
+  // Sideways the colour tags hang from the upper edge while the big tag shows the details: below there is no room.
+  const rail = {
+    at: (x) => [x, 0],
+    carry(x, p, distance) {
+      const d = Math.sqrt((p.x - x) * (p.x - x) + p.y * p.y) || 1e-6;
+      if (d <= distance) return;
+      p.x = x + ((p.x - x) * distance) / d;
+      p.y *= distance / d;
+    },
+  };
+  const lineOf = (m) => (m.high ? rail : line);
   let minisOut = true;
   const tagX = spring(340, 11, 0.76); // where on the line the tag hangs
   let tied = { kind: "top" }; // what the tag hangs from: the top, the line, or a point of the photo
   let longTo = 60;
-  let stub = { on: true, tear: spring(0, 24, 0.7), side: 1 };
+  const stub = { on: true, tear: spring(0, 24, 0.7), side: 1 };
   const face = { x: spring(0, 24, 0.85), y: spring(48, 24, 0.85), k: spring(1, 24, 0.85) };
   const eyes = { x: spring(0, 15, 0.8), y: spring(0, 15, 0.8), wide: spring(0, 14, 0.7), smile: spring(0.4, 12, 0.7), round: spring(0, 15, 0.8), blink: 2.2 };
   const rub = { at: null }; // when the wall is rubbed away
@@ -238,29 +285,42 @@
   const wear = (ink) => (ink.gone === null ? 0 : clamp((now - ink.gone) / 0.18, 0, 1));
 
   const density = (s) => clamp(s * view.dpr * 1.05, 1.5, 3.6);
-  const compose = (...rest) => write(paint, density(1), ...rest);
+  const compose = (...rest) => ({ ...write(paint, density(1), ...rest), again: () => compose(...rest) });
 
   // The pages of the things in view are written ahead of time, so a tap has nothing to wait for.
   const ready = new Map();
+  function unprepare() {
+    for (const page of ready.values()) paint.forget(page);
+    ready.clear();
+  }
   function prepare() {
     const next = inView().find((t) => !ready.has(t.id));
-    if (next) ready.set(next.id, compose(next.unsure ? "closer" : "price", next));
+    if (next) ready.set(next.id, next.unsure ? compose("closer") : compose("price", next, { look: themeName }));
   }
 
   // ------------------------------------------------------------ where things go
 
   function spot(name) {
     const { W, H, line: y } = view;
+    if (view.wide && name !== "look") {
+      const [half, , low] = TAG.size;
+      const long = name === "first" ? low + 112 : low + 32;
+      const s = Math.min(1.16, (H - 14 - view.safe * 0.4) / long, ((W - view.left - view.right) * 0.6) / (half * 2));
+      const curl = name === "first" ? 0 : name === "price" && canTurn() ? 0.8 : 0.35;
+      return { s, x: W - view.right - 10 - half * s, y: 7 + 32 * s, yaw: ["details", "fix"].includes(name) ? 0.03 : -0.04, curl: ["details", "fix"].includes(name) ? -0.4 : curl };
+    }
+    // On a low screen the tag may take more of it, so its words stay readable.
+    const low = 1 - clamp((H - 560) / 240, 0, 1);
     if (name === "first") {
-      const s = Math.min(1.16, (W - 40) / 300, (y - 96) / 500);
+      const s = Math.min(1.16, (W - 40) / 300, (y - mix(96, 70, low)) / 500);
       return { s, y: Math.min(y - 40 - 468 * s, 0.17 * H) + 0, yaw: -0.05, curl: 0 };
     }
     if (name === "look") return { s: 0.185 };
     if (["details", "fix"].includes(name)) {
-      const s = Math.min(1.1, (W - 40) / 300, (y * 0.68) / 420);
+      const s = Math.min(1.1, (W - 40) / 300, (y * mix(0.68, 0.74, low)) / 420);
       return { s, y: y - 24 - 388 * s, yaw: 0.04, curl: -0.5 };
     }
-    const s = Math.min(0.94, (W - 64) / 300, (y * 0.55) / 420);
+    const s = Math.min(0.94, (W - 64) / 300, (y * mix(0.55, 0.68, low)) / 420);
     return { s, y: y - 26 - 388 * s, yaw: -0.07, curl: name === "price" && canTurn() ? 1.3 : 0.4 };
   }
   const canTurn = () => Boolean(found && !found.corrected && ["price", "details", "fix"].includes(moment));
@@ -268,6 +328,7 @@
   /** Moves the picture so the thing sits above the tag, and finds where to tie the string. */
   function frame(t, name) {
     const place = spot(name);
+    if (view.wide) return frameBeside(t, name, place);
     const floor = place.y - 50 * place.s - 30;
     const roof = 46 + view.safe * 0.4;
     const o = outlines.get(t.id);
@@ -292,13 +353,34 @@
     return { ...place, x };
   }
 
+  /** Sideways the thing stands to the left of the tag, and the tag hangs from the upper edge. */
+  function frameBeside(t, name, place) {
+    const o = outlines.get(t.id);
+    const { w, h } = window.Photo;
+    const l = Math.max(0, o.box[0]), u = Math.max(0, o.box[1]), r = Math.min(w, o.box[2]), d = Math.min(h, o.box[3]);
+    const edge = place.x - TAG.size[0] * place.s - 16;
+    const left = view.left + 22, right = edge - 20;
+    const roof = name === "details" ? 88 : 22, floor = view.line - 16;
+    const k = clamp(Math.min((right - left) / (r - l), (floor - roof) / (d - u)), (edge + 20) / w, view.least * 2.5);
+    const x = clamp((left + right) / 2 - ((l + r) / 2) * k, edge + 10 - w * k, -8);
+    const y = Math.min(-8, (roof + floor) / 2 - ((u + d) / 2) * k); // It may be lifted off its lower edge here too.
+    cam.k.to = k;
+    cam.x.to = (view.W / 2 - x) / k;
+    cam.y.to = (view.H / 2 - y) / k;
+    print.to = edge;
+    tied = { kind: "top" };
+    view.hang = place.x;
+    longTo = Math.max(10, place.y - 50 * place.s + 40);
+    return place;
+  }
+
   function anchor() {
     if (tied.kind === "line") return { line, x: tagX.v };
     if (tied.kind === "thing") {
       const [x, y] = onScreen(tied.point);
       return { x, y };
     }
-    return { x: view.W / 2, y: -40 };
+    return { x: view.hang, y: -40 };
   }
   const anchorPoint = () => {
     const a = anchor();
@@ -324,7 +406,7 @@
     tag.rest.pitch = -0.03;
     tag.curl.to = spec.curl || 0;
     tag.curlLong = found && found.versions ? 50 : 78;
-    tag.lead(spec.x, spec.y, { speed: 22, time: 0.44, roll: chance * 0.10, ...options });
+    tag.lead(clamp(spec.x, 0, view.W), spec.y, { speed: 22, time: 0.44, roll: chance * 0.10, ...options });
   }
 
   // -------------------------------------------------------------- the moments
@@ -334,13 +416,15 @@
     moment = name;
     thing = t;
     queue = [];
-    missed = null;
+    unmiss();
     glass.r.to = name === "closer" ? LENS : 0;
     wake(1.5);
 
     if (name === "look") {
       thing = found = null;
       aim(homeView());
+      print.to = view.W + 30;
+      if (before !== "first") decorate();
       veil.to = 0;
       if (chosen) chosen.gone = now;
       Things.forEach((q, i) => {
@@ -353,23 +437,24 @@
       tied = { kind: "line" };
       longTo = 8;
       tagX.v = clamp(tag.hole.x, 60, view.W + 30);
-      tagX.to = view.W - 58;
+      tagX.to = view.W - 58 - view.right;
       tag.turns = Math.round(tag.turns / 2) * 2;
       const [x, y] = line.at(tagX.to);
       settle(name, { ...spot("look"), x, y: y + 17 }, { time: before === "first" ? 0.5 : 0.4, speed: before === "first" ? 12 : 15, roll: 0 });
       retie();
       showMinis(false);
-      ready.clear();
+      unprepare();
       for (let i = 0; i < Things.length; i++) later((before === "first" ? 1 : 0.5) + i * 0.15, prepare);
     }
 
     if (name === "closer" || name === "price") {
       const fresh = before === "look";
-      const page = ready.get(t.id);
-      ready.delete(t.id);
+      const page = fresh && ready.get(t.id);
+      if (page) ready.delete(t.id); // Now it is on the tag, and goes when it is rubbed out.
+      unprepare(); // The others are written again on the way back.
       if (name === "price" && !found) found = { ...t };
       if (name === "closer") put(front, page || compose("closer"));
-      else if (before !== "details") put(front, (fresh && page) || compose("price", found, { fast: fresh, corrected: found.corrected }));
+      else if (before !== "details") put(front, page || compose("price", found, { fast: fresh, corrected: found.corrected, look: themeName }));
       frontUp(from);
       const spec = frame(t, name);
       if (fresh) {
@@ -413,6 +498,7 @@
       showMinis(false);
     }
 
+    if (freshWall && name !== "look") makeRoom();
     if (calm.matches) still();
     tell(top(facing() > 0 ? front : back));
     buildTargets();
@@ -428,10 +514,15 @@
   }
 
   let hinted = "";
-  function hint(text, act) {
+  function hintPlace() {
     const big = moment === "look";
-    strip.size.to = big ? 0.78 : 0.6;
-    strip.x.to = big ? 12 + 117 : 14 + 90;
+    const narrow = view.W < 360; // Then the strip and the three colour tags have to share.
+    const size = big ? 0.78 : narrow ? 0.52 : 0.6;
+    strip.size.to = size;
+    strip.x.to = view.left + (narrow ? 8 : big ? 12 : 14) + STUB.size[0] * size;
+  }
+  function hint(text, act) {
+    hintPlace();
     if (hinted === text) return;
     hinted = text;
     put(onStrip, compose("strip", text, { act, size: act ? 28 : 22.5 }));
@@ -442,7 +533,13 @@
     minisOut = on;
     minis.forEach((m, i) => {
       const first = moment === "first";
-      m.x.to = on ? (first ? view.W / 2 + (i - 1) * 88 : view.W - 37 - (2 - i) * 55) : view.W + 60 + i * 56;
+      const beside = view.left + 48 + i * 84;
+      m.x.to = !on ? view.W + 60 + i * 56 : view.wide ? beside : first ? view.W / 2 + (i - 1) * Math.min(88, view.W / 4) : view.W - (view.W < 360 ? 30 : 37) - (2 - i) * (view.W < 360 ? 49 : 55);
+      const high = on ? view.wide && !first : m.high;
+      if (high !== m.high) {
+        m.high = high;
+        m.tag.put(m.x.v, lineOf(m).at(m.x.v)[1] + m.tag.loop);
+      }
     });
   }
 
@@ -467,9 +564,10 @@
     const a = clamp(stub.tear.v, 0, 1);
     if (a < 0.004) return { ...pose, shift: [0, STUB_AT] };
     const turn = a * 0.30 * -stub.side;
-    const [px, py] = project(pose, stub.side * 148, 388);
+    const end = stub.side * (TAG.size[0] - 2), low = TAG.size[2];
+    const [px, py] = project(pose, end, low);
     const roll = pose.roll + turn;
-    const lx = (0 - stub.side * 148) * pose.s, ly = (STUB_AT - 388) * pose.s;
+    const lx = -end * pose.s, ly = (STUB_AT - low) * pose.s;
     return {
       ...pose, roll, curl: 0,
       x: px + lx * Math.cos(roll) - ly * Math.sin(roll), y: py + lx * Math.sin(roll) + ly * Math.cos(roll),
@@ -511,12 +609,216 @@
       const i = Number(which);
       const v = thing.versions[i];
       found = { ...thing, price: v.price, note: "Used, checked December 20" };
-      put(front, compose("price", found, { fast: false, chosen: i }));
+      put(front, compose("price", found, { fast: false, chosen: i, look: themeName }));
       tell(top(front));
       buildTargets();
     } else if (what === "theme") dress(which, at);
     if (calm.matches) still();
   }
+
+  // ------------------------------------------------- the drawings on the wall
+
+  // Each is laid out once, and after that only moved. The picture never has any on it: they are on the wall,
+  // and where the wall is covered by the picture they are too.
+  const wallArt = [];
+  const print = spring(9999, 11, 1); // sideways: the right edge of the stopped picture
+  let chance = 0; // which drawings go where. Another one for every visit, and for every thing looked at
+  let freshWall = false;
+  let lastThing = null;
+  let amused = 0; // until when the tag is still smiling about one
+
+  const luck = (i) => hash(i, chance) * 0.5 + 0.5;
+  function hang(name, x, y, size, { w = 2.4, i = 0, wear: worn = 0, toy = false, small = false, press = 0.86, from = now, turn, stray = 0 } = {}) {
+    if (size < 9) return;
+    [x, y] = clear(x, y, size, stray);
+    // Its box, so that it is as large as asked and turns around its own middle.
+    let box = [9999, 9999, -9999, -9999];
+    for (const { points } of Doodles.lines(name)) for (const [a, b] of points) box = [Math.min(box[0], a), Math.min(box[1], b), Math.max(box[2], a), Math.max(box[3], b)];
+    const k = size / Math.max(box[2] - box[0], box[3] - box[1]);
+    const mirror = toy && hash(i, chance + 7) > 0.3;
+    const lines = Doodles.lines(name, { k, x: ((box[0] + box[2]) / 2) * k * (mirror ? 1 : -1), y: -((box[1] + box[3]) / 2) * k, w, at: 0, long: 1, seed: 1 + ((chance + i * 13) % 300), press, turn: turn === undefined ? hash(i, chance + 3) * 0.16 : turn, flip: mirror });
+    wallArt.push({ name, x, y, size, small, toy, worn, i, mesh: paint.lines(lines), at: from, gone: null, dx: spring(0, 7, 0.16), dy: spring(0, 19, 0.2), turn: spring(0, name === "key" ? 8 : 15, name === "key" ? 0.13 : 0.16) });
+  }
+
+  /** How many points of a line are near a place on the screen. */
+  function crossings(points, f, x, y, near) {
+    let n = 0;
+    for (let i = 0; i < points.length; i++) {
+      const dx = points[i][0] * f[0] + f[1] - x, dy = points[i][1] * f[0] + f[2] - y;
+      if (dx * dx + dy * dy < near) n += 1;
+    }
+    return n;
+  }
+
+  /** On the first visit the wall also has the outlines of the things. A drawing looks for a place beside them. */
+  function clear(x, y, size, stray) {
+    if (!stray || moment !== "first") return [x, y];
+    const f = flat();
+    const lines = [...outlines.values()];
+    const right = view.wide && y < view.line ? view.hang - TAG.size[0] * spot("first").s - 4 : view.W;
+    let best = [x, y], least = Infinity;
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        const a = x + (dx * stray) / 2, b = y + (dy * stray) / 2;
+        if (a < view.left + size * 0.5 + 4 || a > right - size * 0.5 - 4 || b < size * 0.5 + 5) continue;
+        const others = wallArt.reduce((sum, q) => sum + Math.max(0, (q.size + size) * 0.52 - Math.hypot(q.x - a, q.y - b)), 0);
+        const near = (size * 0.6) ** 2;
+        let hits = others * 1.5 + (Math.abs(dx) + Math.abs(dy)) * 0.3;
+        for (let i = 0; i < lines.length; i++) {
+          const [l, u, r, d] = lines[i].box;
+          const gx = Math.max(l * f[0] + f[1] - a, 0, a - r * f[0] - f[1]), gy = Math.max(u * f[0] + f[2] - b, 0, b - d * f[0] - f[2]);
+          if (gx * gx + gy * gy < near) hits += crossings(lines[i].points, f, a, b, near); // The others are too far away.
+        }
+        if (hits < least) [best, least] = [[a, b], hits];
+      }
+    }
+    return best;
+  }
+
+  /** Fills the wall for this visit. `again` keeps the same drawings, for another size of screen. */
+  function decorate(again_ = false) {
+    const known = again_ && chance > 0;
+    if (!known) chance = posing ? 11 : 1 + Math.floor(Math.random() * 9000);
+    for (const a of wallArt.splice(0)) paint.drop(a.mesh);
+    // The car of the first visit is on the tag.
+    const things = Doodles.things.filter((name) => name !== "car" || moment !== "first").map((name, i) => [luck(i + 40), name]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+    const { W, H, line: y } = view;
+    if (moment === "first" || moment === "tear") {
+      const p = spot("first");
+      const s = p.s, up = p.y - 32 * s;
+      if (view.wide) {
+        const r = p.x - TAG.size[0] * s - 14, l = view.left + 14, w = r - l;
+        const size = Math.min(w * 0.30, y * 0.36, 118);
+        [[0.18, 0.26], [0.62, 0.24], [0.82, 0.70], [0.34, 0.72]].forEach(([a, b], i) => hang(things[i], l + w * a, y * b + 6, size, { toy: true, i, stray: 34, from: now + 0.3 + i * 0.2 }));
+        hang("game", p.x + 20, H * 0.45, 170, { i: 7, w: 3, from: now });
+      } else {
+        const roomy = Math.min(up - 34, W * 0.24);
+        if (roomy > 34) {
+          hang(things[0], W * 0.31, up * 0.55 + 6, roomy, { toy: true, i: 0, stray: 14, from: now + 0.4 });
+          hang(things[1], W * 0.74, up * 0.55 + 6, roomy, { toy: true, i: 1, stray: 14, from: now + 0.6 });
+        }
+        const side = W / 2 - Math.min(88, W / 4) - 29;
+        const low = Math.min(side - 13, H - y - 44, 76);
+        if (low > 40) {
+          hang(things[2], side / 2 + 1, y + 24 + (H - y - 24) * 0.46, low, { toy: true, i: 2, from: now + 0.8 });
+          hang(things[3], W - side / 2 - 1, y + 24 + (H - y - 24) * 0.46, low, { toy: true, i: 3, from: now + 1 });
+        }
+        // Behind the tag. Whoever pulls it aside finds them.
+        hang("game", W * 0.44, p.y + 120 * s, 150 * s, { i: 7, w: 3, stray: 44, from: now });
+        hang("try", W * 0.60, p.y + 300 * s, 130 * s, { i: 8, w: 3, worn: 0.42, from: now });
+      }
+    } else hangThing(things[0]);
+    hangSmall(0.5);
+    if (known) for (const a of wallArt) a.at = now - 9; // Only the screen changed: nothing is written again.
+    wake(1.5);
+  }
+
+  /** Under a stopped picture there is one thing, below the line. With the colour tags there it has to go. */
+  function hangThing(name) {
+    lastThing = name;
+    if (view.wide || moment === "details") return;
+    const { W, H, line: y } = view;
+    const l = 14 + STUB.size[0] * 1.2 + 14;
+    const size = Math.min(W - l - 30, (H - y - 40) * 1.05, 104);
+    if (size > 40) hang(name, (l + W) / 2, y + 30 + (H - y - 30) * 0.46, size, { toy: true, i: 0 });
+  }
+  function makeRoom() {
+    const there = wallArt.filter((a) => a.toy && a.gone === null);
+    if (moment === "details") for (const a of there) a.gone = now;
+    else if (!there.length && lastThing) hangThing(lastThing);
+  }
+
+  function hangSmall(late) {
+    const names = Doodles.small[themeName];
+    const { W, H, line: y } = view;
+    let at;
+    if (moment === "first") {
+      const p = spot("first");
+      const s = p.s, up = p.y - 32 * s, low = p.y + (TAG.size[2] + 80) * s;
+      if (view.wide) {
+        const l = view.left + 14, w = p.x - TAG.size[0] * s - 14 - l;
+        at = [[l + w * 0.39, y * 0.42, 30], [l + w * 0.06, y * 0.70, 32], [l + w * 0.82, y * 0.20, 34], [l + w * 0.62, y * 0.82, 28], [l + w * 0.86, y + 50, 36]];
+      } else {
+        const m = W / 2 - 150 * s;
+        at = [[W * 0.10, up * 0.36, 34], [W * 0.92, up * 0.28 + 4, 30], [m + 8, up + 4, 24], [W - m - 12, up + 8, 22], [m * 0.5, H * 0.42, Math.min(40, m * 0.9)], [W - m * 0.48, H * 0.30, Math.min(40, m * 0.9)], [W * 0.18, (low + y) / 2 + 4, 26], [W * 0.80, (low + y) / 2 + 5, 30]];
+      }
+    } else if (view.wide) at = [];
+    else {
+      const m = (W - 282) / 2;
+      at = [[m * 0.5, y * 0.60, 36], [W - m * 0.44, y * 0.70, 40], [m * 0.46, y * 0.86, 30], [W - m * 0.5, y * 0.47, 26], [W * 0.52, H - 26, 22]];
+    }
+    const which = (i, size) => {
+      const name = names[(i + Math.floor(luck(91) * 4)) % names.length];
+      return name === "dipper" && size < 38 ? "star" : name; // Too fine to be made out when it is small.
+    };
+    at.forEach(([a, b, size], i) => hang(which(i, size), a, b, size, { w: size > 27 ? 1.9 : 1.6, small: true, stray: size * 0.7, i: 20 + i, press: 0.80, from: now + late + i * 0.12, turn: hash(i, chance + 5) * 0.4 }));
+  }
+  /** Another paper: the small drawings that belong to the old one are rubbed out. */
+  function redoSmall() {
+    for (const a of wallArt) if (a.small && a.gone === null) a.gone = now;
+    hangSmall(0.25);
+  }
+
+  function drawWallArt(colors, gone, clip) {
+    for (const a of wallArt) {
+      const w = a.gone === null ? a.worn : clamp((now - a.gone) / 0.2, a.worn, 1);
+      const k = calm.matches ? 1 : clamp((now - a.at) / 0.7, 0, 1);
+      if (w >= 1 || k <= 0) continue;
+      paint.onPicture(a.mesh, [1, a.x + a.dx.v, a.y + a.dy.v], colors, { color: colors.wallPencil, write: k, wear: w, under: 0, spin: a.turn.v, rub: gone, clip });
+    }
+  }
+
+  function toyAt(x, y) {
+    if (view.wide && moment !== "first") return null;
+    const f = flat();
+    if (moment !== "first" && y < f[2] + window.Photo.h * f[0]) return null; // The picture lies over it.
+    return wallArt.find((a) => a.toy && a.gone === null && Math.hypot(a.x - x, a.y - y) < Math.max(24, a.size * 0.52)) || null;
+  }
+  /** A drawing that was tapped moves a little, each in its way, and the tag is pleased. */
+  function play(a, x) {
+    if (calm.matches) return;
+    const side = x < a.x ? 1 : -1;
+    const hard = 0.8 + Math.random() * 0.5;
+    if (a.name === "car") a.dx.go += side * 190 * hard;
+    else if (a.name === "key") a.turn.go += side * 5.5 * hard;
+    else {
+      a.turn.go += side * 3.4 * hard;
+      a.dy.go -= 130 * hard;
+    }
+    amused = now + 1.3;
+    wake(1.4);
+  }
+
+  // The little car on the first tag stands on a road. When the tag tilts, it rolls.
+  let rider = null;
+  const startRider = (r) => ({ x: r.x, y: r.y, from: r.from, to: r.to, go: 0 });
+  function roll(at) {
+    if (!rider || calm.matches || at[1] < rider.y - 34) return;
+    rider.go += (at[0] < rider.x ? 1 : -1) * (150 + Math.random() * 60);
+    amused = now + 1.3;
+  }
+  function moveToys(dt) {
+    for (let i = 0; i < wallArt.length; i++) {
+      const a = wallArt[i];
+      if (!a.toy) continue;
+      pull(a.dx, dt);
+      pull(a.dy, dt);
+      pull(a.turn, dt);
+    }
+    if (!rider || moment !== "first" || calm.matches) return;
+    const slope = Math.sin(tag.roll());
+    if (Math.abs(slope) < 0.035 && Math.abs(rider.go) < 5) {
+      rider.go = 0;
+      return;
+    }
+    rider.go += slope * 900 * dt - rider.go * 1.1 * dt;
+    rider.x += rider.go * dt;
+    if ((rider.x < rider.from && rider.go < 0) || (rider.x > rider.to && rider.go > 0)) {
+      rider.x = clamp(rider.x, rider.from, rider.to);
+      rider.go *= -0.3;
+    }
+  }
+  const toysMove = () => (rider && moment === "first" && rider.go !== 0) || wallArt.some((a) => a.gone !== null || now < a.at + 0.75 || (a.toy && (Math.abs(a.dx.go) + Math.abs(a.dy.go) > 1.5 || Math.abs(a.turn.go) > 0.03)));
 
   // ------------------------------------------------------- words for VoiceOver
 
@@ -546,15 +848,18 @@
       const p = pose();
       const c = [[h.x, h.y], [h.x + h.w, h.y], [h.x, h.y + h.h], [h.x + h.w, h.y + h.h]].map(([x, y]) => project(p, x * side, y));
       const xs = c.map((q) => q[0]), ys = c.map((q) => q[1]);
-      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      // Never smaller than a fingertip, however small the paper is.
+      const mx = Math.max(0, 44 - Math.max(...xs) + Math.min(...xs)) / 2, my = Math.max(0, 44 - Math.max(...ys) + Math.min(...ys)) / 2;
+      return [Math.min(...xs) - mx, Math.min(...ys) - my, Math.max(...xs) + mx, Math.max(...ys) + my];
     };
-    const stripBox = sheet(() => strip.pose(), 1, { x: -150, y: -12, w: 300, h: 80 });
-    if (moment === "first") add("start", "Turn on the camera", sheet(() => stubPose(), 1, { x: -150, y: -12, w: 300, h: 80 }));
+    const whole = { x: -STUB.size[0], y: -12, w: STUB.size[0] * 2, h: 80 };
+    const stripBox = sheet(() => strip.pose(), 1, whole);
+    if (moment === "first") add("start", "Turn on the camera", sheet(() => stubPose(), 1, whole));
     if (moment === "look") {
       for (const t of inView()) {
         add(`thing:${t.id}`, `${t.label}. See the price`, () => {
           const b = boxOf(t);
-          return [Math.max(0, b.left), Math.max(0, b.top), Math.min(view.W, b.right), Math.min(view.line - 12, b.bottom)];
+          return [Math.max(0, b.left), Math.max(0, b.top), Math.min(view.W, b.right), Math.min(reach() - 2, b.bottom)];
         });
       }
     }
@@ -604,17 +909,22 @@
     }
     if (strip.on) {
       const p = unproject(strip.pose(), x, y);
-      if (within(p, [150, -16, 72])) return { what: "strip", at: p, id: moment === "look" ? null : "look" };
+      if (within(p, [STUB.size[0], -16, 72])) return { what: "strip", at: p, id: moment === "look" ? null : "look" };
     }
     if (stub.on) {
       const p = unproject(tag.pose(), x, y);
-      if (within(p, [150, 388, 470])) return { what: "stub", at: p, id: "start" };
+      if (within(p, [TAG.size[0], TAG.size[2], TAG.size[2] + 82])) return { what: "stub", at: p, id: "start" };
     }
     const p = unproject(tag.pose(), x, y);
-    if (within(p, [150, -34, 390])) {
+    if (within(p, [TAG.size[0], -34, TAG.size[2] + 2])) {
       const side = facing();
       const ink = top(side > 0 ? front : back);
-      const h = ink && ink.page.hits.find((q) => p[0] * side >= q.x && p[0] * side <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h);
+      const least = 44 / tag.size.v;
+      const inside = (room) => ink && ink.page.hits.find((q) => {
+        const mx = room ? Math.max(0, least - q.w) / 2 : 0, my = room ? Math.max(0, least - q.h) / 2 : 0;
+        return p[0] * side >= q.x - mx && p[0] * side <= q.x + q.w + mx && p[1] >= q.y - my && p[1] <= q.y + q.h + my;
+      });
+      const h = inside(false) || inside(true);
       const turnTo = moment === "price" && canTurn() ? "details" : moment === "details" ? "back" : null;
       return { what: "tag", at: p, id: h ? h.id : turnTo, href: h && h.href };
     }
@@ -623,20 +933,20 @@
       const t = thingAt(x, y);
       return { what: "picture", thing: t, id: t ? `thing:${t.id}` : null };
     }
-    return { what: "picture", id: null };
+    return { what: "picture", id: null, toy: toyAt(x, y) };
   }
 
   function down(x, y) {
     touch = { x, y, x0: x, y0: y, at: now, real: performance.now(), moved: false, trail: [[x, y, performance.now()]], ...grab(x, y) };
     if (touch.what === "tag" || touch.what === "stub") {
-      const far = clamp(touch.at[1] / 388, 0, 1);
-      tag.push = { yaw: clamp(((x - tag.hole.x) / (150 * tag.size.v)) * 0.16, -0.18, 0.18), pitch: -(far - 0.25) * 0.16 };
+      const far = clamp(touch.at[1] / TAG.size[2], 0, 1);
+      tag.push = { yaw: clamp(((x - tag.hole.x) / (TAG.size[0] * tag.size.v)) * 0.16, -0.18, 0.18), pitch: -(far - 0.25) * 0.16 };
       tag.along.go -= 0.004 * far;
     }
     if (touch.what === "mini") touch.mini.tag.grip = { at: touch.at, x, y, x0: x, y0: y };
     if (touch.what === "strip") strip.push = -0.3;
     if (touch.thing) outlines.get(touch.thing.id).wide.to = 1.6;
-    if (touch.what === "picture" && moment === "look") touch.home = cam.x.v;
+    if (touch.what === "picture" && moment === "look") touch.home = [cam.x.v, cam.y.v];
     wake();
   }
 
@@ -652,7 +962,7 @@
         tag.push = { yaw: 0, pitch: 0 };
         tag.guide = null;
         const side = Math.sign(touch.x0 - tag.hole.x) || 1;
-        const edge = Math.abs(touch.x0 - tag.hole.x) > 84 * tag.size.v;
+        const edge = Math.abs(touch.x0 - tag.hole.x) > 0.56 * TAG.size[0] * tag.size.v;
         const inward = Math.sign(dx) === -side && Math.abs(dx) > Math.abs(dy) * 1.1;
         tag.grip = { at: touch.at, x, y, x0: touch.x0, y0: touch.y0, side, turning: edge && inward && canTurn() };
       }
@@ -672,9 +982,10 @@
     }
     if (touch && touch.what === "picture" && moment === "look") {
       // As if the phone was turned. What hangs from the line feels it.
-      const to = keepInside({ k: view.least, x: touch.home - dx / view.least, y: cam.y.to }).x;
-      cam.x.to = to;
-      home = to;
+      const to = keepInside({ k: view.least, x: touch.home[0] - dx / view.least, y: touch.home[1] - dy / view.least });
+      cam.x.to = to.x;
+      cam.y.to = to.y;
+      home = [to.x, to.y];
     }
     wake();
   }
@@ -712,8 +1023,10 @@
         turned(was);
       }
       if (t.what === "picture" && moment === "look") {
-        home = keepInside({ k: view.least, x: cam.x.to - (vx * 0.16) / view.least, y: cam.y.to }).x;
-        cam.x.to = home;
+        const to = keepInside({ k: view.least, x: cam.x.to - (vx * 0.16) / view.least, y: cam.y.to - (vy * 0.16) / view.least });
+        cam.x.to = to.x;
+        cam.y.to = to.y;
+        home = [to.x, to.y];
         later(calm.matches ? 0 : 0.35, () => {
           buildTargets();
           prepare();
@@ -725,6 +1038,8 @@
 
     // A tap. Whatever was hit moves, from where it was hit.
     const side = t.at ? Math.sign(t.x - tag.hole.x) || 1 : 1;
+    if (t.toy) return play(t.toy, t.x);
+    if (t.what === "tag" && moment === "first") roll(t.at);
     if (t.what === "tag") tag.hit((t.x - tag.hole.x) / tag.size.v, t.at[1], tag.size.v < 0.4 ? 1.5 : 1);
     if (t.what === "strip") strip.hit(t.at[0]);
     if (t.what === "mini") t.mini.tag.hit(t.at[0], t.at[1], 1.4);
@@ -754,14 +1069,19 @@
     } else if (moment === "details" || moment === "fix") go("price");
   }
 
+  function unmiss() {
+    if (missed && missed.mesh) paint.drop(missed.mesh);
+    missed = null;
+  }
   /** Nothing there: the tag shakes its head, and the strip says what helps. */
   function miss(x, y) {
+    unmiss();
     missed = { x, y, at: now, mesh: null };
     hint("Move closer to one thing");
     tag.yaw.go += 11;
     later(0.16, () => { tag.yaw.go -= 17; });
     queue = queue.filter((q) => q.name !== "hint");
-    queue.push({ at: now + 2.4, name: "hint", run: () => { missed = null; hint("Tap a thing to see its price"); } });
+    queue.push({ at: now + 2.4, name: "hint", run: () => { unmiss(); hint("Tap a thing to see its price"); } });
     wake(1);
   }
 
@@ -830,8 +1150,9 @@
   function move(dt) {
     leant += (leaning - leant) * Math.min(1, dt * 9);
     const wasX = cam.x.v * cam.k.v;
-    for (const s of [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, pencil.near, pencil.lean, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear]) pull(s, dt);
-    for (const o of outlines.values()) pull(o.wide, dt);
+    for (let i = 0; i < SPRINGS.length; i++) pull(SPRINGS[i], dt);
+    for (let i = 0; i < Things.length; i++) pull(outlines.get(Things[i].id).wide, dt);
+    moveToys(dt);
     const looking = moment === "look" && !calm.matches;
     if (looking) {
       cam.clock += dt;
@@ -847,9 +1168,9 @@
     line.move(dt, g);
     tag.move(dt, tied.kind === "line" ? g : leant);
     if (strip.on) strip.move(dt, line, g);
-    for (const m of minis) {
-      pull(m.x, dt);
-      if (shown(m)) m.tag.move(dt, g);
+    for (let i = 0; i < minis.length; i++) {
+      pull(minis[i].x, dt);
+      if (shown(minis[i])) minis[i].tag.move(dt, g);
     }
     // The string is pulled in as the tag comes near, and never pushes it.
     if (tag.long > longTo || tag.guide) {
@@ -857,11 +1178,15 @@
       const far = Math.hypot(tag.hole.x - ax, tag.hole.y - ay) - tag.loop;
       tag.long = tag.guide ? Math.max(longTo, far + 2) : Math.max(longTo, tag.long - dt * 900);
     } else tag.long += Math.min(longTo - tag.long, dt * 900);
+    for (let i = 0; i < minis.length; i++) {
+      minis[i].hook.line = lineOf(minis[i]);
+      minis[i].hook.x = minis[i].x.v;
+    }
     for (let i = 0; i < 9; i++) {
       line.tie();
       tag.tie(holding);
       if (strip.on) strip.tie(line);
-      for (const m of minis) if (shown(m)) m.tag.tie({ line, x: m.x.v });
+      for (let k = 0; k < minis.length; k++) if (shown(minis[k])) minis[k].tag.tie(minis[k].hook);
     }
   }
   const shown = (m) => m.x.v < view.W + 40;
@@ -890,6 +1215,7 @@
     if (line.speed() > 1.2) return "the line";
     if (strip.on && strip.speed() > 1.5) return "the strip";
     if (minis.some((m) => (shown(m) && m.tag.speed() > 1.5) || Math.abs(m.x.to - m.x.v) > 0.5)) return "the colour tags";
+    if (toysMove() || Math.abs(print.to - print.v) > 0.3) return "a drawing";
     if ([cam.x, cam.y, veil, glass.r].some((s) => Math.abs(s.to - s.v) > 0.02) || Math.abs(cam.k.to - cam.k.v) > 0.0002) return "the picture";
     if ([...front, ...back, ...onStrip].some((i) => i.gone !== null || written(i) < i.page.end + 0.3)) return "the pencil";
     return "";
@@ -914,6 +1240,8 @@
       if (t) at = onScreen(outlines.get(t.id).points.middle);
     } else if (moment === "closer") at = [glass.x.v, glass.y.v];
     else if (ink && moment === "price" && written(ink) < ink.page.end + 1.8) smile = 1;
+    if (now < amused) smile = 1;
+    if (rider && Math.abs(rider.go) > 14) at = project(tag.pose(), rider.x, rider.y);
     if (moment === "closer") {
       round = 1;
       wide = 1;
@@ -944,6 +1272,8 @@
   // -------------------------------------------------------------- the pencil
 
   const pencil = { x: 460, y: 700, near: spring(0, 17, 1), lean: spring(0.9, 14, 0.5), tip: [300, 600], busy: false };
+  // Everything that moves on its own. Its next place is worked out 240 times a second, so this list is made once.
+  const SPRINGS = [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, pencil.near, pencil.lean, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear, print];
   function guidePencil() {
     const side = facing() > 0 ? 1 : -1;
     const ink = top(side > 0 ? front : back);
@@ -995,7 +1325,10 @@
   /** The two strands through the hole, and where they meet above the paper. */
   function strands(t, pose, wide) {
     const k = t.knot || null;
-    const up = k ? [k.x, k.y] : line.at(t === tag ? tagX.v : minis.find((m) => m.tag === t).x.v);
+    const up = k ? [k.x, k.y] : (() => {
+      const m = minis.find((q) => q.tag === t);
+      return lineOf(m).at(m.x.v);
+    })();
     const rim = project(pose, 0, 0);
     const edge = project(pose, 0, -34);
     const s = pose.s;
@@ -1009,10 +1342,12 @@
   function smooth(p, parts = 7) {
     const out = [];
     for (let i = 0; i < p.length - 1; i++) {
-      const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]];
+      const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
       for (let j = 0; j < parts; j++) {
         const t = j / parts;
-        out.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3)));
+        // How much of each of the four points there is at this place.
+        const ka = 0.5 * (-t + 2 * t * t - t * t * t), kb = 0.5 * (2 - 5 * t * t + 3 * t * t * t), kc = 0.5 * (t + 4 * t * t - 3 * t * t * t), kd = 0.5 * (t * t * t - t * t);
+        out.push([a[0] * ka + b[0] * kb + c[0] * kc + d[0] * kd, a[1] * ka + b[1] * kb + c[1] * kc + d[1] * kd]);
       }
     }
     out.push(p[p.length - 1]);
@@ -1029,7 +1364,10 @@
       const w = wearing ? wear(ink) : 0;
       if (w >= 1) continue;
       const how = { write: written(ink), wear: w };
-      if (side === seen) paint.ink(pose, side, colors, ink.page, how);
+      if (side === seen) {
+        paint.ink(pose, side, colors, ink.page, how);
+        if (ink.page.rider && rider) paint.ink({ ...pose, shift: [rider.x, 0] }, side, colors, { lines: ink.page.rider.mesh }, how);
+      }
       else paint.ink(pose, side, colors, ink.page, { ...how, alpha: 0.028 * (1 - w), ghost: true }); // It shows through a little.
     }
   }
@@ -1039,15 +1377,20 @@
     paint.ink(pose, 1, colors, { lines: paint.quickLines(drawnFace(where, mine)) }, { worn: 0.35 });
   }
 
+  const ROUND = Array.from({ length: 60 }, (_, i) => [Math.cos(i * 0.1047), Math.sin(i * 0.1047)]);
+
   function draw() {
     const colors = theme();
     const f = flat();
     const slow = flat(0.05); // The outlines follow the picture a moment late.
     const gone = rub.at === null ? 0 : calm.matches ? 1 : clamp((now - rub.at) / 0.95, 0, 1);
 
-    photo.style.transform = `translate3d(${f[1]}px, ${f[2]}px, 0) scale(${f[0]})`;
+    photo.style.transform = `translate3d(${f[1]}px, ${f[2]}px, 0) scale(${f[0] * dense})`;
     paint.begin(view.W, view.H);
-    if (gone < 1) paint.wall(colors, gone);
+    if (gone < 1) {
+      paint.wall(colors, gone);
+      drawWallArt(colors, gone);
+    }
 
     // Outlines: on the wall of the first visit, and then on the picture.
     const pencilColor = colors.wallPencil.map((v, i) => mix(v, colors.mark[i], clamp(gone * 1.6 - 0.3, 0, 1)));
@@ -1062,15 +1405,21 @@
     const r = glass.r.v;
     if (veil.v > 0.005 && chosen) {
       const shapes = [{ points: chosen.points, flat: f }];
-      if (r > 2) shapes.push({ points: ring(0, 0, 2, 2).slice(0, 60).map((_, i) => [Math.cos(i * 0.1047) * r, Math.sin(i * 0.1047) * r]), flat: [1, glass.x.v, glass.y.v] });
+      if (r > 2) shapes.push({ points: ROUND, flat: [r, glass.x.v, glass.y.v] });
       // Overlapping shapes would cancel out, so each has a bit of its own.
       paint.veil(colors, veil.v, shapes);
     }
     const edge = f[2] + window.Photo.h * f[0];
-    if (edge < view.H && moment !== "first") paint.wall(colors, 0, edge);
+    if (moment !== "first" && gone >= 1) {
+      const right = view.wide ? print.v : 9999;
+      if (edge < view.H || right < view.W + 12) {
+        paint.wall(colors, 0, edge, right);
+        if (!view.wide) drawWallArt(colors, 0, [-9999, edge + 20, 9999, 9999]);
+      }
+    }
     if (chosen && pull_ < 1) {
       const k = calm.matches ? 1 : clamp((now - chosen.at) / 0.26, 0, 1);
-      paint.onPicture(chosen.mesh, f, colors, { write: 1 - (1 - k) ** 2, wear: pull_, under: 0.6 });
+      paint.onPicture(chosen.mesh, f, colors, { write: 1 - (1 - k) ** 2, wear: pull_, under: 0.6, clip: [-9999, -9999, print.v + 2, 9999] });
     }
 
     if (missed) {
@@ -1084,18 +1433,18 @@
     if (r > 2) {
       const gx = glass.x.v, gy = glass.y.v;
       const big = 1.85;
-      lens.style.visibility = "visible";
+      lens.style.display = "block";
       lens.style.transform = `translate3d(${gx - LENS}px, ${gy - LENS}px, 0) scale(${r / LENS})`;
       const s = f[0] * big * (LENS / r);
       const px = (gx - f[1]) / f[0], py = (gy - f[2]) / f[0];
-      lensPhoto.style.transform = `translate(${LENS - px * s}px, ${LENS - py * s}px) scale(${s})`;
+      lensPhoto.style.transform = `translate(${LENS - px * s}px, ${LENS - py * s}px) scale(${s * dense})`;
       const m = paint.quickLines([{ points: ring(gx, gy, r * 2.06, r * 2.06, 3).map(([x, y]) => {
         const d = Math.hypot(x - gx, y - gy) || 1;
         const q = r + 2.2 + (d - r) * 0.10;
         return [gx + ((x - gx) / d) * q, gy + ((y - gy) / d) * q];
       }), w: 5, press: 1.15, seed: 14, wobble: 1 }]);
       paint.onPicture(m, [1, 0, 0], colors, { under: 0.6 });
-    } else if (lens.style.visibility !== "hidden") lens.style.visibility = "hidden";
+    } else if (lens.style.display !== "none") lens.style.display = "none";
 
     // ---- the line and what hangs from it
     const points = line.nodes.map((p) => [p.x, p.y]);
@@ -1107,11 +1456,13 @@
       const pose = m.tag.pose();
       const s = strands(m.tag, pose, 1.8);
       if (!m.ink) m.ink = write(paint, 0.55, "mini", own.name);
-      paint.shadow(pose, TAG, colors, 20, 0.30);
+      if (!m.badge) m.badge = write(paint, 0.55, "badge", Doodles.badge[m.name]);
+      paint.shadow(pose, MINI, colors, 20, 0.30);
       paint.twine(s.back, 1.8, colors, { shadow: 0 });
-      paint.paper(pose, TAG, own, { fine: false });
+      paint.paper(pose, MINI, own, { fine: false });
       paint.ink(pose, Math.cos(pose.yaw) >= 0 ? 1 : -1, own, m.ink);
       if (m.name === themeName) drawFace(pose, own, m.ink.face, { lookX: eyes.x.v * 0.4, lookY: -0.5, open: 1 - blinking(), wide: 0, smile: 0.7, round: 0 });
+      else if (Math.cos(pose.yaw) >= 0) paint.ink(pose, 1, own, m.badge);
       paint.twine(s.front, 1.8, colors, { shadow: 0.25, drop: [0.8, 1.4] });
     }
 
@@ -1124,7 +1475,7 @@
       if (!strip.free) {
         // The line goes in at one hole and out at the other.
         for (const side of [-1, 1]) {
-          const x = strip.x.v + side * strip.half, end = strip.x.v + side * 151 * strip.size.v;
+          const x = strip.x.v + side * strip.half, end = strip.x.v + side * (STUB.size[0] + 1) * strip.size.v;
           const part = [];
           for (let i = 0; i <= 4; i++) part.push(line.at(mix(x, end, i / 4)));
           paint.twine(side < 0 ? part.reverse() : part, 3.4, colors, { shadow: 0.3, drop: [0.8, 1.6], start: 3 });
@@ -1150,7 +1501,7 @@
       drawStubFront(sp, colors);
     }
     paint.twine(s.back, wide, colors, { shadow: 0 });
-    paint.paper(pose, TAG, colors);
+    paint.paper(pose, TAG, colors, { stain: view.wide ? [-150, 100, 37, 0.5] : [-94, 350, 37, 0.5] });
     drawInks(back, pose, -1, colors);
     drawInks(front, pose, 1, colors);
     drawFace(pose, colors, { x: face.x.v, y: face.y.v, k: face.k.v }, {
@@ -1174,6 +1525,13 @@
     for (const list of [front, back, onStrip]) {
       while (list.length && list[0].gone !== null && wear(list[0]) >= 1) paint.forget(list.shift().page);
     }
+    if (!freshWall && rub.at !== null && (calm.matches || now - rub.at > 0.96)) {
+      freshWall = true; // The wall of the first visit is gone. The next one gets its own drawings.
+      decorate();
+    }
+    for (let i = wallArt.length - 1; i >= 0; i--) {
+      if (wallArt[i].gone !== null && now - wallArt[i].gone > 0.3) paint.drop(wallArt.splice(i, 1)[0].mesh);
+    }
     if (chosen && chosen.gone !== null && now - chosen.gone > 0.4) {
       paint.drop(chosen.mesh);
       chosen = null;
@@ -1186,8 +1544,9 @@
       // The circle wanders over the thing, as you would with a magnifier.
       const b = boxOf(thing);
       const t = now * 1.7;
-      const l = Math.max(b.left, 20), r = Math.min(b.right, view.W - 20), u = Math.max(b.top, 30), d = Math.min(b.bottom, view.H * 0.42);
-      glass.x.to = clamp(mix(l, r, 0.5 + 0.34 * Math.sin(t * 1.3)), LENS + 8, view.W - LENS - 8);
+      const room = view.wide ? print.to : view.W;
+      const l = Math.max(b.left, 20), r = Math.min(b.right, room - 20), u = Math.max(b.top, 30), d = Math.min(b.bottom, view.H * (view.wide ? 0.8 : 0.42));
+      glass.x.to = clamp(mix(l, r, 0.5 + 0.34 * Math.sin(t * 1.3)), LENS + 8, room - LENS - 8);
       glass.y.to = clamp(mix(u, d, 0.45 + 0.30 * Math.sin(t * 2.1 + 1)), LENS + 14, view.H);
     }
     feel();
@@ -1225,18 +1584,56 @@
 
   // ------------------------------------------------------------------- begin
 
+  let dense = 3; // the photo is laid out this much smaller than its file: see style.css
+  let fitted = "";
   function fit() {
     const r = stage.getBoundingClientRect();
+    const edges = getComputedStyle(find("inset"));
+    const now_ = [r.width, r.height, window.devicePixelRatio, edges.height, edges.paddingLeft, edges.paddingRight].join();
+    if (now_ === fitted) return; // Nothing has changed, and a canvas that is given its own size is made anew.
+    fitted = now_;
     view.W = r.width || 402;
     view.H = r.height || 874;
-    view.safe = find("inset").offsetHeight;
+    const inset = edges;
+    view.safe = find("inset").clientHeight;
+    view.left = parseFloat(inset.paddingLeft) || 0;
+    view.right = parseFloat(inset.paddingRight) || 0;
+    const wide = view.W > view.H * 1.15 && view.H < 560;
+    const turned_ = wide !== view.wide;
+    view.wide = wide;
+    view.hang = view.W / 2;
+    if (turned_) {
+      home = null;
+      cutPaper(wide);
+    }
     view.dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     view.least = Math.max((view.H + 26) / window.Photo.h, (view.W + 26) / window.Photo.w);
-    view.line = view.H - 122 - Math.max(0, view.safe - 20);
+    view.line = view.H - (wide ? 108 : mix(98, 122, clamp((view.H - 560) / 240, 0, 1))) - Math.max(0, view.safe - 20);
+    dense = view.dpr;
+    document.documentElement.style.setProperty("--dense", dense);
     canvas.width = Math.round(view.W * view.dpr);
     canvas.height = Math.round(view.H * view.dpr);
     line.fit(view.W, view.line);
+    if (turned_) rewrite();
     place();
+    decorate(true);
+    buildTargets();
+    if (calm.matches && front.length) still();
+  }
+
+  /** The phone was turned: everything is written again on paper of the other cut. */
+  function rewrite() {
+    unprepare();
+    for (const list of [front, back, onStrip]) {
+      const ink = top(list);
+      for (const old of list.splice(0)) paint.forget(old.page);
+      if (ink) list.push({ page: ink.page.again(), at: now - 60, gone: null });
+    }
+    if (stubInk) paint.forget(stubInk);
+    stubInk = null;
+    rider = null;
+    if (front.length && front[0].page.rider) rider = startRider(front[0].page.rider);
+    if (moment === "look") for (let i = 0; i < Things.length; i++) later(0.3 + i * 0.15, prepare);
   }
 
   /** Puts everything where it belongs at once: at the start, and when the screen changes. */
@@ -1244,24 +1641,32 @@
     if (moment === "first" || moment === "look") aim(homeView(), true);
     if (moment === "first") {
       const p = spot("first");
+      const x = p.x || view.W / 2;
+      view.hang = x;
       tied = { kind: "top" };
       tag.size.v = tag.size.to = p.s;
       longTo = tag.long = Math.max(10, p.y - 50 * p.s + 40);
-      tag.put(view.W / 2, p.y, [view.W / 2, -40]);
+      tag.put(x, p.y, [x, -40]);
       tag.rest.yaw = p.yaw;
       tag.yaw.v = p.yaw;
       for (const m of minis) m.placed = false;
     } else if (moment === "look") {
-      tagX.to = view.W - 58;
+      tagX.to = view.W - 58 - view.right;
+      print.v = print.to = view.W + 30;
+      hintPlace();
     } else {
+      const kind = tied.kind;
       settle(moment, frame(thing, moment));
+      if (tied.kind !== kind) retie();
+      if (!view.wide) print.v = print.to = view.W + 30;
+      hintPlace();
     }
     showMinis(minisOut);
     minis.forEach((m) => {
       if (m.placed) return;
       m.placed = true;
       m.x.v = m.x.to;
-      const [x, y] = line.at(m.x.v);
+      const [x, y] = lineOf(m).at(m.x.v);
       m.tag.put(x, y + m.tag.loop);
       m.tag.turns = 0;
     });
@@ -1290,6 +1695,7 @@
     tidy();
   }
 
+  let posed = false; // a still for a picture: it is drawn once
   function begin() {
     dressPage();
     paint = makePainter(canvas);
@@ -1300,17 +1706,33 @@
     // A phone may take the drawing surface away while the page is in the background.
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => location.reload());
-    fit();
     layOutlines();
+    fit();
     front.push({ page: compose("first"), at: -9, gone: null });
+    rider = startRider(front[0].page.rider);
     tell(top(front));
     showMinis(true);
     place();
     buildTargets();
-    window.addEventListener("resize", fit);
+    // Turning a phone sends many of these. One is enough for each picture.
+    let due = false;
+    window.addEventListener("resize", () => {
+      if (due) return;
+      due = true;
+      requestAnimationFrame(() => {
+        due = false;
+        fit();
+        if (posed) draw();
+      });
+    });
+    // A page that is kept to come back to keeps its drawing. Any other gives everything back at once.
+    window.addEventListener("pagehide", (e) => {
+      if (!e.persisted) paint.close();
+    });
     if (calm.matches) still();
 
     const still_ = asked.map((a) => /^(\w+)(?:@([\d.]+))?$/.exec(a)).find((m) => m && MOMENTS[m[1]]);
+    posed = Boolean(still_);
     if (still_) {
       run(2);
       for (const item of MOMENTS[still_[1]]) {
@@ -1321,7 +1743,7 @@
       draw();
       placeTargets();
     } else requestAnimationFrame(tick);
-    window.pricey = { run, draw, act, state: () => ({ moment, now, thing: thing && thing.id, found: found && found.price, theme: themeName, tag: tag.pose(), stub: stub.on, busy: restless(), hint: hinted, targets: built.map((b) => [b.node.dataset.act, ...b.key.split(" ").map(Number)]) }), finish: () => paint.gl.readPixels(0, 0, 1, 1, paint.gl.RGBA, paint.gl.UNSIGNED_BYTE, new Uint8Array(4)) };
+    window.pricey = { run, draw, act, place: placeTargets, state: () => ({ moment, now, thing: thing && thing.id, found: found && found.price, theme: themeName, tag: tag.pose(), stub: stub.on, car: rider && rider.x, wall: wallArt.map((a) => ({ name: a.name, toy: a.toy, gone: a.gone !== null, x: a.x, y: a.y, size: a.size, dx: a.dx.v, dy: a.dy.v, turn: a.turn.v })), busy: restless(), hint: hinted, targets: built.map((b) => [b.node.dataset.act, ...b.key.split(" ").map(Number)]) }), finish: () => paint.gl.readPixels(0, 0, 1, 1, paint.gl.RGBA, paint.gl.UNSIGNED_BYTE, new Uint8Array(4)) };
     document.documentElement.dataset.ready = "yes";
   }
 

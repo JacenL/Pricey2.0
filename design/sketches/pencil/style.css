@@ -50,8 +50,10 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  width: 2600px;
-  height: 1733px;
+  /* One pixel of the file for one pixel of the screen. A browser may paint a layer that moves at its laid-out size,
+     and at 2600 points wide that would be 162 MB on a phone. app.js makes up for the difference when it places them. */
+  width: calc(2600px / var(--dense, 3));
+  height: calc(1733px / var(--dense, 3));
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -71,7 +73,7 @@ body {
   border-radius: 50%;
   overflow: hidden;
   overflow: clip; /* cannot be scrolled by accident */
-  visibility: hidden;
+  display: none; /* no layer of its own until it is used */
 }
 
 #paper {
@@ -124,5 +126,19 @@ body {
   position: fixed;
   bottom: 0;
   height: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   visibility: hidden;
+}
+
+/* The counter of memory.js. It is only there when the address asks for it. */
+#memory {
+  position: fixed;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 4px 6px;
+  background: #000;
+  color: #fff;
+  font: 11px/1.35 monospace;
+  pointer-events: none;
 }
