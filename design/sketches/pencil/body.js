@@ -122,6 +122,7 @@
       this.curl = spring(0, 10, 0.34);
       this.flutter = spring(0, 9, 0.8);
       this.curlLong = 60;
+      this.half = 150;
       this.lowEdge = low;
       this.phase = 0;
       this.turns = 0; // half turns: odd is the back
@@ -152,9 +153,9 @@
 
     /** A push at a place on the sheet, in points a second. */
     hit(x, y, strength = 1) {
-      const far = clamp(y / 388, -0.1, 1);
+      const far = clamp(y / this.lowEdge, -0.1, 1);
       const dt = 1 / 240;
-      const side = x / 150;
+      const side = x / this.half;
       this.low.px += side * 210 * strength * dt * (0.3 + far);
       this.low.py += 60 * strength * dt;
       this.hole.py += 90 * strength * dt;
@@ -242,7 +243,7 @@
       const back = this.turns % 2 ? -1 : 1;
       this.yaw.to += clamp((g.x - g.x0) * 0.0019 - g.at[0] * 0.0012 * back, -0.6, 0.6);
       this.pitch.to += clamp((g.y - g.y0) * 0.0014, -0.35, 0.35);
-      this.along.go += clamp(g.y - g.y0, -120, 120) * 0.0000055 * (g.at[1] / 388);
+      this.along.go += clamp(g.y - g.y0, -120, 120) * 0.0000055 * (g.at[1] / this.lowEdge);
     }
 
     /** Keeps the string whole. anchor is a place, or a line with an x on it. */
@@ -278,7 +279,7 @@
         yaw: this.yaw.v, pitch: clamp(this.pitch.v, -0.9, 0.9), roll: this.roll(),
         along: clamp(this.along.v, -0.0032, 0.0032), across: clamp(this.across.v, -0.005, 0.005),
         twist: clamp(this.twist.v, -0.0007, 0.0007), flutter: this.flutter.v, phase: this.phase,
-        curl: this.curl.v, curlLong: this.curlLong, curlAt: [150, this.lowEdge],
+        curl: this.curl.v, curlLong: this.curlLong, curlAt: [this.half, this.lowEdge],
       };
     }
   }
@@ -298,10 +299,11 @@
       this.on = false;
       this.fallen = 0;
       this.push = 0;
+      this.reach = 128; // from its middle to a hole
     }
-    get half() { return 128 * this.size.v; }
+    get half() { return this.reach * this.size.v; }
     drop(pose, spin) {
-      const c = Math.cos(pose.roll) * 128 * pose.s, s = Math.sin(pose.roll) * 128 * pose.s;
+      const c = Math.cos(pose.roll) * this.reach * pose.s, s = Math.sin(pose.roll) * this.reach * pose.s;
       const dt = 1 / 240;
       Object.assign(this.a, { x: pose.x - c, y: pose.y - s });
       Object.assign(this.b, { x: pose.x + c, y: pose.y + s });

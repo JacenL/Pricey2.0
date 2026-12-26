@@ -57,6 +57,20 @@
       return normalize(turn(cross(bend(q + vec2(1.5, 0.0)) - o, bend(q + vec2(0.0, 1.5)) - o)));
     }
   `;
+  // When the eraser gets to a place: broad strokes, back and forth, from the bottom up.
+  const ERASER = `
+    float rubbed(vec2 p, vec2 view, float rough, float tooth, float rub) {
+      vec2 h = vec2(dot(p, vec2(0.90, -0.436)), dot(p, vec2(0.436, 0.90)));
+      float whole = dot(view, vec2(0.436, 0.90));
+      float band = (whole - h.y) / 118.0 + (rough - 0.5) * 0.5;
+      float bi = floor(band);
+      float along = clamp((h.x + view.y * 0.436) / (view.x * 0.9 + view.y * 0.436), 0.0, 1.0);
+      if (mod(bi, 2.0) > 0.5) along = 1.0 - along;
+      float count = whole / 118.0;
+      float when = (bi * 0.62 + along + abs(fract(band) - 0.5) * 0.35) / (count * 0.62 + 1.9);
+      return 1.0 - smoothstep(when - 0.01, when + 0.05, rub * 1.07 - (tooth - 0.5) * 0.05);
+    }
+  `;
   const LIGHT = "normalize(vec3(-0.46, -0.52, 0.72))";
   const HEAD = "#version 300 es\nprecision highp float;\n";
 
@@ -82,6 +96,7 @@
       uniform vec3 uPaper, uShade, uAccent;
       uniform vec4 uCurl; uniform vec2 uShift;
       uniform float uFibre, uFill, uBlur, uDark;
+      uniform vec4 uStain;  // x, y, radius, how dark. Only on the back
       out vec4 color;
       float shape(vec2 p, float rough) {
         float top = uShape.y - p.y, low = p.y - uShape.z, side = abs(p.x) - uShape.x;
@@ -123,6 +138,19 @@
           float cover = smoothstep(g.r * 0.62 - 0.08, g.r * 0.62 + 0.22, press) * uFill;
           c = mix(c, uAccent * (0.97 + 0.12 * (lead - 0.5)), cover);
         }
+        if (uStain.w > 0.0 && side < 0.0) {
+          // Somebody put a mug down here. It dried darkest at its rim, and not everywhere.
+          vec2 q = vP - uStain.xy;
+          float around = atan(q.y, q.x);
+          vec4 wet = texture(uGrain, vP / 330.0 + 0.61);
+          float ring = length(q * vec2(1.0, 1.04)) - uStain.z + (wet.g - 0.5) * 7.0;
+          float second = length((q - vec2(3.2, -2.2)) * vec2(1.03, 1.0)) - uStain.z + (far.g - 0.5) * 5.0;
+          float dry = smoothstep(0.30, 0.62, 0.5 + 0.32 * sin(around + 0.9) + 0.9 * (wet.g - 0.5));
+          float mark = exp(-ring * ring / 5.0) * dry + 0.45 * exp(-second * second / 1.4) * (1.0 - 0.6 * dry);
+          // Two drops beside it.
+          mark += 0.7 * smoothstep(2.8, 1.8, length(q - vec2(uStain.z * 1.22, -uStain.z * 0.72))) + 0.6 * smoothstep(1.9, 1.0, length(q - vec2(uStain.z * 1.42, -uStain.z * 0.46)));
+          c = mix(c, uShade, clamp(mark, 0.0, 1.0) * (0.75 + 0.5 * g.r) * uStain.w);
+        }
         c = light > 0.0 ? mix(c, vec3(1.0), min(0.35, light * 0.55)) : mix(c, uShade, min(0.78, -light * 0.78));
         // Where a corner lifts, it keeps the light off the sheet beside it.
         if (abs(uCurl.x) > 0.02) {
@@ -144,12 +172,13 @@
       layout(location=1) in vec4 aRun;   // along, across, long, wide
       layout(location=2) in vec4 aHow;   // when, seed, pressure, which pencil
       uniform vec3 uFlat;                // scale and place, when it is not on paper
-      uniform float uOnPaper, uWide;
-      out vec4 vRun; out vec4 vHow; out vec2 vP; out float vLight;
+      uniform float uOnPaper, uWide, uSpin;
+      out vec4 vRun; out vec4 vHow; out vec2 vP; out vec2 vS; out float vLight;
       ${BEND}
       void main() {
         float reach = (aRun.w * uWide * 0.5 + 1.0) * aRun.y;
         vHow = aHow;
+        vS = vec2(0.0);
         if (uOnPaper > 0.5) {
           vec2 p = aAt.xy + aAt.zw * reach;
           vP = p;
@@ -161,7 +190,10 @@
           gl_Position = place(turn(b));
           vRun = vec4(aRun.x, reach, aRun.z, aRun.w * uWide);
         } else {
-          vec2 s = aAt.xy * uFlat.x + uFlat.yz + aAt.zw * reach;
+          float c = cos(uSpin), t = sin(uSpin);
+          vec2 q = aAt.xy * uFlat.x + aAt.zw * reach;
+          vec2 s = vec2(q.x * c - q.y * t, q.x * t + q.y * c) + uFlat.yz;
+          vS = s;
           vP = aAt.xy * uFlat.x + aAt.zw * reach;
           vLight = 0.0;
           gl_Position = vec4(s.x / uView.x * 2.0 - 1.0, 1.0 - s.y / uView.y * 2.0, 0.0, 1.0);
@@ -169,13 +201,16 @@
           vRun = vec4(cap, reach, aRun.z * uFlat.x, aRun.w * uWide);
         }
       }`, `
-      in vec4 vRun; in vec4 vHow; in vec2 vP; in float vLight;
+      in vec4 vRun; in vec4 vHow; in vec2 vP; in vec2 vS; in float vLight;
       uniform sampler2D uGrain;
       uniform vec3 uPencil, uAccent;
-      uniform float uWrite, uWear, uAlpha, uSoft, uPress, uWorn;
+      uniform vec2 uView;
+      uniform vec4 uClip;   // only inside this: left, top, right, bottom
+      uniform float uWrite, uWear, uAlpha, uSoft, uPress, uWorn, uRub;
       out vec4 color;
+      ${ERASER}
       void main() {
-        if (vHow.x > uWrite) discard;
+        if (vHow.x > uWrite || any(lessThan(vS, uClip.xy)) || any(greaterThan(vS, uClip.zw))) discard;
         float r = vRun.w * 0.5;
         float over = max(max(-vRun.x, vRun.x - vRun.z), 0.0);
         float d = length(vec2(over, vRun.y));
@@ -200,6 +235,7 @@
         vec3 c = mix(uPencil, uAccent, vHow.w);
         c *= 1.0 + clamp(vLight, -0.5, 0.2) * 0.8;
         float strand = texture(uGrain, vec2(vRun.x / 700.0 + seed, vRun.y / 21.0 + seed * 3.1)).g;
+        if (uRub > 0.0) a *= rubbed(vS, uView, texture(uGrain, vS / 900.0).g, texture(uGrain, vS / 256.0).r, uRub);
         a *= 1.0 - uWorn * clamp(0.14 * (tooth - 0.35) + 0.20 * (strand - 0.44) + 0.05 * edge, 0.0, 0.09);
         color = vec4(c * a, a);
       }`],
@@ -288,8 +324,9 @@
       uniform vec2 uView;
       uniform sampler2D uGrain;
       uniform vec3 uColor, uShade, uPrint;
-      uniform float uRub, uPlain, uAlpha, uEdge;
+      uniform float uRub, uPlain, uAlpha, uEdge, uRight;
       out vec4 color;
+      ${ERASER}
       void main() {
         if (uPlain > 0.5) {
           color = vec4(uColor * uAlpha, uAlpha);
@@ -304,23 +341,14 @@
         float a = 1.0;
         if (uEdge > 0.0) {
           // The stopped picture is a print. It ends in a strip of its own paper, and lies on the wall.
-          float d = vP.y - uEdge + (g.r - 0.5) * 1.3 + (far.g - 0.5) * 3.0;
+          float d = max(vP.y - uEdge, vP.x - uRight) + (g.r - 0.5) * 1.3 + (far.g - 0.5) * 3.0;
           float under = max(0.0, d - 8.0);
           c = mix(c, uShade, 0.62 * exp(-under / 5.0) + 0.24 * exp(-under / 26.0));
           c = mix(uPrint * (0.985 + (g.b - 0.5) * 0.08), c, smoothstep(7.6, 8.4, d));
           a = smoothstep(-0.5, 0.5, d);
         }
         if (uRub > 0.0) {
-          // Broad strokes of an eraser, back and forth, from the bottom up.
-          vec2 h = vec2(dot(vP, vec2(0.90, -0.436)), dot(vP, vec2(0.436, 0.90)));
-          float whole = dot(uView, vec2(0.436, 0.90));
-          float band = (whole - h.y) / 118.0 + (far.g - 0.5) * 0.5;
-          float bi = floor(band);
-          float along = clamp((h.x + uView.y * 0.436) / (uView.x * 0.9 + uView.y * 0.436), 0.0, 1.0);
-          if (mod(bi, 2.0) > 0.5) along = 1.0 - along;
-          float count = whole / 118.0;
-          float when = (bi * 0.62 + along + abs(fract(band) - 0.5) * 0.35) / (count * 0.62 + 1.9);
-          a = 1.0 - smoothstep(when - 0.01, when + 0.05, uRub * 1.07 - (g.r - 0.5) * 0.05);
+          a = rubbed(vP, uView, far.g, g.r, uRub);
         }
         a *= uAlpha;
         color = vec4(c * a, a);
@@ -713,9 +741,9 @@
       gl.bindTexture(gl.TEXTURE_2D, texture);
     }
 
-    /** The wall. With an edge, only the part of it below the picture. */
-    function wall(theme, rub, edge = 0) {
-      load("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge });
+    /** The wall. With an edge, only the part of it below the picture and to the right of it. */
+    function wall(theme, rub, edge = 0, right = 9999) {
+      load("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge, uRight: right });
       draw(plain);
     }
 
@@ -744,9 +772,10 @@
       gl.disable(gl.STENCIL_TEST);
     }
 
+    const ANYWHERE = [-9999, -9999, 9999, 9999];
     /** A line on the picture: white pencil, with a soft dark one under it so it also shows on white. */
-    function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1 } = {}) {
-      load("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
+    function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1, spin = 0, rub = 0, clip = ANYWHERE } = {}) {
+      load("line", { uOnPaper: 0, uSpin: spin, uRub: rub, uClip: clip, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
       if (under) {
         set({ uPencil: theme.markShade, uWide: wide * 2.5, uSoft: 1, uAlpha: under, uWear: Math.min(1, wear * 1.3), uPress: 1 });
         draw(m);
@@ -779,7 +808,7 @@
       draw(roughSheet);
     }
 
-    function paper(pose, sheetShape, theme, { fill = 0, fine = true } = {}) {
+    function paper(pose, sheetShape, theme, { fill = 0, fine = true, stain = [0, 0, 1, 0] } = {}) {
       const [half, top, low, corner] = sheetShape.size;
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
@@ -790,7 +819,7 @@
         uRect: [-half - 2, top - 2, half + 2, low + 2],
         uDrop: [0, 0],
         uShape: [half, top, low, corner], uHole: sheetShape.hole,
-        uBlur: 0, uFill: fill, uFibre: theme.fibre,
+        uBlur: 0, uFill: fill, uStain: stain, uFibre: theme.fibre,
         uPaper: theme.paper, uShade: theme.shade, uAccent: theme.accent,
       });
       draw(fine ? fineSheet : roughSheet);
@@ -809,7 +838,7 @@
         draw(writing.words);
       }
       if (writing.lines) {
-        load("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
+        load("line", { ...values, uOnPaper: 1, uRub: 0, uClip: ANYWHERE, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
         draw(writing.lines);
       }
       gl.depthMask(true);
@@ -829,6 +858,7 @@
         drop(writing.words);
       }
       if (writing.lines) drop(writing.lines);
+      if (writing.rider) drop(writing.rider.mesh);
     }
 
     return { gl, begin, wall, veil, onPicture, shadow, paper, ink, twine, pencil, lines, quickLines, words, measure, forget, drop };

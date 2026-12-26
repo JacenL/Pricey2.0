@@ -77,8 +77,56 @@ All makers (Pellowick, Tambrel, Quorlet, Huxabee, Hollin), shops (Thimblemart, R
 
 ## Still in doubt
 - Nobody has held it in a hand yet. How heavy the tag feels under a real thumb, and VoiceOver itself, need a try on a phone.
-- On a phone held sideways the tag gets too small to use. The sketch is made for upright.
 - The price in "price arrives" is written in about 0.4 s. Someone who taps very often may want it faster.
+
+## Round 2: more life (T-023)
+The owner chose this look and asked for more artistic detail, "more informal and chill". So: the same wall, tag, words and colours, as if somebody relaxed had sat here one more evening with the same pencil. All of it is drawn in code, in `doodles.js`, and written by the same pencil as everything else.
+
+### What was added, and where
+| Where | What |
+| --- | --- |
+| First visit, the wall | Things people point a phone at: a sneaker, a mug, a key, headphones, a potted plant. Which ones, where and which way round differs on every visit. They look for a place beside the outlines |
+| First visit, behind the tag | A finished game of noughts and crosses, and a first try at a mug, crossed out and half rubbed out. Whoever pulls the tag aside finds them |
+| First visit, the tag | A small car on a road under "For passengers, not for drivers." It rolls when the tag tilts, and when it is tapped |
+| Walls, in each theme's own way | Snow: snowflakes, clouds. Coal: stars, a moon, the Plough. Kraft: sprigs, flowers, postmarks. They are rubbed out and drawn anew when the colour changes |
+| Colour tags | The ones not in use carry a small drawing: snowflakes, a moon, a parcel. The one in use has the face, as before |
+| "Taking a closer look" | While you wait, the pencil draws something, another thing each time |
+| Price | When the pencil is done, it leaves one small doodle beside "Details" |
+| Under a stopped picture | One thing on the wall below the string, and a few small marks beside the tag |
+| Details, the back of the tag | The ring of a mug and two drops |
+| "Thank you." | A paper plane with its loop |
+| Outlines on the picture | Part of the way the pencil goes over the line once more, lightly |
+
+**It answers.** Tap a drawing on the wall: the key swings, the others hop and wobble. The tag looks at it and is pleased. Its eyes follow the car.
+
+### Held sideways
+The tag is cut wider and shorter (380 by 320 instead of 300 by 388) and hangs at full height on the right. The stopped picture is a print on the left, torn on two sides. At 852 by 393 the tag is 1.08 times its drawn size and at 667 by 375 it is 1.03, against 0.94 upright. So the small print is 16 to 18 points, where it was 8 to 9. In details the colour tags hang from the upper edge, because there is no room below. The edges with the camera island are kept free. Turning the phone in the middle of something keeps your place.
+
+Small upright screens gained too: at 320 by 568 the tag takes more of the screen, and touch areas never get smaller than 44 points, however small the paper is.
+
+### Left out on purpose
+- **Anything on the live picture.** There is nothing there but the outlines, the string and the tag. When nothing is found it also stays as it was: a circle, a shake of the head, and the hint.
+- **A crossed-out price.** It would look like a discount.
+- **Arrows.** They would seem to say something.
+- **Tape, a paper clip and a loose thread.** The string and the torn edge already hold everything, and one more material would be one too many.
+- **Drawings below the string in details.** The colour tags hang there, so the drawing is rubbed out first.
+- **Movement of its own.** The drawings only move when touched. With less motion switched on they do not move at all.
+
+### What I looked at critically, and what I changed
+1. **Sideways, "Keep looking" lay on the item.** The picture may now be lifted off its lower edge there too.
+2. **Things below the string could not be tapped sideways.** Now they can.
+3. **Drawings ran across the outlines and each other.** They now look for a free place. On a small wall a line may still touch one.
+4. **The mug ring looked like a soap bubble.** It is now only a rim, broken and uneven.
+5. **A mug peeked out from behind the colour tags.** See above.
+6. **At 320 wide the strip covered the first colour tag.** Both are a little smaller there.
+7. **The Plough was a smudge when small.** Small places get a plain star.
+
+### How it was checked
+In the owner's Yab browser on this Mac, from a small local server, with pretend touches and clicks. Nobody has tried it on a phone.
+- **All flows** at 402 by 874, 320 by 568, 320 by 693, 375 by 667, 667 by 375, 852 by 393 and 568 by 320, including both other colours, a version, "Not right?" and "None of these". Turning sideways and back in four moments. Less motion.
+- **Pictures looked at** in Snow, Coal and Kraft, upright and sideways, also with pretend edges for a camera island. Most were on the bright photo, one on the dark one.
+- **Contrast**, measured in pictures of three upright and three sideways pages in all three themes, on the bright photo. The lowest was 5.0 to 1: "Details" on the curled corner, sideways in Kraft.
+- **One frame** at 804 by 1748: 0.7 to 1.0 ms in the middle, 1.5 ms or less in 95 of 100. The slowest was 6.5 ms, the one in which a new wall is laid out. The drawings are laid out once and then only moved. It sleeps when all is still.
 
 ## Looking at one moment
 Add it to the address: `index.html#price@0.5,coal,dark` is the price half a second after the tap, in Coal, on the dark photo. The moments are `first`, `tear`, `look`, `price`, `closer`, `range`, `narrow`, `details`, `fix`, `thanks` and `dress` (a change of colour). `calm` stands for less motion. A moment without a time shows it after 3 seconds. Without a moment, `index.html#dark` is the whole sketch on the dark photo.

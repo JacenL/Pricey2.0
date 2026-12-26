@@ -124,5 +124,6 @@ body {
   position: fixed;
   bottom: 0;
   height: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   visibility: hidden;
 }
