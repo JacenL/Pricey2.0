@@ -44,7 +44,7 @@ Near twins are products that look almost the same but are not the same item: ano
 
 - This is a small test: three photos per item, one prompt. A perfect 20 of 20 still allows a true rate of about 86%. It does not replace the full test in SPEC.md.
 - The times leave out the phone's upload, our own server and fetching the reference photos. In this test the photos were sent along, at most 448 pixels wide or high.
-- **Open conflict:** SPEC.md asks for one answer for at least 80% of known items with paid AI off. Under this rule an item with a near twin gets up to three choices then, so that goal may be missed. Measure the share of known items with a near twin on the practice set. If the goal cannot be met, the owner decides.
+- **With paid AI off** an item with a near twin gets up to three choices (S6.4, changed by the owner on 25 December 2026). SPEC.md also asks for one answer for at least 80% of known items with paid AI off. **That goal stays for now, and only the owner may change it.** So every accuracy report shows how much near twins cost: the share of known items with a near twin, the share nobody has checked for twins yet, and the answer rate with paid AI off three times: for all known items, for those without a twin, and as it would be if twins did not matter. The first report comes with the first items of the catalogue.
 - Tried first, and not enough: four larger fingerprint models, comparing photos patch by patch, and better item descriptions. One item never came first with any of them.
 - PE-Core base at 224 pixels is better than the small model (public objects 93% against 90% right first, cars 79% against 75%), but takes about 94 MB in 8 bit. The limit is 60 MB for everything. Look at it again if too many taps need Claude.
 
