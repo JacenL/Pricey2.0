@@ -334,6 +334,12 @@ describe("deciding a tap", () => {
     }
   });
 
+  it("asks to move closer when the closer look cuts through something small on a big thing that is a weak guess", () => {
+    const cup = seen("Cup", { x: 0.3, y: 0, w: 0.4, h: 0.7 });
+    expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.9), 0.35)], at, look, [cup])).toBe("closer");
+    expect(decide([seen("Desk", boxAt(0.5, 0.5, 0.9), 0.9)], at, look, [cup])).toMatchObject({ kind: kindOf("Desk"), doubt: true });
+  });
+
   it("does not send an unsure small thing when the closer look sees two big things there", () => {
     const watch = seen("Watch", boxAt(0.5, 0.5, 0.2), 0.35);
     const two = [seen("Bicycle", boxAt(0.4375, 0.5, 0.25)), seen("Stroller", boxAt(0.5625, 0.5, 0.25))];

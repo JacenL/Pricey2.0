@@ -228,6 +228,7 @@ export function startFollowing() {
       usedByTap = [];
       for (const [thing, track] of matchBest(things.filter((one) => !matched.has(one)), tapped)) {
         take(track, thing);
+        track.withPerson = hasPerson(thing.box);
         matched.set(thing, track);
       }
       tracks.push(...tapped);

@@ -231,7 +231,9 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     // The closer look shows a person, an animal or a paper there, and nothing they hold.
     if (never) return "nothing";
     if (!found) return hint ? unsure : hit;
-    return isBig(found.kind) ? hit : unsure;
+    if (isBig(found.kind)) return hit;
+    // Only a part of something small is in the closer look. A big thing too weak for a box of its own is no better answer.
+    return cut(found, look) && !isShown(hit) ? "closer" : unsure;
   }
   if (found) return isNever(found.kind) ? "nothing" : cut(found, look) ? "closer" : wins(found) ? inWhole(found) : "nothing";
   const beside = clear.filter((one) => !isNever(one.kind) && !cut(one, look) && wins(one) &&

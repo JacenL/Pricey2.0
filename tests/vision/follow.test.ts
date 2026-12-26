@@ -47,6 +47,18 @@ describe("following", () => {
     }
   });
 
+  it("keeps the number of a thing in somebody's hand that was tapped before the first look", () => {
+    const [phone, person] = [seen("Cell Phone", boxAt(0.5, 0.5, 0.3)), seen("Person", boxAt(0.5, 0.5, 0.32))];
+    for (const tapped of [false, true]) {
+      const { follow, idOf } = startFollowing();
+      const first = tapped ? idOf(phone, [phone, person]) : undefined;
+      const numbers = [[phone, person], [person], [phone, person]].map((picture) => follow(picture).map(({ id }) => id));
+      expect(numbers).toEqual([numbers[0], numbers[0], numbers[0]]);
+      expect(numbers[0]).toHaveLength(1);
+      if (tapped) expect(numbers[0]).toEqual([first]);
+    }
+  });
+
   it.each([["Cup", "Cup"], ["Cup", "Cell Phone"]] as const)("does not mix up a %s and a %s that cross", (one, two) => {
     const { follow } = startFollowing();
     const at = (step: number) => [0.1 + step * 0.05, 0.9 - step * 0.05] as const;
