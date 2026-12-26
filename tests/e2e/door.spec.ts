@@ -42,7 +42,7 @@ test("wrong password shows a message and does not let anyone in", async ({ page 
   await page.goto("/");
   await signIn(page, "wrong-password-123");
   await expect(page).toHaveURL(/\/password\?/);
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "That is not the password" })).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test("ten wrong tries block the eleventh even with the right password, while a s
   for (let i = 1; i <= 10; i++) {
     await signIn(attackerPage, `wrong-password-${i}`);
     await expect(attackerPage).toHaveURL(/\/password\?/);
-    await expect(attackerPage.getByRole("alert")).toBeVisible();
+    await expect(attackerPage.getByRole("alert").filter({ hasText: "That is not the password" })).toBeVisible();
   }
 
   const triesRes = await request.post(`${dbUrl}/sql`, {
@@ -88,7 +88,7 @@ test("ten wrong tries block the eleventh even with the right password, while a s
 
   await signIn(attackerPage, rightPassword);
   await expect(attackerPage).toHaveURL(/\/password\?/);
-  await expect(attackerPage.getByRole("alert")).toContainText("Too many tries");
+  await expect(attackerPage.getByRole("alert").filter({ hasText: "Too many tries" })).toBeVisible();
 
   await signedInPage.reload();
   await expect(signedInPage).toHaveURL(/\/$/);
