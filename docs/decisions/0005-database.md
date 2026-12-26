@@ -13,7 +13,7 @@ Postgres on Neon, plain SQL migrations in `db/migrations/`, and no ORM. Code tal
 - **A hyphen with a space beside it** may belong to the name: "Model O- Wireless" is not "Model O Wireless", and "Model O- (2023)" is not "Model O (2023)". It is closed up only before a code and after a digit: "WH- 1000XM5" is "WH-1000XM5", "M4- Pro" is "M4-Pro". A small number or a year is not a code. When it is unclear we prefer two entries to one, because a wrongly joined product shows a wrong price.
 - `similar_looks(maker, model)` lists saved names that differ only in hyphens. Every tool that adds items must show that list to the person who confirms the name, and must never join entries by itself. It does not know that "HP" is "Hewlett-Packard".
 - **One fingerprint table for each model release** (`fingerprints_models_1`), so numbers from different models can never be compared (S5.6). A new release adds a table and changes the view.
-- **Reference pictures** are links with a check code and size. The pictures are not stored (0003).
+- **Reference pictures** are links with a check code and size. The pictures are not stored (0003). A row never changes to another picture, because its fingerprint would then be wrong: delete it and add the new one.
 - **Auto.dev:** a price with any link to auto.dev must name `auto.dev` as its provider, so all of its prices can be deleted at once (0003). The app and the database both check every link. A price worked out from Auto.dev data but linked elsewhere must be tagged by whoever imports it. No link can show that.
 - **Price dates** run from 2000 to today. That is the day of the price, not the age of the item. The database only knows the lower limit.
 - **Links** are https with a normal domain: no sign-in part, port, backslash or invisible character. Two price guides must be two different sites. Both layers compare the last part of the host name and know common double endings such as `co.uk`. Whether two sites have different owners is for a person to check.
@@ -27,10 +27,10 @@ Every maker, model and version must pass `lookInput` and `versionInput` before i
 4. **Never these,** also when maker and model are read together as one line:
    - `@`, `://` or `www.`
    - ten digits with no letter between them (years in brackets do not count), or three, two and four digits like a social security number
-   - "PO box", or a house number followed within three words by a street word. Short street words such as "St" and "Dr", and words products also use such as "Lane" and "Court", count only at the end, before a comma or before a flat number.
+   - "PO box", or a house number followed within three words by a street word. Short street words such as "St" and "Dr", and words products also use such as "Lane" and "Court", count only at the end, before a comma or before a flat number. Lane, Court and the like also need the house number to come first or to have two digits, because of "Air Jordan 1 Centre Court".
    - text that starts with one of the command words in `names.ts`, or has one of its phrases, such as "ignore ... all" or "you must"
 
-**What it cannot see:** a person's name, a short number, a street without a street word ("5 Example Mews"), an address without commas ("12 Example St Springfield"), or an instruction in other words. They can look exactly like a product, and no list will ever be complete. So when a new spelling gets through, it is added to the tests and the rules as a small task of its own. It is not a reason to hold back the tables. The same goes for a real name that is refused: widen the shape, and never go around the check.
+**What it cannot see:** a person's name, a short number, a street without a street word ("5 Example Mews"), an address without commas ("12 Example St Springfield"), or an instruction in other words. They can look exactly like a product, and no list will ever be complete. So hardening this filter is a task of its own (T-014), and nothing in the app may save or search a name before it has landed. A new spelling that gets through is added to the tests and rules there. It is not a reason to hold back the tables. The same goes for a real name that is refused: widen the shape, and never go around the check.
 
 A step that uses several fields at once, such as the web search, first asks `problemWith` about all of them together.
 
