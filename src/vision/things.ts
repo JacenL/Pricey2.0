@@ -56,13 +56,15 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
   for (let row = 0; row < rows; row++) {
     const thing = { kind: 0, score: -Infinity };
     const never = { kind: 0, score: -Infinity };
+    let broken = false;
     for (let kind = 0; kind < kinds; kind++) {
       const score = scores[row * kinds + kind]!;
       const best = isNever(kind) ? never : thing;
       if (score > best.score) [best.kind, best.score] = [kind, score];
+      else if (Number.isNaN(score)) broken = true;
     }
     const at = row * 4;
-    found.push({ thing, never, box: [Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
+    found.push({ thing, never, box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
   }
   return found.sort((a, b) => b.box[0] - a.box[0]);
 }

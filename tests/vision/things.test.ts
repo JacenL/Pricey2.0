@@ -46,6 +46,14 @@ describe("readRows", () => {
   });
 });
 
+describe("a broken answer", () => {
+  it("shows in the row, even when only one score is missing", () => {
+    const scores = new Float32Array(366).fill(-9);
+    scores[200] = NaN;
+    expect(readRows(scores, [0.5, 0.5, 0.1, 0.1], 1, 366)[0]!.box[0]).toBeNaN();
+  });
+});
+
 describe("settle", () => {
   it("leaves out what is hardly there, and keeps boxes inside the picture", () => {
     const found = settle([row("Cup", boxAt(0, 0.5)), row("Lamp", boxAt(0.5, 0.5), 0.2)]);
