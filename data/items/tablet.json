@@ -41,12 +41,12 @@
       {
         "maker": "Apple",
         "model": "iPad (7th generation)",
-        "tell": "9th gen has a black bezel on silver models and a larger front camera"
+        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
       },
       {
         "maker": "Apple",
         "model": "iPad (8th generation)",
-        "tell": "9th gen has a black bezel on silver models and a larger front camera"
+        "tell": "9th gen has a black bezel on silver models and True Tone center camera"
       }
     ]
   },
@@ -81,6 +81,16 @@
         "maker": "Apple",
         "model": "iPad (10th generation)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (4th generation)",
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad Air (5th generation)",
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
       }
     ]
   },
@@ -157,7 +167,12 @@
       {
         "maker": "Apple",
         "model": "iPad (10th generation)",
-        "tell": "Air has a magnetic Apple Pencil strip on the side and portrait front camera"
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad (A16)",
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
       }
     ]
   },
@@ -174,7 +189,12 @@
       {
         "maker": "Apple",
         "model": "iPad (10th generation)",
-        "tell": "Air has a magnetic Apple Pencil strip on the side and portrait front camera"
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPad (A16)",
+        "tell": "10th gen puts the front camera on the long side and has no Apple Pencil strip"
       }
     ]
   },
@@ -186,7 +206,7 @@
       {
         "maker": "Apple",
         "model": "iPad Air 11-inch (M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -208,7 +228,7 @@
       {
         "maker": "Apple",
         "model": "iPad Air 11-inch (M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -230,7 +250,7 @@
       {
         "maker": "Apple",
         "model": "iPad Air 13-inch (M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -252,7 +272,7 @@
       {
         "maker": "Apple",
         "model": "iPad Air 13-inch (M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -298,12 +318,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (3rd generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (4th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -330,12 +350,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (2nd generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (4th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -362,12 +382,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (2nd generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 11-inch (3rd generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -406,12 +426,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (5th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (6th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -438,12 +458,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (4th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (6th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -470,12 +490,12 @@
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (4th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "iPad Pro 12.9-inch (5th generation)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -619,6 +639,11 @@
         "maker": "Samsung",
         "model": "Galaxy Tab S7+",
         "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S8+",
+        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
       }
     ]
   },
@@ -643,6 +668,11 @@
         "maker": "Samsung",
         "model": "Galaxy Tab S7+",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S7 FE",
+        "tell": "FE has one rear camera lens and thicker bezels; S7+ has dual lenses"
       }
     ]
   },
@@ -655,6 +685,11 @@
         "maker": "Samsung",
         "model": "Galaxy Tab S9 Ultra",
         "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S10 Ultra",
+        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
       }
     ]
   },
@@ -666,6 +701,11 @@
       {
         "maker": "Samsung",
         "model": "Galaxy Tab S9+",
+        "tell": "S9+ has two rear camera lenses; S9 has one"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S10+",
         "tell": "S9+ has two rear camera lenses; S9 has one"
       }
     ]
@@ -737,6 +777,11 @@
         "maker": "Samsung",
         "model": "Galaxy Tab S9+",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S9",
+        "tell": "S9+ has two rear camera lenses; S9 has one"
       }
     ]
   },
@@ -749,6 +794,11 @@
         "maker": "Samsung",
         "model": "Galaxy Tab S9 Ultra",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Tab S8 Ultra",
+        "tell": "S9 Ultra has separate floating rear camera rings instead of a black strip"
       }
     ]
   },
@@ -832,6 +882,16 @@
         "maker": "Microsoft",
         "model": "Surface Pro X",
         "tell": "Pro X is thinner with a rounder matte edge and no cooling vents"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Surface Pro 10",
+        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Surface Pro 11th Edition",
+        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
       }
     ]
   },
@@ -871,6 +931,11 @@
         "maker": "Microsoft",
         "model": "Surface Pro 11th Edition",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Surface Pro 8",
+        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
       }
     ]
   },
@@ -888,6 +953,11 @@
         "maker": "Microsoft",
         "model": "Surface Pro 10",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Surface Pro 8",
+        "tell": "Pro 9 removes the headphone jack and moves buttons to the top edge"
       }
     ]
   },
@@ -1176,6 +1246,11 @@
         "maker": "Amazon",
         "model": "Kindle Paperwhite (12th generation)",
         "tell": "12th gen has a slightly larger screen and slimmer bezels"
+      },
+      {
+        "maker": "Amazon",
+        "model": "Kindle Colorsoft",
+        "tell": "12th gen has a slightly larger screen and slimmer bezels"
       }
     ]
   },
@@ -1229,6 +1304,11 @@
         "maker": "Amazon",
         "model": "Kindle Paperwhite (12th generation)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Amazon",
+        "model": "Kindle Paperwhite (11th generation)",
+        "tell": "12th gen has a slightly larger screen and slimmer bezels"
       }
     ]
   },

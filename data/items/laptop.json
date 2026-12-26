@@ -247,17 +247,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -289,17 +289,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -331,17 +331,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -373,17 +373,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -421,17 +421,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -463,17 +463,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -505,17 +505,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -547,17 +547,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "Same design; size difference is hard to judge in one photo"
+        "tell": "nothing visible"
       },
       {
         "maker": "Apple",
@@ -790,12 +790,12 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 10",
-        "tell": "Gen 10 has a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
       },
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 11",
-        "tell": "Gen 11 has a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
       }
     ]
   },
@@ -807,12 +807,17 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 9",
-        "tell": "Gen 10 has a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
       },
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 11",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 12",
+        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
       }
     ]
   },
@@ -824,7 +829,7 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 9",
-        "tell": "Gen 11 has a larger raised webcam notch bar on top of the screen"
+        "tell": "Gen 10/11 have a larger raised webcam notch bar on top of the screen"
       },
       {
         "maker": "Lenovo",
@@ -846,6 +851,11 @@
       {
         "maker": "Lenovo",
         "model": "ThinkPad X1 Carbon Gen 11",
+        "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
+      },
+      {
+        "maker": "Lenovo",
+        "model": "ThinkPad X1 Carbon Gen 10",
         "tell": "Gen 12 swaps Ctrl and Fn key positions and has a wider reverse notch"
       }
     ]
@@ -1202,7 +1212,13 @@
     "maker": "Asus",
     "model": "Zenbook Duo (UX8406)",
     "year": 2024,
-    "twins": []
+    "twins": [
+      {
+        "maker": "Asus",
+        "model": "Zenbook Duo (UX8406CA)",
+        "tell": "nothing visible"
+      }
+    ]
   },
   {
     "maker": "Asus",
@@ -1352,7 +1368,7 @@
     "maker": "Framework",
     "model": "Laptop 16",
     "year": 2024,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "LG",

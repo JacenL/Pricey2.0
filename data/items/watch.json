@@ -23,6 +23,11 @@
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
         "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE 3",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -50,6 +55,11 @@
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
         "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE 3",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -76,6 +86,11 @@
       {
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE 3",
         "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
@@ -351,6 +366,11 @@
         "maker": "Garmin",
         "model": "Epix (Gen 2)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Fenix 8",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
       }
     ]
   },
@@ -385,6 +405,16 @@
         "maker": "Garmin",
         "model": "Fenix 7 Pro",
         "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Epix (Gen 2)",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
       }
     ]
   },
@@ -402,6 +432,11 @@
         "maker": "Garmin",
         "model": "Fenix 7 Pro",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Fenix 8",
+        "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
       }
     ]
   },
@@ -510,13 +545,13 @@
     "maker": "Casio",
     "model": "AE-1200WH",
     "year": 2012,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Casio",
     "model": "CA-53W",
     "year": 1988,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Casio",
@@ -792,7 +827,7 @@
     "maker": "Hamilton",
     "model": "Ventura Quartz",
     "year": 1988,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Swatch",
@@ -867,6 +902,11 @@
         "maker": "Rolex",
         "model": "Datejust 36",
         "tell": "Same fluted/smooth case look; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Rolex",
+        "model": "Oyster Perpetual 41",
+        "tell": "Datejust adds a magnifying Cyclops date lens at 3 o'clock"
       }
     ]
   },
@@ -913,6 +953,11 @@
       {
         "maker": "Rolex",
         "model": "Datejust 36",
+        "tell": "Datejust adds a magnifying Cyclops date lens at 3 o'clock"
+      },
+      {
+        "maker": "Rolex",
+        "model": "Datejust 41",
         "tell": "Datejust adds a magnifying Cyclops date lens at 3 o'clock"
       }
     ]
@@ -1011,7 +1056,18 @@
     "maker": "Cartier",
     "model": "Tank Must",
     "year": 2021,
-    "twins": []
+    "twins": [
+      {
+        "maker": "Cartier",
+        "model": "Tank Louis Cartier",
+        "tell": "Tank Louis has finer rounded brancards and precious-metal case"
+      },
+      {
+        "maker": "Cartier",
+        "model": "Tank Solo",
+        "tell": "Tank Solo has flatter angular brancards; Tank Must uses rounded ones"
+      }
+    ]
   },
   {
     "maker": "Cartier",
@@ -1035,7 +1091,7 @@
     "maker": "TAG Heuer",
     "model": "Monaco Calibre 11",
     "year": 2015,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Breitling",
@@ -1071,7 +1127,7 @@
     "maker": "Jaeger-LeCoultre",
     "model": "Reverso Classic",
     "year": 2016,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Panerai",
@@ -1134,6 +1190,21 @@
         "maker": "Apple",
         "model": "Watch SE (1st generation)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 4",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 5",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 6",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },

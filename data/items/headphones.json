@@ -212,7 +212,13 @@
     "maker": "Beats",
     "model": "Beats Flex",
     "year": 2020,
-    "twins": []
+    "twins": [
+      {
+        "maker": "Beats",
+        "model": "BeatsX",
+        "tell": "Flex has stiffer flat neckband ends and a USB-C charging port"
+      }
+    ]
   },
   {
     "maker": "Sony",
@@ -319,6 +325,11 @@
         "maker": "Bose",
         "model": "QuietComfort 45",
         "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
+      },
+      {
+        "maker": "Bose",
+        "model": "QuietComfort Headphones (2023)",
+        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
       }
     ]
   },
@@ -348,6 +359,11 @@
         "maker": "Bose",
         "model": "QuietComfort 45",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Bose",
+        "model": "QuietComfort 35 II",
+        "tell": "QC45 has a USB-C port and drops the top hinge seam lines"
       }
     ]
   },
@@ -397,7 +413,7 @@
     "maker": "Bose",
     "model": "Ultra Open Earbuds",
     "year": 2024,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Samsung",
@@ -870,13 +886,13 @@
     "maker": "Koss",
     "model": "Porta Pro",
     "year": 1984,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Koss",
     "model": "KSC75",
     "year": 2004,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Philips",
@@ -966,7 +982,7 @@
     "maker": "Dyson",
     "model": "OnTrac",
     "year": 2024,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Skullcandy",

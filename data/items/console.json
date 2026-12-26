@@ -32,7 +32,7 @@
     "maker": "Nintendo",
     "model": "Switch Lite",
     "year": 2019,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -86,13 +86,13 @@
     "maker": "Nintendo",
     "model": "GameCube",
     "year": 2001,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
     "model": "Nintendo 64",
     "year": 1996,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -158,7 +158,7 @@
     "maker": "Nintendo",
     "model": "Game Boy",
     "year": 1989,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -188,7 +188,7 @@
     "maker": "Nintendo",
     "model": "Game Boy Advance",
     "year": 2001,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -206,7 +206,7 @@
     "maker": "Nintendo",
     "model": "Game Boy Micro",
     "year": 2005,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -306,7 +306,7 @@
     "maker": "Nintendo",
     "model": "Nintendo 2DS",
     "year": 2013,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -318,7 +318,7 @@
     "maker": "Nintendo",
     "model": "Virtual Boy",
     "year": 1995,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Nintendo",
@@ -433,7 +433,7 @@
     "maker": "Sony",
     "model": "PlayStation Portal",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Sony",
@@ -498,13 +498,13 @@
     "maker": "Sony",
     "model": "PlayStation 2",
     "year": 2000,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Sony",
     "model": "PlayStation 2 Slim",
     "year": 2004,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Sony",
@@ -621,13 +621,13 @@
     "maker": "Microsoft",
     "model": "Xbox Series X",
     "year": 2020,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Microsoft",
     "model": "Xbox Series S",
     "year": 2020,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Microsoft",
@@ -901,13 +901,13 @@
     "maker": "Sega",
     "model": "Dreamcast",
     "year": 1999,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Sega",
     "model": "Game Gear",
     "year": 1991,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Atari",
@@ -973,7 +973,7 @@
     "maker": "Panic",
     "model": "Playdate",
     "year": 2022,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Retroid",

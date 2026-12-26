@@ -53,7 +53,7 @@
       {
         "maker": "Apple",
         "model": "iPhone X",
-        "tell": "Same design as X; larger body only noticeable next to another phone"
+        "tell": "Same design as XS; larger body only noticeable next to another phone"
       },
       {
         "maker": "Apple",
@@ -98,6 +98,11 @@
         "maker": "Apple",
         "model": "iPhone 12 Pro",
         "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro Max",
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
       }
     ]
   },
@@ -114,7 +119,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 12 Pro Max",
-        "tell": "11 Pro Max has rounded edges and no LiDAR dot in the camera island"
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro",
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
       }
     ]
   },
@@ -182,11 +192,21 @@
       {
         "maker": "Apple",
         "model": "iPhone 11 Pro",
-        "tell": "12 Pro has flat edges and a dark LiDAR dot in the camera island"
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 Pro",
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro Max",
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro Max",
         "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
       }
     ]
@@ -204,12 +224,22 @@
       {
         "maker": "Apple",
         "model": "iPhone 11 Pro Max",
-        "tell": "12 Pro Max has flat edges and a dark LiDAR dot in the camera island"
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
       },
       {
         "maker": "Apple",
         "model": "iPhone 13 Pro Max",
-        "tell": "13 Pro Max has a noticeably wider camera bump and smaller screen notch"
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro",
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro",
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
       }
     ]
   },
@@ -226,7 +256,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
-        "tell": "Same diagonal cameras; 14 has a slightly larger camera bump and no mini size"
+        "tell": "Same diagonal cameras; 14 has a slightly larger bump and larger body"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
+        "tell": "Same diagonal cameras; 14 has a slightly larger bump and larger body"
       }
     ]
   },
@@ -244,6 +279,11 @@
         "maker": "Apple",
         "model": "iPhone 14",
         "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
+        "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise"
       }
     ]
   },
@@ -260,11 +300,21 @@
       {
         "maker": "Apple",
         "model": "iPhone 12 Pro",
-        "tell": "13 Pro has larger rear camera lenses and a narrower screen notch"
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Pro",
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro Max",
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro Max",
         "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
       }
     ]
@@ -282,12 +332,22 @@
       {
         "maker": "Apple",
         "model": "iPhone 12 Pro Max",
-        "tell": "13 Pro Max has larger rear camera lenses and a narrower screen notch"
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
       },
       {
         "maker": "Apple",
         "model": "iPhone 14 Pro Max",
-        "tell": "14 Pro Max replaces the notch with a pill cutout and has bigger lenses"
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro",
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro",
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
       }
     ]
   },
@@ -337,6 +397,11 @@
         "maker": "Apple",
         "model": "iPhone 16e",
         "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Plus",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
       }
     ]
   },
@@ -353,7 +418,27 @@
       {
         "maker": "Apple",
         "model": "iPhone 15 Plus",
-        "tell": "15 Plus has matte back glass and a pill cutout instead of a notch"
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "Same diagonal cameras; 14 has a slightly larger bump and larger body"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16e",
+        "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
       }
     ]
   },
@@ -370,11 +455,21 @@
       {
         "maker": "Apple",
         "model": "iPhone 13 Pro",
-        "tell": "14 Pro has a pill cutout instead of a notch and larger camera lenses"
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
       },
       {
         "maker": "Apple",
         "model": "iPhone 15 Pro",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro Max",
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro Max",
         "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
       }
     ]
@@ -392,12 +487,22 @@
       {
         "maker": "Apple",
         "model": "iPhone 13 Pro Max",
-        "tell": "14 Pro Max has a pill cutout instead of a notch and larger camera lenses"
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
       },
       {
         "maker": "Apple",
         "model": "iPhone 15 Pro Max",
-        "tell": "15 Pro Max has brushed titanium edges and an Action button"
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro",
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
       }
     ]
   },
@@ -415,6 +520,11 @@
         "maker": "Apple",
         "model": "iPhone 14",
         "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
       }
     ]
   },
@@ -431,7 +541,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 14 Plus",
-        "tell": "15 Plus has matte back glass and a pill cutout instead of a notch"
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
       }
     ]
   },
@@ -454,6 +569,16 @@
         "maker": "Apple",
         "model": "iPhone 16 Pro",
         "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro Max",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro Max",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
       }
     ]
   },
@@ -470,12 +595,22 @@
       {
         "maker": "Apple",
         "model": "iPhone 14 Pro Max",
-        "tell": "15 Pro Max has brushed titanium edges and an Action button"
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
       },
       {
         "maker": "Apple",
         "model": "iPhone 16 Pro Max",
-        "tell": "16 Pro Max has a second long button on the right side (Camera Control)"
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
       }
     ]
   },
@@ -505,6 +640,11 @@
         "maker": "Apple",
         "model": "iPhone 16",
         "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 17",
+        "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen"
       }
     ]
   },
@@ -522,6 +662,11 @@
         "maker": "Apple",
         "model": "iPhone 15 Pro",
         "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro Max",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
       }
     ]
   },
@@ -538,7 +683,12 @@
       {
         "maker": "Apple",
         "model": "iPhone 15 Pro Max",
-        "tell": "16 Pro Max has a second long button on the right side (Camera Control)"
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
       }
     ]
   },
@@ -550,6 +700,11 @@
       {
         "maker": "Apple",
         "model": "iPhone 14",
+        "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
         "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
       }
     ]
@@ -567,12 +722,12 @@
       {
         "maker": "Apple",
         "model": "iPhone SE (2nd generation)",
-        "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom"
+        "tell": "SE has a centered Apple logo and no iPhone text on the back"
       },
       {
         "maker": "Apple",
         "model": "iPhone SE (3rd generation)",
-        "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom"
+        "tell": "SE has a centered Apple logo and no iPhone text on the back"
       }
     ]
   },
@@ -644,6 +799,11 @@
       {
         "maker": "Apple",
         "model": "iPhone 16",
+        "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Plus",
         "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen"
       }
     ]
@@ -809,12 +969,17 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S22",
-        "tell": "S21 camera bump wraps around the corner frame; S22 is flatter"
+        "tell": "S22 camera island stops short of the frame corner; S21 wraps into it"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy S21 FE",
         "tell": "FE has a plastic camera bump molded into the back rather than metal"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22+",
+        "tell": "S22 camera island stops short of the frame corner; S21 wraps into it"
       }
     ]
   },
@@ -831,7 +996,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S22+",
-        "tell": "S21+ camera bump wraps around the frame; S22+ is flatter"
+        "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22",
+        "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it"
       }
     ]
   },
@@ -867,6 +1037,11 @@
         "maker": "Samsung",
         "model": "Galaxy S21",
         "tell": "S22 camera island stops short of the frame corner; S21 wraps into it"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21+",
+        "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it"
       }
     ]
   },
@@ -884,6 +1059,11 @@
         "maker": "Samsung",
         "model": "Galaxy S21+",
         "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21",
+        "tell": "S22 camera island stops short of the frame corner; S21 wraps into it"
       }
     ]
   },
@@ -923,6 +1103,11 @@
         "maker": "Samsung",
         "model": "Galaxy S23 FE",
         "tell": "S23 FE has thicker screen bezels and a wider flash ring position"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
       }
     ]
   },
@@ -939,7 +1124,17 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S24+",
-        "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails"
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23 FE",
+        "tell": "S23 FE has thicker screen bezels and a wider flash ring position"
       }
     ]
   },
@@ -968,7 +1163,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S23",
-        "tell": "S23 FE has thicker screen bezels and slightly bigger camera rings"
+        "tell": "S23 FE has thicker screen bezels and a wider flash ring position"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23+",
+        "tell": "S23 FE has thicker screen bezels and a wider flash ring position"
       }
     ]
   },
@@ -996,6 +1196,16 @@
         "maker": "Samsung",
         "model": "Galaxy S24 FE",
         "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23+",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25+",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
       }
     ]
   },
@@ -1012,12 +1222,27 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S23+",
-        "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails"
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
       },
       {
         "maker": "Samsung",
         "model": "Galaxy S25+",
-        "tell": "S25+ has thicker dark textured rings around each rear camera lens"
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24 FE",
+        "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
       }
     ]
   },
@@ -1052,6 +1277,11 @@
         "maker": "Samsung",
         "model": "Galaxy S24",
         "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
       }
     ]
   },
@@ -1069,6 +1299,11 @@
         "maker": "Samsung",
         "model": "Galaxy S24",
         "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
       }
     ]
   },
@@ -1085,7 +1320,12 @@
       {
         "maker": "Samsung",
         "model": "Galaxy S24+",
-        "tell": "S25+ has thicker dark textured rings around each rear camera lens"
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
       }
     ]
   },
@@ -1444,6 +1684,21 @@
         "maker": "Google",
         "model": "Pixel 10",
         "tell": "Pixel 10 puts three lenses inside the oval rear pill instead of two"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro XL",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro XL",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
       }
     ]
   },
@@ -1493,6 +1748,11 @@
         "maker": "Google",
         "model": "Pixel 10 Pro",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
       }
     ]
   },
@@ -1533,6 +1793,11 @@
         "maker": "Google",
         "model": "Pixel 9 Pro XL",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
       }
     ]
   },
@@ -1555,6 +1820,11 @@
         "maker": "Google",
         "model": "Pixel 9 Pro",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
       }
     ]
   },

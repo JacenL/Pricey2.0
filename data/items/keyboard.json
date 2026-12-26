@@ -25,6 +25,11 @@
         "maker": "Apple",
         "model": "Magic Keyboard (2021)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard with Touch ID",
+        "tell": "Top-right key is a recessed Touch ID ring instead of a lock key"
       }
     ]
   },
@@ -36,6 +41,11 @@
       {
         "maker": "Apple",
         "model": "Magic Keyboard (2021)",
+        "tell": "Top-right key is a recessed Touch ID ring instead of a lock key"
+      },
+      {
+        "maker": "Apple",
+        "model": "Magic Keyboard (USB-C)",
         "tell": "Top-right key is a recessed Touch ID ring instead of a lock key"
       }
     ]
@@ -134,7 +144,7 @@
     "maker": "Logitech",
     "model": "K400 Plus",
     "year": 2015,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Logitech",
@@ -152,13 +162,13 @@
     "maker": "Logitech",
     "model": "Ergo K860",
     "year": 2020,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Logitech",
     "model": "Wave Keys",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Logitech",
@@ -176,7 +186,7 @@
     "maker": "Logitech",
     "model": "Pop Keys",
     "year": 2021,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Logitech",
@@ -216,7 +226,7 @@
       {
         "maker": "Logitech",
         "model": "G915 X TKL",
-        "tell": "G915 X TKL adds a row of programmable keys above the F-row"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -228,7 +238,7 @@
       {
         "maker": "Logitech",
         "model": "G915 TKL",
-        "tell": "G915 X TKL adds a row of programmable keys above the F-row"
+        "tell": "nothing visible"
       }
     ]
   },
@@ -377,7 +387,7 @@
     "maker": "Keychron",
     "model": "Q11",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Keychron",
@@ -830,25 +840,31 @@
     "maker": "Kinesis",
     "model": "Advantage360",
     "year": 2022,
-    "twins": []
+    "twins": [
+      {
+        "maker": "Kinesis",
+        "model": "Advantage360 Professional",
+        "tell": "nothing visible"
+      }
+    ]
   },
   {
     "maker": "ZSA",
     "model": "Moonlander Mark I",
     "year": 2020,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "ZSA",
     "model": "Voyager",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Microsoft",
     "model": "Sculpt Ergonomic Keyboard",
     "year": 2013,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "IBM",
@@ -878,7 +894,7 @@
     "maker": "8BitDo",
     "model": "Retro Mechanical Keyboard",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Das Keyboard",

@@ -255,7 +255,7 @@
     "maker": "Canon",
     "model": "PowerShot V10",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Canon",
@@ -372,6 +372,11 @@
         "maker": "Sony",
         "model": "a7C II",
         "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7CR",
+        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
       }
     ]
   },
@@ -401,6 +406,11 @@
         "maker": "Sony",
         "model": "a7C II",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Sony",
+        "model": "a7C",
+        "tell": "a7C II adds a front command dial on the grip and a photo/video switch"
       }
     ]
   },
@@ -443,6 +453,11 @@
         "maker": "Sony",
         "model": "a6100",
         "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6400",
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
       }
     ]
   },
@@ -460,6 +475,11 @@
         "maker": "Sony",
         "model": "a6400",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6700",
+        "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
       }
     ]
   },
@@ -477,6 +497,11 @@
         "maker": "Sony",
         "model": "a6700",
         "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6000",
+        "tell": "a6100 has a flip-up rear screen; a6000 only tilts 90 degrees"
       }
     ]
   },
@@ -488,6 +513,11 @@
       {
         "maker": "Sony",
         "model": "a6400",
+        "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
+      },
+      {
+        "maker": "Sony",
+        "model": "a6100",
         "tell": "a6700 has a deeper grip, front dial and fully articulating screen"
       }
     ]
@@ -548,6 +578,11 @@
         "maker": "Sony",
         "model": "ZV-1",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Sony",
+        "model": "ZV-1F",
+        "tell": "ZV-1F uses a fixed 20mm prime lens with a visibly wider front element"
       }
     ]
   },
@@ -612,6 +647,11 @@
         "maker": "Nikon",
         "model": "Z6 II",
         "tell": "Z6 III adds a side-hinged flip-out screen and larger front grip"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z7 II",
+        "tell": "Z6 III adds a side-hinged flip-out screen and larger front grip"
       }
     ]
   },
@@ -624,6 +664,16 @@
         "maker": "Nikon",
         "model": "Z6 II",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z6 III",
+        "tell": "Z6 III adds a side-hinged flip-out screen and larger front grip"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z5",
+        "tell": "Z5 lacks the small rectangular top LCD status display"
       }
     ]
   },
@@ -702,6 +752,11 @@
         "maker": "Nikon",
         "model": "Z6 II",
         "tell": "Z5 lacks the small rectangular top LCD status display"
+      },
+      {
+        "maker": "Nikon",
+        "model": "Z7 II",
+        "tell": "Z5 lacks the small rectangular top LCD status display"
       }
     ]
   },
@@ -761,6 +816,11 @@
         "maker": "Fujifilm",
         "model": "X100V",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Fujifilm",
+        "model": "X100F",
+        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
       }
     ]
   },
@@ -772,6 +832,11 @@
       {
         "maker": "Fujifilm",
         "model": "X100V",
+        "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
+      },
+      {
+        "maker": "Fujifilm",
+        "model": "X100VI",
         "tell": "X100V has a flat tilting rear screen and sharper chamfered top edges"
       }
     ]
@@ -923,19 +988,19 @@
     "maker": "Fujifilm",
     "model": "Instax Mini 99",
     "year": 2024,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Fujifilm",
     "model": "Instax Mini Evo",
     "year": 2021,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Fujifilm",
     "model": "Instax Wide 400",
     "year": 2024,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Panasonic",
@@ -1148,6 +1213,11 @@
         "maker": "GoPro",
         "model": "HERO13 Black",
         "tell": "HERO13 adds horizontal cooling fins under the front lens"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO10 Black",
+        "tell": "HERO12 has blue-speckled matte housing and a tripod mount between fingers"
       }
     ]
   },
@@ -1167,7 +1237,7 @@
     "maker": "DJI",
     "model": "Osmo Pocket 3",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "DJI",
@@ -1227,13 +1297,19 @@
     "maker": "Polaroid",
     "model": "Now (Generation 2)",
     "year": 2023,
-    "twins": []
+    "twins": [
+      {
+        "maker": "Polaroid",
+        "model": "Polaroid Now",
+        "tell": "Gen 2 uses USB-C charging instead of micro-USB; shells look alike"
+      }
+    ]
   },
   {
     "maker": "Polaroid",
     "model": "I-2",
     "year": 2023,
-    "twins": []
+    "twins": null
   },
   {
     "maker": "Hasselblad",
@@ -1250,6 +1326,11 @@
         "maker": "Sony",
         "model": "ZV-1",
         "tell": "ZV-1F uses a fixed 20mm prime lens with a visibly wider front element"
+      },
+      {
+        "maker": "Sony",
+        "model": "ZV-1 II",
+        "tell": "ZV-1F uses a fixed 20mm prime lens with a visibly wider front element"
       }
     ]
   },
@@ -1262,6 +1343,11 @@
         "maker": "GoPro",
         "model": "HERO11 Black",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "GoPro",
+        "model": "HERO12 Black",
+        "tell": "HERO12 has blue-speckled matte housing and a tripod mount between fingers"
       }
     ]
   }

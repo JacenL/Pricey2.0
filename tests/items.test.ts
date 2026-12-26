@@ -196,7 +196,40 @@ describe("data/items catalogue lists", () => {
     expect(asymmetric).toEqual([]);
   });
 
-  it("closes transitive 'nothing visible' twin links (including size-only tells)", () => {
+  it("has no empty twins list (use null until checked with pictures)", () => {
+    const empties: string[] = [];
+    for (const category of expectedCategories) {
+      const items = allItemsByCategory.get(category) ?? [];
+      for (const item of items) {
+        if (Array.isArray(item.twins) && item.twins.length === 0) {
+          empties.push(`${category}: ${item.maker} ${item.model}`);
+        }
+      }
+    }
+    expect(empties).toEqual([]);
+  });
+
+  it("does not mention size when both names have the same inch number", () => {
+    const inchOf = (model: string) => /(\d+(?:\.\d+)?)-inch\b/i.exec(model)?.[1];
+    const bad: string[] = [];
+    for (const category of expectedCategories) {
+      const items = allItemsByCategory.get(category) ?? [];
+      for (const item of items) {
+        if (!Array.isArray(item.twins)) continue;
+        const aInch = inchOf(item.model);
+        if (!aInch) continue;
+        for (const twin of item.twins) {
+          const bInch = inchOf(twin.model);
+          if (bInch && aInch === bInch && /\bsize\b/i.test(twin.tell)) {
+            bad.push(`${category}: ${item.maker} ${item.model} -> ${twin.maker} ${twin.model} :: "${twin.tell}"`);
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("gives 'nothing visible' pairs the same twin list and tells", () => {
     const isNothingVisible = (tell: string) =>
       tell.trim().toLowerCase() === "nothing visible" ||
       /\bsize\b.*(?:hard to judge|cannot|can't).*\bone photo\b/i.test(tell);
@@ -217,20 +250,19 @@ describe("data/items catalogue lists", () => {
     }
 
     const gaps = new Set<string>();
-    for (const [aKey, a] of byKey.entries()) {
+    for (const a of byKey.values()) {
       for (const [bKey, abTell] of a.twins.entries()) {
         if (!isNothingVisible(abTell)) continue;
         const b = byKey.get(bKey);
         if (!b) continue;
-        for (const [cKey, bcTell] of b.twins.entries()) {
-          if (cKey === aKey || !isNothingVisible(bcTell)) continue;
-          const c = byKey.get(cKey);
-          if (!c) continue;
-          const acTell = a.twins.get(cKey);
-          if (acTell === undefined) {
-            gaps.add(`${a.label} missing twin ${c.label} (via ${b.label})`);
-          } else if (!isNothingVisible(acTell)) {
-            gaps.add(`${a.label} -> ${c.label} is "${acTell}" instead of "nothing visible" (via ${b.label})`);
+        for (const [cKey, acTell] of a.twins.entries()) {
+          if (cKey === bKey) continue;
+          const cLabel = byKey.get(cKey)?.label ?? cKey.replace("\0", " ");
+          const bcTell = b.twins.get(cKey);
+          if (bcTell === undefined) {
+            gaps.add(`${b.label} missing twin ${cLabel} (same as ${a.label})`);
+          } else if (isNothingVisible(acTell) ? !isNothingVisible(bcTell) : bcTell !== acTell) {
+            gaps.add(`${b.label} -> ${cLabel} is "${bcTell}", but ${a.label} has "${acTell}"`);
           }
         }
       }
