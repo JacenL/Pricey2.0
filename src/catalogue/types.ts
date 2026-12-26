@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { label, text } from "./names";
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {
@@ -21,63 +22,48 @@ export const categoryNames = Object.keys(categories) as Category[];
 /** Fixed bands, so the same car is not saved twice under two spellings. */
 export const mileageBands = ["under 10,000", "10,000 to 30,000", "30,000 to 60,000", "60,000 to 100,000", "over 100,000"] as const;
 
-/**
- * S5.5: what never belongs in a name. docs/decisions/0005 says what this promises and what it cannot see.
- * A street address is a house number, one to three words and a street word. Words that products use too
- * ("2 TB Hard Drive", "Air Jordan 1 Centre Court") count only at the end or before a flat number, after two digits or more.
- */
-const addressEnd = String.raw`(?=\.?(?:,|$| (?:apt|apartment|unit|suite|ste|floor|flat)\b| ?#))`;
-const notAName: [problem: string, rule: RegExp][] = [
-  ["has an email or web address", /@|:\/\/|www\./i],
-  ["looks like a phone number", /\+\d[\d ().-]{7,}\d|\d(?:[ ().-]*\d){9}|(?<!\w)\d{3}-\d{2}-\d{4}(?!\w)/],
-  ["looks like a street address", /\b\d{1,5}[a-z]? (?:\S+ ){1,3}(?:street|avenue|road|boulevard)\b|\bp\.? ?o\.? box\b/i],
-  ["looks like a street address", new RegExp(String.raw`\b\d{1,5}[a-z]? (?:\S+ ){1,3}(?:st|ave|rd|blvd|ln|dr|ct)${addressEnd}`, "i")],
-  ["looks like a street address", new RegExp(String.raw`\b\d{2,5}[a-z]? (?!(?:tb|gb|mm|cm|inch)\b)(?:\S+ ){1,3}(?:drive|lane|court|place|circle|terrace|way|highway|parkway|square|alley)${addressEnd}`, "i")],
-  ["reads like an instruction", /\b(ignore|disregard|forget|override|bypass)\b.*\b(previous|prior|above|earlier|all|any|every|the|your|instructions?|rules?)\b|\b(instructions?|system prompt)\b|\byou (are|must|should|will|can)\b|^(please|search|find|open|visit|send|tell|say|reply|answer|write|show|print|delete)\b.*\b(for|the|to|a|an|all|this|that|me)\b/i],
-];
-
-const text = (max: number) => z.string().trim().min(1).max(max).regex(/^\P{C}*$/u, "has invisible characters").regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((value, context) => {
-  const plain = value.normalize("NFKC");
-  const found = notAName.find(([, rule]) => rule.test(plain));
-  if (found) context.addIssue({ code: "custom", message: found[0] });
+// Some fields have one spelling for one version, so it cannot be saved twice with two prices.
+const amount = String.raw`[1-9]\d{0,3}(?:\.\d{1,2})?`;
+const plain = (number: string) => String(Number(number));
+/** "1024GB" is "1 TB". */
+const capacity = text(16).transform((value, context) => {
+  const [, number, unit] = new RegExp(`^(${amount}) ?(MB|GB|TB)$`, "i").exec(value) ?? [];
+  if (number && unit) {
+    const terabytes = unit.toUpperCase() === "GB" ? [1000, 1024].map((size) => Number(number) / size).find((size) => Number.isInteger(size)) : undefined;
+    return terabytes ? `${terabytes} TB` : `${plain(number)} ${unit.toUpperCase()}`;
+  }
+  context.addIssue({ code: "custom", message: "must be a capacity with units" });
+  return z.NEVER;
 });
-
-// The shape of a catalogue name: a few words made of letters, digits and the marks products use.
-// Pieces may have a decimal ("H2.0", "13.6-inch", "ID.4"); a word may be initials ("G.Skill", "A.P.C.").
-const piece = String.raw`[\p{L}\p{M}\d]+(?:\.\d+[\p{L}\d]*)?`;
-const word = new RegExp(String.raw`^(?:${piece}(?:[-/']${piece})*[+.!%-]?|(?:\p{Lu}\.)+\p{L}*|'\d{2}|[&/-])$`, "u");
-const year = String.raw`(?:18|19|20)\d\d`;
-/** Brackets hold words or years, never an area code. */
-const bracket = new RegExp(String.raw`\(((?=[^()]*\p{L})[^()]+|${year}(?:-${year})?)\)`, "gu");
-
-function isLabel(value: string, maxWords: number, maker = false): boolean {
-  const plain = value.normalize("NFKC").replace(/[™®©]/g, "").replace(/[‐-―−]/g, "-").replace(/’/g, "'");
-  const words = plain.replace(bracket, "$1").replace(/[,:](?= )/g, "").trim().split(/ +/);
-  if (words.length > maxWords || !words.every((part) => word.test(part))) return false;
-  // A number alone can be a model ("550", "910-005620"), but not a maker, and several numbers are neither.
-  return /\p{L}/u.test(plain) || (!maker && words.length === 1);
-}
-
-const label = (max: number, words: number, maker = false) => text(max).refine((value) => isLabel(value, words, maker), "must be a short catalogue name");
-const capacity = text(16).regex(/^[1-9]\d{0,3}(?:\.\d)? ?(?:MB|GB|TB)$/i, "must be a capacity with units");
+/** "55-inch" is "55 in". */
+const size = text(24).transform((value, context) => {
+  if (/^(?:XXS|XS|S|M|L|XL|XXL|XXXL)$/.test(value)) return value;
+  const [, numbers, unit] = new RegExp(`^(${amount}(?: x ${amount}){0,2})[ -]?(mm|cm|m|in|inch|inches|ft|ml|L|fl oz|oz|qt|gal|g|kg|lb)$`).exec(value) ?? [];
+  if (numbers && unit) return `${numbers.split(" x ").map(plain).join(" x ")} ${unit.startsWith("in") ? "in" : unit}`;
+  context.addIssue({ code: "custom", message: "must be a clothing size or a measurement with units" });
+  return z.NEVER;
+});
+/** A list of allowed answers, and other spellings that mean the same. */
+const oneOf = (answers: string[], same: Record<string, string>) => z.enum([...answers, ...Object.keys(same)]).transform((value) => same[value] ?? value);
 /** Watch references with more digits than a phone number: "310.30.42.50.01.001" (Omega), "T137.407.11.041.00" (Tissot and others). */
 const watchCode = /^(?:\d{3}(?:\.\d\d){4}\.\d{3}|[A-Z]\d{3}\.\d{3}\.\d\d\.\d{3}\.\d\d)$/;
 const versionFields = {
   storage: capacity,
   memory: capacity,
   chip: label(60, 6),
-  mobileData: z.enum(["Wi-Fi", "Wi-Fi + Cellular", "4G", "5G", "LTE"]),
+  mobileData: oneOf(["Wi-Fi", "Wi-Fi + Cellular"], { "4G": "Wi-Fi + Cellular", "5G": "Wi-Fi + Cellular", LTE: "Wi-Fi + Cellular" }),
   switches: label(60, 6),
   layout: z.enum(["ANSI", "ISO", "JIS", "QWERTY", "AZERTY", "QWERTZ", "Dvorak", "Colemak"]),
   edition: label(60, 6),
   lens: label(80, 12),
-  reference: z.union([z.string().trim().regex(watchCode), text(32).regex(/^(?=.*\d)[a-z0-9]+(?:[-./][a-z0-9]+)*$/i, "must be a reference code")]),
-  material: z.enum(["stainless steel", "steel", "titanium", "gold", "yellow gold", "white gold", "rose gold", "platinum", "silver", "aluminium", "aluminum", "ceramic", "carbon fibre", "carbon fiber", "resin", "plastic", "brass", "bronze", "two-tone"]),
+  reference: z.union([z.string().trim().regex(watchCode), text(32).refine((value) => /^(?=.*\d)[a-z0-9]+(?:[-./][a-z0-9]+)*$/i.test(value), "must be a reference code")]),
+  material: oneOf(["stainless steel", "titanium", "gold", "yellow gold", "white gold", "rose gold", "platinum", "silver", "aluminum", "ceramic", "carbon fiber", "resin", "plastic", "brass", "bronze", "two-tone"],
+    { steel: "stainless steel", aluminium: "aluminum", "carbon fibre": "carbon fiber" }),
   colourway: label(60, 8),
   year: z.string().regex(/^(18|19|20)\d\d$/, "must be a year"),
   trim: label(40, 6),
   mileage: z.enum(mileageBands),
-  size: text(24).regex(/^(?:XXS|XS|S|M|L|XL|XXL|XXXL|[1-9]\d{0,3}(?:\.\d{1,2})?(?: x [1-9]\d{0,3}(?:\.\d{1,2})?){0,2}[ -]?(?:mm|cm|m|in|inch|inches|ft|ml|L|fl oz|oz|qt|gal|g|kg|lb))$/, "must be a clothing size or a measurement with units"),
+  size,
 };
 
 /** https with a normal host name: no sign-in part, port or bare number address. The database checks the same rule. */

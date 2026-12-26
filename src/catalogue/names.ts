@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+// What a name may look like (S5.5). docs/decisions/0005 says what this promises and what it cannot see.
+
+/** One spelling for spaces, hyphens and apostrophes. The tidied text is what we check and what we save. */
+const tidy = (value: string) =>
+  value.replace(/[™®©]/g, "").normalize("NFKC").replace(/[‐-―−]/g, "-").replace(/[‘’]/g, "'").replace(/\s+/g, " ").replace(/ ?([,:])(?= )/g, "$1").trim();
+
+const year = String.raw`(?:18|19|20)\d\d`;
+const years = new RegExp(String.raw`\(${year}(?:-${year})?\)`, "g");
+/** Ten digits with no letter between them, unless they are years in brackets: "911 (2019-2024)". */
+const hasPhoneNumber = (name: string) => /\d(?:[^\p{L}\d]*\d){9}/u.test(name.replace(years, " y "));
+
+/** A house number, one to three words and a street word. */
+const streetWord = /^(?:street|avenue|road|boulevard)$/i;
+/** Products use these too ("2 TB Hard Drive", "Air Jordan 1 Centre Court"), so they count only at the end, before a comma or before a flat number. */
+const shortStreetWord = /^(?:st|ave|rd|blvd|ln|dr|ct)$/i;
+const otherStreetWord = /^(?:drive|lane|court|place|circle|terrace|way|highway|parkway|square|alley)$/i;
+function hasAddress(name: string): boolean {
+  const words = name.replace(/[();]/g, " ").replace(/[,:]| -(?= )/g, ", ").replace(/ +,/g, ",").trim().split(/ +/).map((part) => ({ word: part.replace(/[.,]+$/, ""), ends: part.endsWith(",") }));
+  return words.some(({ word: house }, i) => /^\d{1,5}[a-z]?$/i.test(house) && [2, 3, 4].some((step) => {
+    const [street, next] = [words[i + step], words[i + step + 1]];
+    if (!street) return false;
+    const atEnd = street.ends || !next || /^(?:apt|apartment|unit|suite|ste|floor|flat|#.*)$/i.test(next.word);
+    const isUnit = /^(?:tb|gb|mm|cm|inch)$/i.test(words[i + 1]!.word);
+    return streetWord.test(street.word) || (atEnd && (shortStreetWord.test(street.word) || (otherStreetWord.test(street.word) && /^\d\d/.test(house) && !isUnit)));
+  }));
+}
+
+const notAName: [problem: string, found: (name: string) => boolean][] = [
+  ["has an email or web address", (name) => /@|:\/\/|www\./i.test(name)],
+  ["looks like a phone or card number", hasPhoneNumber],
+  ["looks like a social security number", (name) => /(?<!\w)\d{3}[ .-]\d{2}[ .-]\d{4}(?!\w)/.test(name)],
+  ["looks like an address", (name) => hasAddress(name) || /\bp[. ]*o[. ]*box\b/i.test(name)],
+  ["reads like an instruction", (name) => /\b(ignore|disregard|forget|override|bypass)\b.*\b(previous|prior|above|earlier|all|any|every|the|your|instructions?|rules?)\b|\b(instructions?|system prompt)\b|\byou (are|must|should|will|can)\b|^(please|search|find|open|visit|send|tell|say|reply|answer|write|show|print|delete)\b.*\b(for|the|to|a|an|all|this|that|me)\b/i.test(name)],
+];
+
+export const text = (max: number) => z.string().trim().regex(/^\P{C}*$/u, "has invisible characters").transform(tidy)
+  .pipe(z.string().min(1).max(max).regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((name, context) => {
+    const problem = notAName.find(([, found]) => found(name));
+    if (problem) context.addIssue({ code: "custom", message: problem[0] });
+  }));
+
+// The shape of a catalogue name: a few words made of letters, digits and the marks products use.
+// Pieces may have a decimal ("H2.0", "13.6-inch", "ID.4"). A word may be initials ("G.Skill", "A.P.C.").
+const piece = String.raw`[\p{L}\p{M}\d]+(?:\.\d+[\p{L}\d]*)?`;
+const word = new RegExp(String.raw`^(?:${piece}(?:[-/']${piece})*[+.!%-]?|(?:\p{Lu}\.)+\p{L}*|'\d{2}|[&/-])$`, "u");
+/** Brackets hold words, years or a small number ("Phone (2)"), never an area code. */
+const bracket = new RegExp(String.raw`\(((?=[^()]*\p{L})[^()]+|${year}(?:-${year})?|\d{1,2})\)`, "gu");
+
+function isLabel(name: string, maxWords: number, maker: boolean): boolean {
+  const words = name.replace(bracket, "$1").replace(/[,:](?= )/g, "").split(" ");
+  if (words.length > maxWords || !words.every((part) => word.test(part))) return false;
+  // A number alone can be a model ("550", "910-005620"), but not a maker, and several numbers are neither.
+  return /\p{L}/u.test(name.replace(years, "y")) || (!maker && words.length === 1);
+}
+export const label = (max: number, words: number, maker = false) => text(max).refine((name) => isLabel(name, words, maker), "must be a short catalogue name");
