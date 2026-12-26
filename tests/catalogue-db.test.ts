@@ -222,7 +222,7 @@ describe("round three database boundaries", () => {
 });
 
 it("keeps a hyphen that ends a part of the name, also before brackets or a small number", async () => {
-  for (const [plain, suffix] of [["Model O (2023)", "Model O- (2023)"], ["Model O 2", "Model O- 2"], ["Model O (2023)", "Model O- 2023"], ["Model O 2023", "Model O (2023)-"], ["Model O (Wireless)", "Model O- (Wireless)"], ["Model O", "Model O-"], ["Model 3 (2023)", "Model 3- (2023)"], ["Model O, 2023", "Model O-, 2023"]]) {
+  for (const [plain, suffix] of [["Model O (2023)", "Model O- (2023)"], ["Model O 2", "Model O- 2"], ["Model O (2023)", "Model O- 2023"], ["Model O 2023", "Model O (2023)-"], ["Model O (Wireless)", "Model O- (Wireless)"], ["Model O", "Model O-"], ["Model 3 (2023)", "Model 3- (2023)"], ["Model 3 2023", "Model 3 - 2023"], ["Model 3 2023", "Model 3 -2023"], ["Model 3 2", "Model 3 - 2"], ["Model O, 2023", "Model O-, 2023"]]) {
     expect(await db.query("select name_key($1) = name_key($2) as same", [plain, suffix]), suffix).toEqual([{ same: false }]);
   }
   expect(await db.query("select name_key('Model O- (Wireless)') = name_key('Model O- Wireless') as same")).toEqual([{ same: true }]);
@@ -302,7 +302,7 @@ describe("a check covers exactly what was checked", () => {
     prices: ["condition = 'new', basis = 'retail'", "low_cents = low_cents - 1", "high_cents = high_cents + 1", "evidence_count = 6", "source_url = 'https://example.org/other'", "source_name = 'Other'", "source_credit = 'Other'", "more_source_urls = array['https://example.org/']", "priced_on = priced_on - 1"],
     look_twins: ["twin_id = twin_id + 1"],
     outside_twins: ["name = 'Acme Four'", "source_url = 'https://example.org/other'"],
-    reference_pictures: ["sha256 = repeat('f', 64)", "width = 1", "height = 1"],
+    reference_pictures: ["sha256 = repeat('f', 64)", "credit = 'Other'", "width = 1", "height = 1"],
     fingerprints_models_1: ["numbers = -1 * numbers"],
   };
   it.each(Object.entries(facts).flatMap(([table, changes]) => changes.map((change) => [table, change])))("refuses: update %s set %s", async (table, change) => {
@@ -336,6 +336,21 @@ describe("a check covers exactly what was checked", () => {
     expect(await known()).toEqual({ One: "unknown" });
     await db.query("update looks set twins_checked_at = now()");
     expect(await known()).toEqual({ One: "none" });
+  });
+
+  it.each(["look_twins", "outside_twins"])("asks for a new look for twins after all of %s goes at once", async (table) => {
+    await db.query("update looks set twins_checked_at = now()");
+    await db.query(`truncate ${table}`);
+    expect(await db.query("select id from looks where twins_checked_at is not null")).toEqual([]);
+  });
+
+  it("warns on both sides when an outside twin gets an entry of its own", async () => {
+    await db.query("delete from look_twins");
+    await addKnown("Two");
+    await db.query("update looks set twins_checked_at = now()");
+    expect(await known()).toEqual({ One: "present", Two: "present" });
+    await db.query("delete from outside_twins");
+    expect(await known()).toEqual({ One: "unknown", Two: "unknown" });
   });
 
   it("still deletes a look together with everything that hangs on it", async () => {
