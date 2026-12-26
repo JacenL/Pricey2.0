@@ -162,12 +162,16 @@ describe("the door (S6.1)", () => {
   });
 
   it("stays shut when the database or the key is missing", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const cookie = await cookieFor(await version());
     state.db = undefined;
-    expect((await proxy(ask("/", cookie))).status).toBe(503);
+    const answer = await proxy(ask("/", cookie));
+    expect([answer.status, await answer.json()]).toEqual([503, { error: "unavailable" }]);
     vi.stubEnv("SESSION_KEY", "");
     for (const path of ["/", "/api/health"]) expect((await proxy(ask(path, cookie))).status).toBe(503);
     vi.stubEnv("SESSION_KEY", "k".repeat(43));
+    expect(log.mock.calls.map((call) => call.join(" "))).toEqual([expect.stringContaining("DATABASE_URL is missing"), ...Array(2).fill(expect.stringContaining("SESSION_KEY is missing"))]);
+    log.mockRestore();
   });
 });
 
@@ -212,12 +216,15 @@ describe("the password form", () => {
     expect(await where(await send(null))).toBe("/password?problem=wrong");
     for (let i = 0; i < 9; i++) await begin("local");
     expect(await where(await send(password))).toBe("/password?problem=blocked&minutes=15");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     state.db = undefined;
     expect(await where(await send(password))).toBe("/password?problem=down");
+    expect(log.mock.calls.map((call) => call.join(" "))).toEqual(["The door stays shut: DATABASE_URL is missing"]);
+    log.mockRestore();
   });
 
   it("refuses other sites and huge forms without counting a try", async () => {
-    for (const origin of ["https://evil.example", "null", ""]) expect((await send("wrong", { origin })).status).toBe(403);
+    for (const origin of ["https://evil.example", "http://pricey.example", "https://pricey.example:8443", "null", ""]) expect((await send("wrong", { origin })).status).toBe(403);
     expect((await send("wrong", { "content-length": "5000" })).status).toBe(413);
     expect(await tries()).toBe(0);
   });
