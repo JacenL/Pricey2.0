@@ -221,8 +221,8 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     if (unclear.length) return unclear.some(theirs) ? "closer" : "nothing";
     return found && theirs(found) ? inWhole(found) : "nothing";
   }
-  // Two parts of the big thing itself are no tie.
-  if (unclear.length && !(hit && isBig(hit.kind) && unclear.every(({ kind }) => isBig(kind)))) return "closer";
+  // Parts of the big thing itself are no tie: all are big, and one is called what the first look called it.
+  if (unclear.length && !(hit && isBig(hit.kind) && unclear.every(({ kind }) => isBig(kind)) && unclear.some(({ kind }) => alike(kind, hit.kind)))) return "closer";
   if (hit) {
     // Something small on or in front of something big. When we cannot tell what, the big thing is not sent without asking.
     const unsure = { ...hit, doubt: true };
@@ -247,6 +247,15 @@ export const withRoom = (box: Box) => clip(grow(box, 0.1));
 
 /** The same part in pixels: whole ones, at least one, and never outside the picture. */
 export function inPixels(part: Box, { width, height }: { width: number; height: number }): Box {
-  const [x, y] = [Math.min(width - 1, Math.floor(part.x * width)), Math.min(height - 1, Math.floor(part.y * height))];
-  return { x, y, w: Math.max(1, Math.min(width, Math.ceil((part.x + part.w) * width)) - x), h: Math.max(1, Math.min(height, Math.ceil((part.y + part.h) * height)) - y) };
+  // A hair of room, so an edge that already stands on a whole pixel stays there.
+  const down = (share: number, size: number) => Math.min(size - 1, Math.floor(share * size + 1e-6));
+  const up = (share: number, size: number) => Math.min(size, Math.ceil(share * size - 1e-6));
+  const [x, y] = [down(part.x, width), down(part.y, height)];
+  return { x, y, w: Math.max(1, up(part.x + part.w, width) - x), h: Math.max(1, up(part.y + part.h, height) - y) };
+}
+
+/** The part as the models really get it, on whole pixels. Places in their answer are shares of this. */
+export function onPixels(part: Box, size: { width: number; height: number }): Box {
+  const { x, y, w, h } = inPixels(part, size);
+  return { x: x / size.width, y: y / size.height, w: w / size.width, h: h / size.height };
 }

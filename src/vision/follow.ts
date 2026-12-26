@@ -78,9 +78,10 @@ export function startFollowing() {
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
     const least = same ? 0.25 : 0.5;
     const ahead = compare(moved(track.last, track.pace, track.missed + 1));
-    // It may just have started to move, or have stopped, also while it was missing. But in a row of the same things
-    // that moves, each soon stands where the next one was, so this only counts for what is left.
-    const back = Math.max(compare(track.last), compare(moved(track.last, track.step ?? track.pace, track.missed + 1)));
+    // It may just have started to move, or have slowed down or stopped anywhere on its way while it was missing. But in a
+    // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
+    let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
+    for (let steps = 0; steps <= track.missed; steps++) back = Math.max(back, compare(moved(track.last, track.pace, steps)));
     const share = ahead >= least ? ahead : back >= least ? back : 0;
     const ranked = ahead >= least ? 1 + ahead : share;
     return { score: ranked && same ? 2 + ranked : ranked, share };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isNever, isPortable, PERSON } from "@/vision/kinds";
-import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Row } from "@/vision/things";
+import { around, believed, clip, decide, FAINT, holds, inPixels, needsCloserLook, overlap, readRows, SEEN, settle, SHOW, under, WHOLE, withRoom, type Row, onPixels } from "@/vision/things";
 import { boxAt, kindOf, row, seen } from "./helpers";
 
 describe("boxes", () => {
@@ -315,6 +315,23 @@ describe("deciding a tap", () => {
   it("still takes the big thing when the closer look sees two parts of it", () => {
     const fridge = seen("Refrigerator", boxAt(0.5, 0.5, 0.9));
     expect(decide([fridge], at, look, [seen("Refrigerator", boxAt(0.4375, 0.5, 0.25)), seen("Oven", boxAt(0.5625, 0.5, 0.25))])).toBe(fridge);
+  });
+
+  it("asks to move closer when two other big things stand before a big one", () => {
+    const fridge = seen("Refrigerator", boxAt(0.5, 0.5, 0.9));
+    for (const [one, other] of [["Chair", "Stroller"], ["Bicycle", "Couch"]] as const) {
+      expect(decide([fridge], at, look, [seen(one, boxAt(0.4375, 0.5, 0.25)), seen(other, boxAt(0.5625, 0.5, 0.25))])).toBe("closer");
+    }
+  });
+
+  it("gives the same pixels for a part that already stands on whole pixels", () => {
+    for (const [width, height] of [[1000, 1000], [1280, 720], [4032, 3024], [997, 1511]] as const) {
+      for (let i = 0; i <= 500; i++) {
+        const part = around({ x: i / 500, y: (i * 7 % 501) / 500 }, width, height);
+        const pixels = inPixels(part, { width, height });
+        expect(inPixels(onPixels(part, { width, height }), { width, height })).toEqual(pixels);
+      }
+    }
   });
 
   it("does not send an unsure small thing when the closer look sees two big things there", () => {

@@ -34,6 +34,19 @@ describe("following", () => {
     }
   });
 
+  it("keeps the number of a thing that slowed down or stopped while it was missing", () => {
+    for (const gap of [1, 2, 3]) {
+      for (let back = 0; back <= gap + 1; back++) {
+        const { follow } = startFollowing();
+        const watch = (x: number) => [seen("Watch", boxAt(x, 0.5, 0.1))];
+        const [first] = follow(watch(0.2));
+        follow(watch(0.3));
+        for (let i = 0; i < gap; i++) follow([]);
+        expect(follow(watch(0.3 + 0.1 * back)).map(({ id }) => id)).toContain(first!.id);
+      }
+    }
+  });
+
   it.each([["Cup", "Cup"], ["Cup", "Cell Phone"]] as const)("does not mix up a %s and a %s that cross", (one, two) => {
     const { follow } = startFollowing();
     const at = (step: number) => [0.1 + step * 0.05, 0.9 - step * 0.05] as const;
