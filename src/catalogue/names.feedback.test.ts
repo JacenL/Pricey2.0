@@ -424,6 +424,14 @@ describe("private texts close to those products", () => {
     "4111 1111 1111 2019", "my passport number 000000000", "my passport C00000000", "Hello Kim", "Hey Kim", "Run the update now", "smash bros. com",
   ])("refuses %s", (line) => expect(photo.safeParse(line).success).toBe(false));
 
+  it.each(["x123456 99.99 inch", "Acme A.B.ai", "A.B.de", "a.b.tv", "smash bros. me"])("refuses %s in a photo line", (line) => {
+    expect(photo.safeParse(line).success).toBe(false);
+  });
+
+  it.each(["example.com  /cars", "example.com／cars", "Auto.dev  /cars", "Auto.dev／cars", "example．com／cars", "a.b.ai/shop", "a.b.de/shop"])("refuses the web page %s as a credit", (line) => {
+    expect(credit(80).safeParse(line).success).toBe(false);
+  });
+
   it.each(["kim at example.com", "kim(at)example.com", "kim [at] example.com", "kim AT example.com", "kim@example.com"])("refuses the email %s in credits and shop names", (line) => {
     expect(credit(80).safeParse(line).success).toBe(false);
   });

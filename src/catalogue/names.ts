@@ -10,6 +10,10 @@ const tidy = (value: string) =>
 // Scan both the punctuation (domains and numbers) and the words it separates.
 const fold = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[。｡]/g, ".");
 
+/** Endings that make a web address even after a space or after initials. Any other ending counts only right after a longer word. */
+const ending = "(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store|me|ly|tv|ai|de|ca|biz|xyz|site|online|eu|fr|es|jp|cn|nl|ch|au)";
+const initials = new RegExp(String.raw`(?<![\w.])(?:[a-z]\.)+(?!${ending}\b)(?=[a-z]{2,}\b)`, "g");
+const endingAfterSpace = new RegExp(String.raw`\. ${ending}\b`);
 function hasContact(name: string, words: string): boolean {
   if (/@|:\/\/|www\./.test(name) || /\b(?:https?|ftp|www|w w w)\b/.test(words)) return true;
   // One- and two-letter abbreviations can precede a space ("A. Lange",
@@ -17,9 +21,9 @@ function hasContact(name: string, words: string): boolean {
   // "J.Crew"). Still catch common domain endings even after a space.
   const host = name.replace(/(?<![\w.])g\.skill(?![\w./-])/g, " ")
     .replace(/\b([a-z]{1,2})\. /g, "$1 ")
-    .replace(/(?<![\w.])(?:[a-z]\.)+(?!(?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store)\b)(?=[a-z]{2,}\b)/g, " ");
+    .replace(initials, " ");
   return /[\p{L}\d] ?\.\p{L}{2,}(?![\p{L}\d])/u.test(host)
-    || /\. (?:com|org|net|edu|gov|io|co|us|uk|dev|app|info|shop|store|me|ly|tv|ai|de|ca|biz)\b/.test(name)
+    || endingAfterSpace.test(name)
     || /\b\d{1,3}(?: ?\. ?\d{1,3}){3}\b/.test(name)
     || /\bdot (?:com|net|org|dev|io|co|gov|edu)\b/.test(words)
     || /\bat \w+ (?:dot|point|period) [a-z]{2}/.test(words)
@@ -36,6 +40,7 @@ const digitWords = /\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b
 const screenSize = String.raw`\d{1,2}(?:\.\d{1,2})?`;
 const seriesAndSize = String.raw`\d{1,6}[ -]${screenSize}`;
 const seriesDate = new RegExp(String.raw`^(?:${seriesAndSize}|1[0-8] \d{4}|${screenSize}|\d{1,6}) ?\(${year}\)$`);
+const inchesAndYear = new RegExp(String.raw`^[ -]?(?:in|inch|inches),? \(${year}\)`);
 const sizedInInches = new RegExp(String.raw`^${seriesAndSize}$`);
 // "F-150 2019", "Silverado 1500 2021". After a word such as "call" it is a phone number.
 const modelAndYear = new RegExp(String.raw`^\d{1,4} ${year}$`);
@@ -52,7 +57,7 @@ function isSeriesDate(before: string, run: string, after: string): boolean {
   if (/^\d\d \d{6}$/.test(run)) return !phoneWord.test(before); // a size and a watch reference: "Datejust 41 126334"
   if (before.endsWith(" ") && /^\d{3}[ -]\d{2} ?\(/.test(run)) return false;
   // Units can end a digit run before the year, or just after it.
-  if (/^[ -]?(?:in|inch|inches)\b/.test(after)) return sizedInInches.test(run);
+  if (inchesAndYear.test(after)) return sizedInInches.test(run);
   const model = /^ ?(?:mb|gb|tb)\b/.test(after) ? run.replace(/\),? \d{1,4}$/, ")") : run;
   return seriesDate.test(model);
 }
@@ -197,7 +202,7 @@ function maskShopDomain(value: string): string {
 
 const visible = z.string().trim().regex(/^\P{C}*$/u, "has invisible characters");
 /** Credit and shop names stay as their owner wrote them, "©" included. Only spaces around them go. */
-export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(tidy(maskShopDomain(value))), "has something private in it");
+export const credit = (max: number) => visible.min(1).max(max).refine((value) => !problemWith(maskShopDomain(tidy(value))), "has something private in it");
 
 export const text = (max: number) => visible.transform(tidy)
   .pipe(z.string().min(1).max(max).regex(/[\p{L}\p{N}]/u, "has no letters or digits").superRefine((name, context) => {
