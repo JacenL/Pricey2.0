@@ -1,7 +1,7 @@
 # Pricey 2.0
 For curious people with a moment to spare: point your phone at things, tap the box around one, and see what it is and what it costs today.
 
-Status: approved by the owner on 25 December 2026. Agents may not change the scenarios.
+Status: approved by the owner on 25 December 2026. Agents may not change the scenarios. The owner changed S6.4 later that day, because of near twins (docs/decisions/0002). The same evening the owner replaced the last sentence of S1.7: covering met both 95% goals in tuning but also covered part of 22% of items with no face or plate, so the app shows the covered picture and asks, and the limit of 5% is gone.
 
 ## Not building in version 1
 - Guess-the-price game, a collection of past finds, battles with friends
@@ -36,7 +36,7 @@ The test database holds at least 1,000 different looks with reference pictures (
 - S1.4 When something outside the database is tapped, the app says "not sure" at least 90% of the time instead of naming a wrong item.
 - S1.5 When a person, a pet or an empty background is tapped, no name or price is shown and the stand-in receives nothing. In at least 30 taps on documents, mail and bank cards, nothing is ever sent without asking first. Pictures sent after the tester agreed are counted and reported separately.
 - S1.6 When the test ends, the page shows box updates per second, tap times (awake and first-after-quiet), download size, and right, wrong and "not sure" counts with their margin of error for each group.
-- S1.7 When pictures with faces or license plates big enough to recognise reach the stand-in, at least 95% of the faces and, counted separately, at least 95% of the plates are covered. This is measured on the pictures actually sent, with at least 50 of each, including turned and chosen photos. On items with no face or plate, the tools cover nothing at least 95% of the time.
+- S1.7 When pictures with faces or license plates big enough to recognise reach the stand-in, at least 95% of the faces and, counted separately, at least 95% of the plates are covered. This is measured on the pictures actually sent, with at least 50 of each, including turned and chosen photos. When the tools cover anything, the app shows the person that exact picture before it is sent, and they can send it, try another angle or type the name. When nothing is covered, the picture goes without asking, except where S2.3 asks anyway. How often the tools cover something on items with no face or plate is reported, with no target.
 - S1.8 When any of S1.1 to S1.5 or S1.7 is missed, or the download limits are, after reasonable tuning, building stops and the owner gets the numbers and a recommendation, such as asking before every picture is sent, relying more on the helper AI, or switching to an iPhone app. This test is a go or no-go check. The final accuracy numbers come later.
 
 ### 2. Camera and boxes
@@ -87,7 +87,7 @@ Why it matters: the repo is public, the site address is easy to find, and paid l
 - S6.1 When someone without the shared password opens the site or calls its server directly, they get only the password page or a refusal. Changing the password signs everyone out, including on older copies of the site that the host keeps.
 - S6.2 When a wrong password is tried 10 times within 15 minutes from one address, further tries from it are refused for 15 minutes. Many wrong tries from many addresses slow everyone's tries down, but people already signed in are not affected.
 - S6.3 When a paid call would take spending past the daily or total limit, it is refused before it is made, even when several people tap at the same moment.
-- S6.4 When paid calls are paused or the credits are gone, known items keep working as before. For anything else, the app says so and lets the person type a name to search the database. A name that is not found is queued once for an agent to add, with a daily limit for each phone and for everyone together.
+- S6.4 When paid calls are paused or the credits are gone, an item with a near twin shows up to three choices instead of one answer. All other known items still get one answer when the phone is sure enough. For anything else, the app says so and lets the person type a name to search the database. A name that is not found is queued once for an agent to add, with a daily limit for each phone and for everyone together.
 - S6.5 When someone reads corrections, typed names or spending, they need direct access to the database. The site has no admin page.
 
 ## Accuracy
@@ -114,6 +114,7 @@ Cozy, cute and sleek, and clearly made with care. The camera screen is as calm a
 | Corrections | The lead | 90 days after checking | Automatically |
 | Spending record: time, service, cost | The lead | 1 year | Automatically |
 | Password attempts: address and count | The lead | 1 day | Automatically |
+| The answer of a paid lookup, encrypted, so asking again does not pay twice | Only the phone that asked | 1 day | Automatically |
 | Photos people take or choose in the app | Nobody. We never store them, on the server or in logs | - | - |
 | Test photos | The owner and the lead, only on the owner's Mac, in a folder git ignores | Until the owner says | By the owner |
 
