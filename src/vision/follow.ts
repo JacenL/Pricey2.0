@@ -7,6 +7,7 @@ export const GAP = 3;
 /** More things than this in one picture are not followed, and this many tracks are asked how the whole picture moved. So a crowded picture costs no more time than a full one. */
 const FOLLOWED = 64;
 const ASKED = 8;
+const area = (box: Box) => box.w * box.h;
 const NONE: Point = { x: 0, y: 0 };
 
 function overlapGrown(a: Box, b: Box): number {
@@ -33,6 +34,8 @@ type Track = {
   /** Not when it is only known from a tap: it gets a box once a look is sure enough of it. */
   boxed: boolean;
   picked: boolean;
+  /** Whether a clear person already stood in the same place when this thing was seen. */
+  withPerson: boolean;
 };
 
 const moved = (box: Box, by: Point, times = 1): Box => ({ ...box, x: box.x + by.x * times, y: box.y + by.y * times });
@@ -66,6 +69,8 @@ export function startFollowing() {
   let latest: { thing: Seen; track?: Track }[] = [];
   /** Tracks made by `idOf` before `follow` has seen the same picture, kept out of `tracks` so they cannot change its match. */
   let fresh: { thing: Seen; track: Track }[] = [];
+  /** Tracks already given to a tapped thing since the last look, so another tap that is not the same place cannot reuse one. */
+  let usedByTap: { thing: Seen; track: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
   function fitPair(track: Track, seen: Seen, shift: Point = NONE): { score: number; share: number } {
@@ -170,8 +175,8 @@ export function startFollowing() {
     return { matched, value };
   }
 
-  function add({ kind, sure, box }: Seen, boxed: boolean): Track {
-    const track = { id: next++, kind, sure, last: box, shown: box, pace: { x: 0, y: 0 }, missed: 0, boxed, picked: false };
+  function add({ kind, sure, box }: Seen, boxed: boolean, withPerson = false): Track {
+    const track = { id: next++, kind, sure, last: box, shown: box, pace: { x: 0, y: 0 }, missed: 0, boxed, picked: false, withPerson };
     tracks.push(track);
     return track;
   }
@@ -199,28 +204,34 @@ export function startFollowing() {
     follow(seen: Seen[]): Thing[] {
       const things = followed(seen);
       const never = seen.filter((one) => !isThing(one));
+      const people = never.filter((other) => other.kind === PERSON && isClear(other));
+      const hasPerson = (box: Box) => people.some((other) => cover(other.box, box) >= 0.65);
       const matched = match(things, true);
-      for (const [thing, track] of matched) take(track, thing);
+      for (const [thing, track] of matched) {
+        take(track, thing);
+        track.withPerson = hasPerson(thing.box);
+      }
       const found = new Set(matched.values());
       tracks = tracks.filter((track) => {
         if (found.has(track)) return true;
         track.missed += 1;
         track.shown = moved(track.shown, track.pace);
-        // It turned out to be a person, an animal or a paper: the box goes at once, except what a person holds.
-        const held = (other: Seen) => other.kind === PERSON && canBeHeld(track.kind);
+        // It turned out to be a person, an animal or a paper: the box goes at once, except what a clearly larger person holds (or one seen in their hand).
+        const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (track.withPerson || area(other.box) > area(box) * 1.5);
         const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
-          (isNever(other.kind) && isClear(other) && !held(other) && cover(other.box, box) >= 0.65);
+          (isNever(other.kind) && isClear(other) && !held(other, box) && cover(other.box, box) >= 0.65);
         return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
       });
       // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
       const tapped = fresh.map(({ track }) => track);
       fresh = [];
+      usedByTap = [];
       for (const [thing, track] of matchBest(things.filter((one) => !matched.has(one)), tapped)) {
         take(track, thing);
         matched.set(thing, track);
       }
       tracks.push(...tapped);
-      latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true) : undefined) }));
+      latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true, hasPerson(thing.box)) : undefined) }));
       // Whatever has a box already keeps it, unless something is clearly surer.
       const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : 0);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
@@ -243,9 +254,13 @@ export function startFollowing() {
       const seenBefore = samest(fresh)?.track;
       if (seenBefore) return seenBefore.id;
       const taken = new Set(matched.values());
+      for (const used of usedByTap) if (!samePlace(used.thing, tapped)) taken.add(used.track);
       const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one);
-      if (track) return track.id;
-      const made: Track = { id: next++, kind: one.kind, sure: one.sure, last: one.box, shown: one.box, pace: { x: 0, y: 0 }, missed: 0, boxed: false, picked: false };
+      if (track) {
+        usedByTap.push({ thing: one, track });
+        return track.id;
+      }
+      const made: Track = { id: next++, kind: one.kind, sure: one.sure, last: one.box, shown: one.box, pace: { x: 0, y: 0 }, missed: 0, boxed: false, picked: false, withPerson: false };
       fresh.push({ thing: one, track: made });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
       if (place) place.track ??= made;
@@ -256,6 +271,7 @@ export function startFollowing() {
       tracks = [];
       latest = [];
       fresh = [];
+      usedByTap = [];
     },
   };
 }

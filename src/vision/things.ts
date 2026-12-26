@@ -211,8 +211,9 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
     // Seeing only one of them now settles nothing. Something clearly smaller on top of them does.
     if (!found || isNever(found.kind)) return found ? "nothing" : "closer";
     const top = inWhole(found);
+    const smaller = tied.every((one) => area(top.box) * ALIKE < area(one.box));
     const again = pick([...tied, top], at);
-    return !unclear.length && !cut(found, look) && wins(found) && again.best === top && !again.tied.length ? top : "closer";
+    return smaller && !unclear.length && !cut(found, look) && wins(found) && again.best === top && !again.tied.length ? top : "closer";
   }
   if (hit?.kind === PERSON) {
     // Only something they clearly hold or wear.
@@ -226,10 +227,10 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   if (hit) {
     // Something small on or in front of something big. When we cannot tell what, the big thing is not sent without asking.
     const unsure = { ...hit, doubt: true };
-    if (!found) return hint ? unsure : hit;
-    if (!isNever(found.kind) && !isBig(found.kind) && !cut(found, look) && wins(found)) return inWhole(found);
+    if (found && !isNever(found.kind) && !isBig(found.kind) && !cut(found, look) && wins(found)) return inWhole(found);
     // The closer look shows a person, an animal or a paper there, and nothing they hold.
     if (never) return "nothing";
+    if (!found) return hint ? unsure : hit;
     return isBig(found.kind) ? hit : unsure;
   }
   if (found) return isNever(found.kind) ? "nothing" : cut(found, look) ? "closer" : wins(found) ? inWhole(found) : "nothing";
