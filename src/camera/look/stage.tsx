@@ -79,9 +79,11 @@ export function Stage({ screen, state, stage, video, still }: Props) {
     const { things, picture: size } = screen.live;
     const now = screen.state();
     const picture = layFor(now, size, { width: root.clientWidth, height: root.clientHeight });
-    // The keyboard and VoiceOver press a box without a place on it.
-    const button = event.detail === 0 && (event.target as Element).closest<HTMLElement>("[data-thing]");
-    const pressed: Thing | undefined = button ? things.find(({ id }) => String(id) === button.dataset.thing) : undefined;
+    // The keyboard presses a box without a place on it, and VoiceOver exactly in its middle. Both mean this box, whatever lies on it.
+    const button = (event.target as Element).closest<HTMLElement>("[data-thing]");
+    const { left = 0, top = 0, width = 0, height = 0 } = button?.getBoundingClientRect() ?? {};
+    const middle = Math.hypot(event.clientX - left - width / 2, event.clientY - top - height / 2) < 1;
+    const pressed: Thing | undefined = button && (event.detail === 0 || middle) ? things.find(({ id }) => String(id) === button.dataset.thing) : undefined;
     if (pressed) {
       const { box } = pressed;
       return screen.send({ type: "tap", at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, thing: pressed });

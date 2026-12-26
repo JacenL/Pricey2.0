@@ -22,7 +22,8 @@ const sample = {
 const script = (scene: Scene) => `
   let scene = ${JSON.stringify(scene)};
   let changed = () => {};
-  new BroadcastChannel("${BUS}").onmessage = ({ data }) => { scene = { ...scene, ...data }; changed(); };
+  const bus = new BroadcastChannel("${BUS}");
+  bus.onmessage = ({ data }) => { scene = { ...scene, ...data }; changed(); bus.postMessage("heard"); };
   const holds = (box, at) => at.x >= box.x && at.x <= box.x + box.w && at.y >= box.y && at.y <= box.y + box.h;
   self.onmessage = async ({ data: { id, job, frame, at } }) => {
     const say = (result, give = []) => self.postMessage({ id, result }, give);
@@ -51,5 +52,16 @@ export async function replaceModels(page: Page, scene: Scene) {
     used += 1;
     return route.fulfill({ contentType: "text/javascript", body: script(scene) });
   });
-  return { used: () => used, change: (next: Partial<Scene>) => page.evaluate(([bus, data]) => new BroadcastChannel(bus as string).postMessage(data), [BUS, next] as const) };
+  return {
+    used: () => used,
+    /** Waits until the worker has heard it, so that the next tap meets the new scene. */
+    change: (next: Partial<Scene>) => page.evaluate(([name, data]) => new Promise<void>((heard) => {
+      const bus = new BroadcastChannel(name as string);
+      bus.onmessage = () => {
+        bus.close();
+        heard();
+      };
+      bus.postMessage(data);
+    }), [BUS, next] as const),
+  };
 }

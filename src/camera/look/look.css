@@ -68,8 +68,8 @@
   flex-direction: column;
   padding: calc(var(--edge) + env(safe-area-inset-top)) calc(var(--edge) + env(safe-area-inset-right)) calc(var(--edge) + env(safe-area-inset-bottom)) calc(var(--edge) + env(safe-area-inset-left));
 }
-.page > div { width: 100%; max-width: 32rem; margin: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
-/* On a tall phone the buttons stay near the thumb */
+/* At the bottom, so that the buttons are near the thumb. Long text scrolls. */
+.page > div { width: 100%; max-width: 32rem; margin: auto auto 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
 .page .actions { margin-top: 0.75rem; }
 .sheet, .strip { max-width: 34rem; margin-inline: auto; }
 .sheet > div, .strip > div {
@@ -78,7 +78,8 @@
 .sheet { animation: rise 200ms cubic-bezier(0.2, 0, 0, 1); }
 .sheet > div { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 @keyframes rise { from { transform: translateY(1.5rem); } }
-.strip[data-empty="true"] { visibility: hidden; }
+/* Not hidden: VoiceOver would miss the first words in it */
+.strip[data-empty="true"] { background: none; pointer-events: none; }
 .strip > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: var(--finger); }
 .strip [role="status"] { font-weight: 600; }
 /* Most answers come sooner than this, and a flash of words would only disturb */

@@ -188,7 +188,7 @@ for (const viewport of [{ width: 402, height: 874 }, { width: 360, height: 640 }
       await expect(page.locator("[data-outline]")).toHaveCount(2);
       await tapBox(page, "Headphones");
       await expect(page.getByRole("heading", { name: "Acme Quiet 5" })).toBeVisible();
-      await expect(page.getByText("$399")).toBeVisible();
+      await expect(page.locator(".amount")).toHaveText("$399");
       await expect(still(page)).toBeVisible();
       await page.getByRole("button", { name: "Back to the photo" }).click();
       await expect(page.locator("[data-outline]")).toHaveCount(2);
@@ -260,7 +260,7 @@ for (const viewport of [{ width: 402, height: 874 }, { width: 360, height: 640 }
       await expect(page.getByText("$")).toHaveCount(0);
       await page.getByRole("button", { name: "Acme Clack 61" }).click();
       await expect(page.getByRole("heading", { name: "Acme Clack 61" })).toBeVisible();
-      await expect(page.getByText("$89")).toBeVisible();
+      await expect(page.locator(".amount")).toHaveText("$89");
     });
 
     test("S3.5 'None of these', and an item nobody knows, ask for another angle", async ({ page, open, sent }) => {
@@ -317,7 +317,7 @@ for (const viewport of [{ width: 402, height: 874 }, { width: 360, height: 640 }
       await expect(still(page)).toBeVisible();
       await page.unroute("**/api/match");
       await page.getByRole("button", { name: "Try again" }).click();
-      await expect(page.getByText("$399")).toBeVisible();
+      await expect(page.locator(".amount")).toHaveText("$399");
     });
 
     test("S4.1 a tap on the price shows both prices with their dates, sources and credit", async ({ page, open }) => {
