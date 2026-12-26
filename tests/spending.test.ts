@@ -22,7 +22,7 @@ const ask = (change: Partial<Parameters<typeof paidCall<string>>[1]> = {}) =>
 const spent = async () => (await db.query<{ total: number; today: number }>("select spent_total::int as total, spent_today::int as today from budget"))[0]!;
 const yesterday = async () => {
   await db.query("update budget set day = day - 1");
-  await db.query("update spending set started_at = started_at - interval '1 day'");
+  await db.query("update spending set day = day - 1, started_at = started_at - interval '1 day'");
   await db.query("update paid_requests set asked_at = asked_at - interval '1 day'");
 };
 
@@ -79,12 +79,44 @@ describe("the spending limit (S6.3)", () => {
     expect(await spent()).toEqual({ total: 50, today: 40 });
   });
 
+  it("gives nothing back to today for a call that was reserved just before midnight and written down just after", async () => {
+    await limits(100, 10_000);
+    run.mockImplementationOnce(async () => {
+      await db.query("update budget set day = day - 1");
+      await db.query("update spending set day = day - 1"); // started_at is already today
+      expect((await ask({ most: 100, run: async () => ({ answer: "New day", cost: 100 }) })).state).toBe("finished");
+      return { answer: "Late", cost: 0 };
+    });
+    await ask();
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    expect((await ask()).state).toBe("paused");
+  });
+
+  it("does not count yesterday's calls of a request that is tried again today", async () => {
+    await limits(1_000, 10_000, 2);
+    const request = randomUUID();
+    run.mockRejectedValueOnce(new NotCharged("refused"));
+    expect((await ask({ request })).state).toBe("failed");
+    await yesterday();
+    expect([(await ask({ request })).state, (await ask()).state, (await ask()).state]).toEqual(["finished", "finished", "phone limit"]);
+  });
+
   it("limits the calls of one phone in a day, whatever they cost", async () => {
     await limits(1_000, 10_000, 2);
     expect([(await ask()).state, (await ask()).state, (await ask()).state]).toEqual(["finished", "finished", "phone limit"]);
     expect((await ask({ session: randomUUID() })).state).toBe("finished");
     await yesterday();
     expect((await ask()).state).toBe("finished");
+  });
+
+  it.each([0, -1, NaN, Infinity, 301])("refuses a time limit of %s seconds before anything is reserved", async (seconds) => {
+    await expect(ask({ seconds })).rejects.toThrow("time limit");
+    expect(run).not.toHaveBeenCalled();
+    expect(await spent()).toEqual({ total: 0, today: 0 });
+  });
+
+  it.each([1.001, 0.0301, 2.3])("makes the call with a time limit of %s seconds", async (seconds) => {
+    expect((await ask({ seconds })).state).toBe("finished");
   });
 
   it.each([0, -1, 1.5, NaN, Infinity])("refuses a highest cost of %s", async (most) => {
@@ -110,6 +142,70 @@ describe("asking again (S3.8)", () => {
     });
     expect((await ask({ request })).state).toBe("finished");
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  /** A database that loses what `lose` picks, before it arrives or on the way back. */
+  const losing = (lose: (text: string) => "before" | "after" | false): Db => ({
+    query: (async (text: string, params?: unknown[]) => {
+      const lost = lose(text);
+      if (lost === "before") throw new Error("gone");
+      const rows = await db.query(text, params);
+      if (lost) throw new Error("gone");
+      return rows;
+    }) as Db["query"],
+  });
+  const over = () => db.query("update paid_requests set busy_until = clock_timestamp() - interval '1 second'");
+
+  it("never pays again for a call whose end could not be written down", async () => {
+    const request = randomUUID();
+    const tap = { session: phone, request, service: "closer look" as const, model: "made-up", most: 100, seconds: 5, run };
+    expect(await paidCall(losing((text) => text.includes("finish_paid_call") && "before"), tap)).toEqual({ state: "finished", answer: "Acme One" });
+    expect(await ask({ request })).toEqual({ state: "busy" });
+    await over();
+    expect(await ask({ request })).toEqual({ state: "lost" });
+    expect(run).toHaveBeenCalledOnce();
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+  });
+
+  it("tries to write down the end again, also when only the reply was lost", async () => {
+    for (const when of ["before", "after"] as const) {
+      const request = randomUUID();
+      let first = true;
+      const flaky = losing((text) => { const lost = first && text.includes("finish_paid_call"); if (lost) first = false; return lost && when; });
+      await paidCall(flaky, { session: phone, request, service: "closer look", model: "made-up", most: 100, seconds: 5, run });
+      expect(await ask({ request })).toEqual({ state: "finished", answer: "Acme One" });
+    }
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(await spent()).toEqual({ total: 80, today: 80 });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it.each([["nothing", undefined], ["a number too large to write down", 1n]])("never pays again for an answer that could not be saved (%s)", async (_, answer) => {
+    const request = randomUUID();
+    run.mockResolvedValue({ answer: answer as unknown as string, cost: 40 });
+    await ask({ request });
+    expect(await ask({ request })).toEqual({ state: "lost" });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("makes one call for one tap, also when the first reservation arrives very late", async () => {
+    const request = randomUUID();
+    let arrive = () => {};
+    const late = new Promise<void>((resolve) => { arrive = resolve; });
+    let held = false;
+    const slow: Db = { query: (async (text: string, params?: unknown[]) => {
+      const rows = await db.query(text, params);
+      if (text.includes("begin_paid_call")) { held = true; await late; }
+      return rows;
+    }) as Db["query"] };
+    const first = paidCall(slow, { session: phone, request, service: "closer look", model: "made-up", most: 100, seconds: 1, run });
+    await vi.waitFor(() => expect(held).toBe(true));
+    await over();
+    expect(await ask({ request })).toEqual({ state: "lost" });
+    arrive();
+    expect((await first).state).toBe("finished");
+    expect(run).toHaveBeenCalledOnce();
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "Acme One" });
   });
 
   it("never gives an answer to another phone, another request or another service", async () => {
@@ -158,6 +254,21 @@ describe("when a call goes wrong", () => {
     await db.query("select finish_paid_call(id, 25) from spending");
     expect(await spent()).toEqual({ total: 25, today: 25 });
     await expect(db.query("select finish_paid_call(id, 0) from spending")).rejects.toThrow("already known");
+  });
+
+  it("does not let the lead's later cost turn a failed call into a lost one, or the other way round", async () => {
+    const request = randomUUID();
+    run.mockRejectedValueOnce(new Error("connection lost"));
+    await ask({ request });
+    await db.query("select finish_paid_call(id, 25) from spending");
+    expect((await ask({ request })).state).toBe("finished");
+  });
+
+  it("counts a call in full when the service answers with something unreadable", async () => {
+    run.mockResolvedValueOnce(undefined as unknown as { answer: string; cost: number });
+    const request = randomUUID();
+    expect((await ask({ request })).state).toBe("failed");
+    expect(await spent()).toEqual({ total: 100, today: 100 });
   });
 
   it("counts a cost above the reservation in full, and an unreadable cost as the reservation", async () => {
