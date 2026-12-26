@@ -17,25 +17,45 @@ $$;
 create table password_tries (
   id bigint generated always as identity primary key,
   address text not null,
-  tried_at timestamptz not null default clock_timestamp()
+  tried_at timestamptz not null default clock_timestamp(),
+  wrong boolean not null default false
 );
 create index on password_tries (address, tried_at);
 create index on password_tries (tried_at);
 
--- Counts the try before the password is checked, so many guesses at once cannot slip past the limit.
--- The tenth wrong try within 15 minutes blocks the address for the next 15 minutes.
+-- Reserves a try before the password is checked, so many guesses at once cannot slip past the limit.
+-- Only wrong tries count toward the 10-in-15-minute block.
+-- When wrong tries plus tries still being compared reach 10, nothing is started and must_wait is true.
+-- Removes tries older than one day, and tries from this address still "being compared" after 40 seconds.
 create function public.begin_password_try(from_address text)
-returns table (try_id bigint, password_hash text, version uuid, blocked_seconds integer, tries_everywhere integer)
+returns table (try_id bigint, password_hash text, version uuid, blocked_seconds integer, tries_everywhere integer, must_wait boolean)
 language plpgsql as $$
 declare
   blocked_until timestamptz;
+  active_tries integer;
 begin
+  must_wait := false;
+  delete from password_tries
+  where id in (
+    select p.id from password_tries p
+    where p.tried_at < clock_timestamp() - interval '1 day'
+    for update skip locked
+  );
+
   perform pg_advisory_xact_lock(hashtextextended('password try from ' || from_address, 0));
+
+  delete from password_tries
+  where id in (
+    select p.id from password_tries p
+    where p.address = from_address and not p.wrong and p.tried_at <= clock_timestamp() - interval '40 seconds'
+    for update skip locked
+  );
+
   select max(t.tried_at) + interval '15 minutes' into blocked_until
   from (
     select p.tried_at, lag(p.tried_at, 9) over (order by p.tried_at, p.id) as ninth_before
     from password_tries p
-    where p.address = from_address and p.tried_at > clock_timestamp() - interval '30 minutes'
+    where p.address = from_address and p.wrong and p.tried_at > clock_timestamp() - interval '30 minutes'
   ) t
   where t.tried_at - t.ninth_before < interval '15 minutes';
 
@@ -46,9 +66,54 @@ begin
   end if;
 
   select d.password_hash, d.version into begin_password_try.password_hash, begin_password_try.version from door d;
-  if found then -- without a password there is nothing to try
-    insert into password_tries (address) values (from_address) returning id into try_id;
-    select count(*) into tries_everywhere from password_tries p where p.tried_at > clock_timestamp() - interval '15 minutes';
+  if not found then -- without a password there is nothing to try
+    return next;
+    return;
   end if;
+
+  select count(*) into active_tries
+  from password_tries p
+  where p.address = from_address
+    and (
+      (p.wrong and p.tried_at > clock_timestamp() - interval '15 minutes')
+      or (not p.wrong and p.tried_at > clock_timestamp() - interval '40 seconds')
+    );
+
+  if active_tries >= 10 then
+    must_wait := true;
+    return next;
+    return;
+  end if;
+
+  insert into password_tries (address) values (from_address) returning id into try_id;
+  select count(*) into tries_everywhere from password_tries p where p.tried_at > clock_timestamp() - interval '15 minutes';
   return next;
+end $$;
+
+-- Finishes a reserved try: marks it wrong, or removes it. Returns true only if it was still waiting.
+create function public.finish_password_try(p_try_id bigint, was_wrong boolean) returns boolean
+language plpgsql as $$
+declare
+  finished integer;
+begin
+  if was_wrong then
+    update password_tries set wrong = true where id = p_try_id and not wrong;
+  else
+    delete from password_tries where id = p_try_id and not wrong;
+  end if;
+  get diagnostics finished = row_count;
+  return finished = 1;
+end $$;
+
+-- Checks whether a session's key version is still current, and clears tries older than one day.
+create function public.check_session(session_version uuid) returns boolean
+language plpgsql as $$
+begin
+  delete from password_tries
+  where id in (
+    select p.id from password_tries p
+    where p.tried_at < clock_timestamp() - interval '1 day'
+    for update skip locked
+  );
+  return exists (select 1 from door where version = session_version);
 end $$;

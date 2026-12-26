@@ -45,7 +45,13 @@ const wrong = async (address: string, times: number) => {
   for (let i = 0; i < times; i++) expect((await tryPassword(db, address, "wrong", none)).result).toBe("wrong");
 };
 /** Fast tries: the slow password check is tested once, not a hundred times. */
-const begin = async (address: string) => (await db.query<{ blocked: number | null }>("select blocked_seconds as blocked from begin_password_try($1)", [address]))[0]!.blocked;
+const start = async (address: string) => (await db.query<{ try_id: string | null; blocked: number | null; must_wait: boolean }>("select try_id::text, blocked_seconds as blocked, must_wait from begin_password_try($1)", [address]))[0]!;
+const finish = async (id: string, isWrong: boolean) => (await db.query<{ finished: boolean }>("select finish_password_try($1, $2) as finished", [id, isWrong]))[0]!.finished;
+const begin = async (address: string) => {
+  const row = await start(address);
+  if (row.try_id) await finish(row.try_id, true);
+  return row.blocked;
+};
 
 describe("passwords", () => {
   it("keeps only a slow hash that is different each time", async () => {
@@ -102,10 +108,87 @@ describe("tries (S6.2)", () => {
     }
   });
 
-  it("lets exactly ten of forty tries at the same moment through", async () => {
-    const answers = await Promise.all(Array.from({ length: 40 }, () => begin("a")));
-    expect(answers.filter((blocked) => blocked === null)).toHaveLength(10);
+  it("lets ten of forty tries at the same moment start, makes thirty wait, and blocks once those ten are wrong", async () => {
+    const answers = await Promise.all(Array.from({ length: 40 }, () => start("a")));
+    const started = answers.filter((row) => row.try_id !== null);
+    expect(started).toHaveLength(10);
+    expect(answers.filter((row) => row.must_wait)).toHaveLength(30);
     expect(await tries()).toBe(10);
+    for (const row of started) expect(await finish(row.try_id!, true)).toBe(true);
+    const later = await Promise.all(Array.from({ length: 30 }, () => start("a")));
+    expect(later.every((row) => row.blocked !== null && row.blocked > 0 && row.try_id === null)).toBe(true);
+  });
+
+  it("does not block when nine wrong tries are followed by two right passwords at once", async () => {
+    for (let i = 0; i < 9; i++) expect(await begin("a")).toBeNull();
+    const first = await start("a");
+    expect(first.try_id).not.toBeNull();
+    expect(first.blocked).toBeNull();
+    // While the first right password is still being compared, the second must wait instead of being blocked.
+    const waits: number[] = [];
+    let released = false;
+    const second = tryPassword(db, "a", password, async (ms) => {
+      waits.push(ms);
+      if (!released) {
+        released = true;
+        expect(await finish(first.try_id!, false)).toBe(true);
+      }
+    });
+    expect(await second).toEqual({ result: "ok", version: await version() });
+    expect(waits).toEqual([250, 0]);
+  });
+
+  it("lets two right passwords in at the same moment after nine wrong tries", async () => {
+    await wrong("a", 9);
+    const answers = await Promise.all([tryPassword(db, "a", password), tryPassword(db, "a", password)]);
+    expect(answers).toEqual(Array(2).fill({ result: "ok", version: await version() }));
+    expect(await tries()).toBe(9);
+  });
+
+  it("waits 0.25, 0.5, 1 and 2 seconds when ten tries are already running, then throws without blocking", async () => {
+    for (let i = 0; i < 10; i++) expect((await start("a")).try_id).not.toBeNull();
+    const waits: number[] = [];
+    await expect(tryPassword(db, "a", password, async (ms) => void waits.push(ms))).rejects.toThrow();
+    expect(waits).toEqual([250, 500, 1_000, 2_000]);
+    // A leftover try older than 40 seconds is removed, so a right password gets in after that.
+    await db.query("update password_tries set tried_at = clock_timestamp() - interval '41 seconds' where id = (select min(id) from password_tries)");
+    expect(await tryPassword(db, "a", password, none)).toEqual({ result: "ok", version: await version() });
+  });
+
+  it("tells nothing if finish_password_try fails or returns false, and does not block after a failed delete", async () => {
+    for (let i = 0; i < 9; i++) expect(await begin("a")).toBeNull();
+    const failingDb: Db = {
+      query: async <Row>(text: string, params: unknown[] = []) => {
+        if (text.includes("finish_password_try")) throw new Error("database vanished");
+        return db.query<Row>(text, params);
+      },
+    };
+    await expect(tryPassword(failingDb, "a", password, none)).rejects.toThrow("database vanished");
+    // The unfinished try is cleared after 40 seconds and never counted as wrong.
+    await db.query("update password_tries set tried_at = clock_timestamp() - interval '41 seconds' where not wrong");
+    expect(await tryPassword(db, "a", password, none)).toEqual({ result: "ok", version: await version() });
+    // If finish_password_try returns false, tryPassword throws instead of revealing right or wrong.
+    const vanishedDb: Db = {
+      query: async <Row>(text: string, params: unknown[] = []) => {
+        if (text.includes("finish_password_try")) return [{ finished: false }] as Row[];
+        return db.query<Row>(text, params);
+      },
+    };
+    await expect(tryPassword(vanishedDb, "a", password, none)).rejects.toThrow();
+    await expect(tryPassword(vanishedDb, "a", "wrong", none)).rejects.toThrow();
+  });
+
+  it("deletes tries older than one day on begin_password_try and on session check", async () => {
+    await begin("old-a");
+    await age(24 * 60 + 1);
+    expect(await tries()).toBe(1);
+    await begin("fresh-a");
+    expect(await tries()).toBe(1);
+    await age(24 * 60 + 1);
+    expect(await tries()).toBe(1);
+    const cookie = await cookieFor(await version());
+    expect((await proxy(ask("/", cookie))).headers.get("x-middleware-next")).toBe("1");
+    expect(await tries()).toBe(0);
   });
 
   it("slows everyone's tries down when many addresses guess", async () => {
@@ -182,6 +265,29 @@ describe("the door (S6.1)", () => {
     vi.stubEnv("SESSION_KEY", "k".repeat(43));
     expect(log.mock.calls.map((call) => call.join(" "))).toEqual([expect.stringContaining("DATABASE_URL is missing"), ...Array(2).fill(expect.stringContaining("SESSION_KEY is missing"))]);
     log.mockRestore();
+  });
+
+  it("lets phone check, models and runtime through only on preview copies, without key or database", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const previewPaths = ["/phone-check", "/models/a.onnx", "/models/sub/b.bin", "/runtime/ort.wasm"];
+    const closedPaths = ["/", "/api/health", "/phone-check/extra", "/models", "/models-x", "/runtime", "/runtime-x"];
+    const previousEnv = process.env.VERCEL_ENV;
+    try {
+      vi.stubEnv("VERCEL_ENV", "preview");
+      vi.stubEnv("SESSION_KEY", "");
+      state.db = undefined;
+      for (const path of previewPaths) expect(opened(await proxy(ask(path)))).toBe(true);
+      for (const path of closedPaths) expect((await proxy(ask(path))).status).toBe(503);
+      // Everywhere else nothing changes.
+      vi.stubEnv("VERCEL_ENV", "production");
+      vi.stubEnv("SESSION_KEY", "k".repeat(43));
+      state.db = db;
+      for (const path of previewPaths) expect((await proxy(ask(path))).headers.get("location")).toBe(`${site}/password`);
+    } finally {
+      vi.stubEnv("VERCEL_ENV", previousEnv ?? "");
+      vi.stubEnv("SESSION_KEY", "k".repeat(43));
+      log.mockRestore();
+    }
   });
 });
 
