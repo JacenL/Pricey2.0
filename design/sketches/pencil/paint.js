@@ -4,7 +4,7 @@
 (() => {
   "use strict";
 
-  const { even, noise, clamp } = window.Hand;
+  const { noise, clamp } = window.Hand;
   const LENS = 1500; // how far the eye is from the paper
   const CURL_X = 0.72, CURL_Y = 0.694; // the way a corner curls
 
@@ -421,22 +421,35 @@
   function grain() {
     const size = 512;
     const data = new Uint8Array(size * size * 4);
-    const lattice = (cells, seed) => {
+    // Five layers of soft noise. How far each column and row is between two places of a layer is worked out once,
+    // and a layer is laid in one loop: a function for each of the 262,144 pixels made 12 MB of loose numbers.
+    const layer = (cells, seed, share) => {
       const grid = new Float32Array(cells * cells);
       for (let i = 0; i < grid.length; i++) grid[i] = window.Hand.hash(i, seed);
-      return (x, y) => {
-        const gx = (x / size) * cells, gy = (y / size) * cells;
-        const ix = Math.floor(gx), iy = Math.floor(gy);
-        let fx = gx - ix, fy = gy - iy;
-        fx = fx * fx * (3 - 2 * fx);
-        fy = fy * fy * (3 - 2 * fy);
-        const x1 = (ix + 1) % cells, y1 = (iy + 1) % cells;
-        const a = grid[iy * cells + ix], b = grid[iy * cells + x1], c = grid[y1 * cells + ix], d = grid[y1 * cells + x1];
-        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-      };
+      const near = new Uint16Array(size), far = new Uint16Array(size), part = new Float64Array(size);
+      for (let i = 0; i < size; i++) {
+        const g = (i / size) * cells;
+        const f = g - Math.floor(g);
+        near[i] = Math.floor(g);
+        far[i] = (near[i] + 1) % cells;
+        part[i] = f * f * (3 - 2 * f);
+      }
+      for (let y = 0, i = 0; y < size; y++) {
+        const up = near[y] * cells, low = far[y] * cells, fy = part[y];
+        for (let x = 0; x < size; x++, i++) {
+          const a = grid[up + near[x]], b = grid[up + far[x]], c = grid[low + near[x]], d = grid[low + far[x]], fx = part[x];
+          sum[i] += share * (a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy);
+        }
+      }
     };
-    const fine = lattice(256, 3), middle = lattice(128, 8), broad = lattice(48, 12);
-    const slow = lattice(14, 21), slower = lattice(37, 22);
+    const sum = new Float64Array(size * size);
+    const pile = (to, ...layers) => {
+      sum.fill(0.5);
+      for (const [cells, seed, share] of layers) layer(cells, seed, share);
+      for (let i = 0; i < sum.length; i++) data[i * 4 + to] = clamp(sum[i], 0, 1) * 255;
+    };
+    pile(0, [256, 3, 0.30], [128, 8, 0.28], [48, 12, 0.16]);
+    pile(1, [14, 21, 0.42], [37, 22, 0.24]);
 
     // Fibres: short bent hairs, pale and dark, drawn nine times so they run over the seam.
     const hair = document.createElement("canvas");
@@ -464,14 +477,9 @@
     }
     const hairs = h.getImageData(0, 0, size, size).data;
     hair.width = hair.height = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const i = (y * size + x) * 4;
-        data[i] = clamp(0.5 + 0.30 * fine(x, y) + 0.28 * middle(x, y) + 0.16 * broad(x, y), 0, 1) * 255;
-        data[i + 1] = clamp(0.5 + 0.42 * slow(x, y) + 0.24 * slower(x, y), 0, 1) * 255;
-        data[i + 2] = hairs[i];
-        data[i + 3] = 255;
-      }
+    for (let i = 0; i < data.length; i += 4) {
+      data[i + 2] = hairs[i];
+      data[i + 3] = 255;
     }
     return { data, size };
   }
@@ -539,6 +547,20 @@
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 
+    // Everything that is laid out goes on one bench of plain numbers, and from there to the graphics chip. The bench is
+    // kept and grows when it has to. Lists of points made anew for every line were most of the 100 MB a start took.
+    const bench = { at: new Float32Array(12 * 4096), order: new Uint16Array(6 * 4096), x: new Float64Array(1024), y: new Float64Array(1024), way: new Float64Array(1024), used: 0, count: 0 };
+    function larger(old, need) {
+      if (need <= old.length) return old;
+      const next = new old.constructor(Math.max(need, old.length * 2));
+      next.set(old);
+      return next;
+    }
+    function room(numbers, places) {
+      bench.at = larger(bench.at, numbers);
+      bench.order = larger(bench.order, places);
+    }
+
     function mesh(layout, vertices, indices, usage = gl.STATIC_DRAW) {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -583,66 +605,149 @@
     const roughSheet = sheet(14, 18);
     const plain = sheet(1, 1);
 
+    /** The two triangles between one pair of points and the next. */
+    function strap(order, o, a) {
+      order[o] = a;
+      order[o + 1] = a + 1;
+      order[o + 2] = a + 2;
+      order[o + 3] = a + 1;
+      order[o + 4] = a + 3;
+      order[o + 5] = a + 2;
+    }
+
     // ---- lines
+    /** The line in equal steps, on the bench, and how many points that is. The same sums as in Hand.even. */
+    function spread(points, step) {
+      const last = points.length - 1;
+      let long = 0;
+      for (let i = 1; i <= last; i++) {
+        const dx = points[i][0] - points[i - 1][0], dy = points[i][1] - points[i - 1][1];
+        long += Math.sqrt(dx * dx + dy * dy);
+      }
+      const count = Math.max(1, Math.round(long / step));
+      const each = long / count;
+      bench.x = larger(bench.x, count + 1);
+      bench.y = larger(bench.y, count + 1);
+      const { x, y } = bench;
+      x[0] = points[0][0];
+      y[0] = points[0][1];
+      let n = 1, left = each;
+      for (let i = 1; i <= last && n < count; i++) {
+        let x0 = points[i - 1][0], y0 = points[i - 1][1];
+        const x1 = points[i][0], y1 = points[i][1];
+        let d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        while (d >= left && n < count) {
+          const k = left / d;
+          x0 += (x1 - x0) * k;
+          y0 += (y1 - y0) * k;
+          x[n] = x0;
+          y[n++] = y0;
+          d -= left;
+          left = each;
+        }
+        left -= d;
+      }
+      x[n] = points[last][0];
+      y[n++] = points[last][1];
+      return n;
+    }
+    /** A hand is never quite steady. */
+    function shake(v, n, step, slow, seed, wobble) {
+      for (let i = 0; i < n; i++) v[i] += noise((i * step) / slow, seed) * wobble;
+    }
+    /** How long the line is, and how far along it each point is. */
+    function measureUp(x, y, n) {
+      bench.way = larger(bench.way, n);
+      const { way } = bench;
+      way[0] = 0;
+      for (let i = 1; i < n; i++) {
+        const dx = x[i] - x[i - 1], dy = y[i] - y[i - 1];
+        way[i] = way[i - 1] + Math.sqrt(dx * dx + dy * dy);
+      }
+      return way[n - 1];
+    }
+    /** The left and right edge of the line at one point: where it is and which way is out. */
+    function pair(at, o, x, y, i, n, tip) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+      const dx = x[b] - x[a], dy = y[b] - y[a];
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      at[o] = at[o + 12] = x[i] + (dx / d) * tip;
+      at[o + 1] = at[o + 13] = y[i] + (dy / d) * tip;
+      at[o + 2] = at[o + 14] = -dy / d;
+      at[o + 3] = at[o + 15] = dx / d;
+      at[o + 5] = -1;
+      at[o + 17] = 1;
+    }
     /** Lines to numbers. A line is { points, w, press, t0, t1, tone, seed, wobble }. */
     function layLines(lines) {
-      const data = [], index = [];
+      bench.used = bench.count = 0;
       for (const line of lines) {
         const w = line.w, seed = line.seed || 1;
         const step = clamp(w * 0.34, 1.6, 3.6);
-        let p = even(line.points, step);
+        const n = spread(line.points, step);
+        const { x, y } = bench;
         const wobble = line.wobble === undefined ? 0.5 : line.wobble;
         const slow = 26 * (line.calm || 1);
-        if (wobble) p = p.map(([x, y], i) => [x + noise((i * step) / slow, seed) * wobble, y + noise((i * step) / slow, seed + 40) * wobble]);
-        const long = Math.max(0.01, window.Hand.lengthOf(p));
+        if (wobble) {
+          shake(x, n, step, slow, seed, wobble);
+          shake(y, n, step, slow, seed + 40, wobble);
+        }
+        const long = Math.max(0.01, measureUp(x, y, n));
         const cap = w / 2 + 1;
-        const n = p.length;
         const t0 = line.t0 === undefined ? -1 : line.t0;
         const t1 = line.t1 === undefined ? t0 : line.t1;
         const press = line.press === undefined ? 0.9 : line.press;
         const tone = line.tone || 0;
-        const base = data.length / 12;
-        let s = 0;
-        const add = (x, y, nx, ny, along, t) => {
-          for (const v of [-1, 1]) data.push(x, y, nx, ny, along, v, long, w, t, seed, press, tone);
-        };
-        for (let i = 0; i < n; i++) {
-          const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)];
-          const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-          const tx = (b[0] - a[0]) / d, ty = (b[1] - a[1]) / d;
-          if (i) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-          const t = t0 + (t1 - t0) * (s / long);
-          if (i === 0) add(p[0][0] - tx * cap, p[0][1] - ty * cap, -ty, tx, -cap, t0);
-          add(p[i][0], p[i][1], -ty, tx, s, t);
-          if (i === n - 1) add(p[i][0] + tx * cap, p[i][1] + ty * cap, -ty, tx, long + cap, t1);
+        const first = bench.used / 12;
+        room(bench.used + (n + 2) * 24, bench.count + (n + 1) * 6);
+        const { at, order } = bench;
+        // One more pair before the beginning and one after the end, for the round tips.
+        for (let row = 0; row < n + 2; row++) {
+          const i = Math.min(n - 1, Math.max(0, row - 1));
+          const o = bench.used + row * 24;
+          const tip = row === 0 ? -cap : row === n + 1 ? cap : 0;
+          pair(at, o, x, y, i, n, tip);
+          const far = bench.way[i];
+          const along = tip < 0 ? tip : tip ? long + tip : far;
+          const t = tip < 0 ? t0 : tip ? t1 : t0 + (t1 - t0) * (far / long);
+          for (let e = o; e < o + 24; e += 12) {
+            at[e + 4] = along;
+            at[e + 6] = long;
+            at[e + 7] = w;
+            at[e + 8] = t;
+            at[e + 9] = seed;
+            at[e + 10] = press;
+            at[e + 11] = tone;
+          }
+          if (row) strap(order, bench.count + (row - 1) * 6, first + (row - 1) * 2);
         }
-        const rows = data.length / 12 / 2 - base / 2;
-        for (let i = 0; i < rows - 1; i++) {
-          const a = base + i * 2;
-          index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-        }
+        bench.used += (n + 2) * 24;
+        bench.count += (n + 1) * 6;
       }
-      return { data: new Float32Array(data), index: new Uint16Array(index) };
     }
     const LINE = [4, 4, 4];
     function lines(list) {
-      const laid = layLines(list);
-      return mesh(LINE, laid.data, laid.index);
+      layLines(list);
+      const m = mesh(LINE, null, null);
+      refill(m, gl.STATIC_DRAW);
+      return m;
     }
     const changing = mesh(LINE, null, null, gl.DYNAMIC_DRAW);
     /** Lines that are different in every frame, such as the face. */
     function quickLines(list) {
-      const laid = layLines(list);
-      refill(changing, laid.data, laid.index);
+      layLines(list);
+      refill(changing);
       return changing;
     }
-    function refill(m, data, index) {
+    /** What is on the bench goes to the chip. */
+    function refill(m, usage = gl.DYNAMIC_DRAW) {
       gl.bindVertexArray(m.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.index);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.DYNAMIC_DRAW);
-      m.count = index.length;
+      m.count = bench.count;
+      if (!m.count) return; // A length of nothing would mean all of it.
+      gl.bufferData(gl.ARRAY_BUFFER, bench.at, usage, 0, bench.used);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, bench.order, usage, 0, bench.count);
     }
 
     // ---- words
@@ -708,19 +813,33 @@
     function twine(points, w, theme, { shadow = 0.34, drop = [w * 0.5, w * 1.2], start = 0 } = {}) {
       const n = points.length;
       if (n < 2) return;
-      const data = new Float32Array(n * 14);
-      const index = new Uint16Array((n - 1) * 6);
+      room(n * 14, (n - 1) * 6);
+      const { at, order } = bench;
       let s = start;
       for (let i = 0; i < n; i++) {
         const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)];
-        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        if (i) s += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-        for (let k = 0; k < 2; k++) {
-          data.set([points[i][0], points[i][1], -(b[1] - a[1]) / d, (b[0] - a[0]) / d, s, k ? 1 : -1, w], (i * 2 + k) * 7);
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const x = points[i][0], y = points[i][1];
+        if (i) {
+          const ex = x - points[i - 1][0], ey = y - points[i - 1][1];
+          s += Math.sqrt(ex * ex + ey * ey);
         }
-        if (i) index.set([i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2], (i - 1) * 6);
+        for (let k = 0; k < 2; k++) {
+          const o = (i * 2 + k) * 7;
+          at[o] = x;
+          at[o + 1] = y;
+          at[o + 2] = -dy / d;
+          at[o + 3] = dx / d;
+          at[o + 4] = s;
+          at[o + 5] = k ? 1 : -1;
+          at[o + 6] = w;
+        }
+        if (i) strap(order, (i - 1) * 6, i * 2 - 2);
       }
-      refill(rope, data, index);
+      bench.used = n * 14;
+      bench.count = (n - 1) * 6;
+      refill(rope);
       if (shadow) {
         load("twine", { uDrop: drop, uGrow: 2.6, uSoft: 1, uAlpha: shadow, uDeep: theme.markShade });
         draw(rope);
@@ -761,10 +880,20 @@
       gl.colorMask(false, false, false, false);
       shapes.forEach(({ points, flat }, k) => {
         // Turning one bit over for every triangle of a fan leaves it set inside, whatever the shape.
-        const data = new Float32Array(points.flat());
-        const index = new Uint16Array((points.length - 2) * 3);
-        for (let i = 1; i < points.length - 1; i++) index.set([0, i, i + 1], (i - 1) * 3);
-        refill(cut, data, index);
+        const n = points.length;
+        room(n * 2, (n - 2) * 3);
+        for (let i = 0; i < n; i++) {
+          bench.at[i * 2] = points[i][0];
+          bench.at[i * 2 + 1] = points[i][1];
+        }
+        for (let i = 1, o = 0; i < n - 1; i++) {
+          bench.order[o++] = 0;
+          bench.order[o++] = i;
+          bench.order[o++] = i + 1;
+        }
+        bench.used = n * 2;
+        bench.count = (n - 2) * 3;
+        refill(cut);
         gl.stencilMask(1 << k);
         gl.stencilFunc(gl.ALWAYS, 0, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);

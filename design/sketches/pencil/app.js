@@ -243,14 +243,14 @@
   const strip = new Strip();
   const minis = Object.keys(Themes.all).map((name) => {
     const t = new Tag({ heavy: 0.16 });
-    t.size = spring(0.165, 14, 0.7);
-    return { name, tag: t, x: spring(900, 7.5, 0.95), ink: null, badge: null, high: false };
+    Object.assign(t.size, spring(0.165, 14, 0.7));
+    return { name, tag: t, x: spring(900, 7.5, 0.95), ink: null, badge: null, high: false, hook: { line: null, x: 0 } };
   });
   // Sideways the colour tags hang from the upper edge while the big tag shows the details: below there is no room.
   const rail = {
     at: (x) => [x, 0],
     carry(x, p, distance) {
-      const d = Math.hypot(p.x - x, p.y) || 1e-6;
+      const d = Math.sqrt((p.x - x) * (p.x - x) + p.y * p.y) || 1e-6;
       if (d <= distance) return;
       p.x = x + ((p.x - x) * distance) / d;
       p.y *= distance / d;
@@ -261,7 +261,7 @@
   const tagX = spring(340, 11, 0.76); // where on the line the tag hangs
   let tied = { kind: "top" }; // what the tag hangs from: the top, the line, or a point of the photo
   let longTo = 60;
-  let stub = { on: true, tear: spring(0, 24, 0.7), side: 1 };
+  const stub = { on: true, tear: spring(0, 24, 0.7), side: 1 };
   const face = { x: spring(0, 24, 0.85), y: spring(48, 24, 0.85), k: spring(1, 24, 0.85) };
   const eyes = { x: spring(0, 15, 0.8), y: spring(0, 15, 0.8), wide: spring(0, 14, 0.7), smile: spring(0.4, 12, 0.7), round: spring(0, 15, 0.8), blink: 2.2 };
   const rub = { at: null }; // when the wall is rubbed away
@@ -640,12 +640,21 @@
     wallArt.push({ name, x, y, size, small, toy, worn, i, mesh: paint.lines(lines), at: from, gone: null, dx: spring(0, 7, 0.16), dy: spring(0, 19, 0.2), turn: spring(0, name === "key" ? 8 : 15, name === "key" ? 0.13 : 0.16) });
   }
 
+  /** How many points of a line are near a place on the screen. */
+  function crossings(points, f, x, y, near) {
+    let n = 0;
+    for (let i = 0; i < points.length; i++) {
+      const dx = points[i][0] * f[0] + f[1] - x, dy = points[i][1] * f[0] + f[2] - y;
+      if (dx * dx + dy * dy < near) n += 1;
+    }
+    return n;
+  }
+
   /** On the first visit the wall also has the outlines of the things. A drawing looks for a place beside them. */
   function clear(x, y, size, stray) {
     if (!stray || moment !== "first") return [x, y];
     const f = flat();
-    const lines = [];
-    for (const o of outlines.values()) for (const p of o.points) lines.push(onScreen(p, f));
+    const lines = [...outlines.values()];
     const right = view.wide && y < view.line ? view.hang - TAG.size[0] * spot("first").s - 4 : view.W;
     let best = [x, y], least = Infinity;
     for (let dx = -2; dx <= 2; dx++) {
@@ -653,7 +662,13 @@
         const a = x + (dx * stray) / 2, b = y + (dy * stray) / 2;
         if (a < view.left + size * 0.5 + 4 || a > right - size * 0.5 - 4 || b < size * 0.5 + 5) continue;
         const others = wallArt.reduce((sum, q) => sum + Math.max(0, (q.size + size) * 0.52 - Math.hypot(q.x - a, q.y - b)), 0);
-        const hits = lines.filter((p) => Math.hypot(p[0] - a, p[1] - b) < size * 0.6).length + others * 1.5 + (Math.abs(dx) + Math.abs(dy)) * 0.3;
+        const near = (size * 0.6) ** 2;
+        let hits = others * 1.5 + (Math.abs(dx) + Math.abs(dy)) * 0.3;
+        for (let i = 0; i < lines.length; i++) {
+          const [l, u, r, d] = lines[i].box;
+          const gx = Math.max(l * f[0] + f[1] - a, 0, a - r * f[0] - f[1]), gy = Math.max(u * f[0] + f[2] - b, 0, b - d * f[0] - f[2]);
+          if (gx * gx + gy * gy < near) hits += crossings(lines[i].points, f, a, b, near); // The others are too far away.
+        }
         if (hits < least) [best, least] = [[a, b], hits];
       }
     }
@@ -783,7 +798,13 @@
     amused = now + 1.3;
   }
   function moveToys(dt) {
-    for (const a of wallArt) if (a.toy) for (const s of [a.dx, a.dy, a.turn]) pull(s, dt);
+    for (let i = 0; i < wallArt.length; i++) {
+      const a = wallArt[i];
+      if (!a.toy) continue;
+      pull(a.dx, dt);
+      pull(a.dy, dt);
+      pull(a.turn, dt);
+    }
     if (!rider || moment !== "first" || calm.matches) return;
     const slope = Math.sin(tag.roll());
     if (Math.abs(slope) < 0.035 && Math.abs(rider.go) < 5) {
@@ -1129,9 +1150,8 @@
   function move(dt) {
     leant += (leaning - leant) * Math.min(1, dt * 9);
     const wasX = cam.x.v * cam.k.v;
-    for (const s of [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, pencil.near, pencil.lean, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear]) pull(s, dt);
-    for (const o of outlines.values()) pull(o.wide, dt);
-    pull(print, dt);
+    for (let i = 0; i < SPRINGS.length; i++) pull(SPRINGS[i], dt);
+    for (let i = 0; i < Things.length; i++) pull(outlines.get(Things[i].id).wide, dt);
     moveToys(dt);
     const looking = moment === "look" && !calm.matches;
     if (looking) {
@@ -1148,9 +1168,9 @@
     line.move(dt, g);
     tag.move(dt, tied.kind === "line" ? g : leant);
     if (strip.on) strip.move(dt, line, g);
-    for (const m of minis) {
-      pull(m.x, dt);
-      if (shown(m)) m.tag.move(dt, g);
+    for (let i = 0; i < minis.length; i++) {
+      pull(minis[i].x, dt);
+      if (shown(minis[i])) minis[i].tag.move(dt, g);
     }
     // The string is pulled in as the tag comes near, and never pushes it.
     if (tag.long > longTo || tag.guide) {
@@ -1158,11 +1178,15 @@
       const far = Math.hypot(tag.hole.x - ax, tag.hole.y - ay) - tag.loop;
       tag.long = tag.guide ? Math.max(longTo, far + 2) : Math.max(longTo, tag.long - dt * 900);
     } else tag.long += Math.min(longTo - tag.long, dt * 900);
+    for (let i = 0; i < minis.length; i++) {
+      minis[i].hook.line = lineOf(minis[i]);
+      minis[i].hook.x = minis[i].x.v;
+    }
     for (let i = 0; i < 9; i++) {
       line.tie();
       tag.tie(holding);
       if (strip.on) strip.tie(line);
-      for (const m of minis) if (shown(m)) m.tag.tie({ line: lineOf(m), x: m.x.v });
+      for (let k = 0; k < minis.length; k++) if (shown(minis[k])) minis[k].tag.tie(minis[k].hook);
     }
   }
   const shown = (m) => m.x.v < view.W + 40;
@@ -1248,6 +1272,8 @@
   // -------------------------------------------------------------- the pencil
 
   const pencil = { x: 460, y: 700, near: spring(0, 17, 1), lean: spring(0.9, 14, 0.5), tip: [300, 600], busy: false };
+  // Everything that moves on its own. Its next place is worked out 240 times a second, so this list is made once.
+  const SPRINGS = [cam.x, cam.y, cam.k, veil, glass.r, glass.x, glass.y, tagX, face.x, face.y, face.k, pencil.near, pencil.lean, eyes.x, eyes.y, eyes.wide, eyes.smile, eyes.round, stub.tear, print];
   function guidePencil() {
     const side = facing() > 0 ? 1 : -1;
     const ink = top(side > 0 ? front : back);
@@ -1316,10 +1342,12 @@
   function smooth(p, parts = 7) {
     const out = [];
     for (let i = 0; i < p.length - 1; i++) {
-      const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]];
+      const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
       for (let j = 0; j < parts; j++) {
         const t = j / parts;
-        out.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3)));
+        // How much of each of the four points there is at this place.
+        const ka = 0.5 * (-t + 2 * t * t - t * t * t), kb = 0.5 * (2 - 5 * t * t + 3 * t * t * t), kc = 0.5 * (t + 4 * t * t - 3 * t * t * t), kd = 0.5 * (t * t * t - t * t);
+        out.push([a[0] * ka + b[0] * kb + c[0] * kc + d[0] * kd, a[1] * ka + b[1] * kb + c[1] * kc + d[1] * kd]);
       }
     }
     out.push(p[p.length - 1]);
@@ -1349,6 +1377,8 @@
     paint.ink(pose, 1, colors, { lines: paint.quickLines(drawnFace(where, mine)) }, { worn: 0.35 });
   }
 
+  const ROUND = Array.from({ length: 60 }, (_, i) => [Math.cos(i * 0.1047), Math.sin(i * 0.1047)]);
+
   function draw() {
     const colors = theme();
     const f = flat();
@@ -1375,7 +1405,7 @@
     const r = glass.r.v;
     if (veil.v > 0.005 && chosen) {
       const shapes = [{ points: chosen.points, flat: f }];
-      if (r > 2) shapes.push({ points: ring(0, 0, 2, 2).slice(0, 60).map((_, i) => [Math.cos(i * 0.1047) * r, Math.sin(i * 0.1047) * r]), flat: [1, glass.x.v, glass.y.v] });
+      if (r > 2) shapes.push({ points: ROUND, flat: [r, glass.x.v, glass.y.v] });
       // Overlapping shapes would cancel out, so each has a bit of its own.
       paint.veil(colors, veil.v, shapes);
     }

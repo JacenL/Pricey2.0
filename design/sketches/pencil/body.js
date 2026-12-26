@@ -26,7 +26,7 @@
   /** Keeps two points at a distance. A slack one may be nearer. */
   function hold(a, b, distance, slack) {
     const dx = b.x - a.x, dy = b.y - a.y;
-    const d = Math.hypot(dx, dy) || 1e-6;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
     if (slack && d <= distance) return;
     const share = (d - distance) / d / (a.w + b.w);
     a.x += dx * share * a.w;
@@ -57,21 +57,26 @@
     }
     /** The two nodes around a place, and how far it is between them. */
     near(x) {
-      const n = this.nodes.length - 1;
-      const at = clamp(((x - this.left) / (this.right - this.left)) * n, 0, n - 0.001);
-      const i = Math.floor(at);
+      const at = this.along(x), i = Math.floor(at);
       return [this.nodes[i], this.nodes[i + 1], at - i];
     }
+    /** A place on the line, counted in nodes. */
+    along(x) {
+      const n = this.nodes.length - 1;
+      return clamp(((x - this.left) / (this.right - this.left)) * n, 0, n - 0.001);
+    }
     at(x) {
-      const [a, b, k] = this.near(x);
+      const at = this.along(x), i = Math.floor(at), k = at - i;
+      const a = this.nodes[i], b = this.nodes[i + 1];
       return [mix(a.x, b.x, k), mix(a.y, b.y, k)];
     }
     /** Something hangs from the line at x: it holds on, and pulls the line down. */
     carry(x, p, distance, heavy) {
-      const [a, b, k] = this.near(x);
+      const at = this.along(x), i = Math.floor(at), k = at - i;
+      const a = this.nodes[i], b = this.nodes[i + 1];
       const ax = mix(a.x, b.x, k), ay = mix(a.y, b.y, k);
       const dx = p.x - ax, dy = p.y - ay;
-      const d = Math.hypot(dx, dy) || 1e-6;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
       if (d <= distance) return;
       const off = (d - distance) / d;
       const give = heavy;
@@ -83,7 +88,7 @@
       b.y += dy * off * give * k * b.w;
     }
     move(dt, lean) {
-      for (const p of this.nodes) if (p.w) drift(p, dt, lean * GRAVITY * 0.4, GRAVITY * 0.4, 3.2);
+      for (let i = 0; i < this.nodes.length; i++) if (this.nodes[i].w) drift(this.nodes[i], dt, lean * GRAVITY * 0.4, GRAVITY * 0.4, 3.2);
     }
     tie() {
       const n = this.nodes;
@@ -121,6 +126,7 @@
       this.twist = spring(0, 12, 0.2);
       this.curl = spring(0, 10, 0.34);
       this.flutter = spring(0, 9, 0.8);
+      this.springs = [this.size, this.yaw, this.pitch, this.along, this.across, this.twist, this.curl, this.flutter];
       this.curlLong = 60;
       this.half = 150;
       this.lowEdge = low;
@@ -174,9 +180,10 @@
     move(dt, lean) {
       const h = this.hole, l = this.low;
       const wasX = h.x - h.px, wasY = h.y - h.py;
-      for (const p of this.rope) drift(p, dt, lean * GRAVITY, GRAVITY, 5);
+      for (let i = 0; i < this.rope.length; i++) drift(this.rope[i], dt, lean * GRAVITY, GRAVITY, 5);
       // Paper is light: the faster it goes, the more the air holds it.
-      const fast = Math.hypot(l.x - l.px, l.y - l.py) / dt;
+      const goX = l.x - l.px, goY = l.y - l.py;
+      const fast = Math.sqrt(goX * goX + goY * goY) / dt;
       const air = 1.7 + Math.min(5, fast * 0.0035);
       drift(h, dt, lean * GRAVITY, GRAVITY, air);
       drift(l, dt, lean * GRAVITY, GRAVITY, air);
@@ -214,7 +221,7 @@
       this.twist.to = clamp(spin * 0.000085, -0.0005, 0.0005);
       this.flutter.to = Math.min(8, Math.max(0, fast - 60) * 0.011);
       this.phase += dt * (3 + fast * 0.022);
-      for (const s of [this.size, this.yaw, this.pitch, this.along, this.across, this.twist, this.curl, this.flutter]) pull(s, dt);
+      for (let i = 0; i < this.springs.length; i++) pull(this.springs[i], dt);
     }
 
     /** The finger has hold of one point of the sheet. */
@@ -295,6 +302,7 @@
       this.pitch = spring(0, 11, 0.2);
       this.along = spring(0, 15, 0.2);
       this.x = spring(120, 12, 0.72); // its middle, along the line
+      this.springs = [this.size, this.yaw, this.pitch, this.along, this.x];
       this.free = false;
       this.on = false;
       this.fallen = 0;
@@ -316,8 +324,10 @@
       this.fallen = 0;
     }
     move(dt, line, lean) {
-      for (const p of [this.a, this.b]) drift(p, dt, lean * GRAVITY, GRAVITY * (this.free ? 0.75 : 1), 1.6);
-      for (const s of [this.size, this.yaw, this.pitch, this.along, this.x]) pull(s, dt);
+      const down = GRAVITY * (this.free ? 0.75 : 1);
+      drift(this.a, dt, lean * GRAVITY, down, 1.6);
+      drift(this.b, dt, lean * GRAVITY, down, 1.6);
+      for (let i = 0; i < this.springs.length; i++) pull(this.springs[i], dt);
       this.along.to = clamp(-this.pitch.go * 0.0009, -0.004, 0.004);
       this.pitch.to = this.push;
       if (this.free) {

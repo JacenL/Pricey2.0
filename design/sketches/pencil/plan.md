@@ -144,12 +144,38 @@ A page with four copies grew to 2.3 GB and the owner's browser stopped it. What 
 A round is a tap, the details, another colour, a turn and back, and "Keep looking". The screen itself is 37.9 of every number: two pictures, and one for depth and stencil. Over 30 seconds of waiting, in seven moments, upright and sideways, nothing was made and nothing grew.
 
 **What was wrong**
-1. **The photo was far larger than it was shown.** It was laid out 2600 points wide and then made smaller. A browser that paints such a layer at its laid-out size needs 162 MB for it on a phone and 72 MB on this Mac, and the closer look has a second one. The four copies made only about 60 MB of textures, buffers and canvases together and then stood still, so this is the likely cause of the 2.3 GB. It is not proven: a page cannot see what the browser takes for itself.
+1. **The photo was far larger than it was shown.** It was laid out 2600 points wide and then made smaller. A browser that paints such a layer at its laid-out size needs 162 MB for it on a phone and 72 MB on this Mac, and the closer look has a second one. The four copies made only about 60 MB of textures, buffers and canvases together and then stood still, so this was taken for the likely cause of the 2.3 GB. The lead then found that the script takes a large part: see below.
 2. **Pages written ahead of a tap were forgotten, not deleted.** This was there before T-023. Sideways more things are in view, so it was worse.
 3. **Every page of words left a canvas behind** until the browser collected it.
 4. Smaller: a circle for every missed tap was kept, and each resize made the screen anew even when nothing had changed.
 
 **Now** the photo is laid out so that one pixel of the file is one pixel of the screen, and the second one only exists during the closer look. Whatever is made for a page, a wall or a drawing is deleted with it, canvases are emptied as soon as they are used, and a page that closes gives everything back at once.
+
+### The script's own memory
+The lead saw about 300 MB more in `performance.memory` for every load, in the look before T-023 as well. The script holds only 2 to 3 MB of that. The rest was rubbish: small things made and thrown away at once, which stay until the browser cleans up. In a browser with much open that can take long, and four pages at once add up.
+
+What the script makes, in MB, counted by the profiler of the same engine (V8, in Node, on a stand-in page) and checked against its clean-up log:
+
+| Until the first second is over | Before T-023 | After round 2 | Now |
+| --- | --- | --- | --- |
+| The plain address, 402 by 874 | 77 | 118 | 37 |
+| The plain address, 874 by 402 | 79 | 123 | 37 |
+| `details@3,kraft`, 402 by 874 | 154 | 205 | 51 |
+| `look@1.5,snow`, 402 by 874 | 110 | 156 | 41 |
+| `first@5,snow`, 667 by 375 | 107 | 154 | 32 |
+| `details,kraft`, 667 by 375 | 159 | 189 | 55 |
+
+In the browser at three pixels per point, weighed after a clean-up: the script held 1.7 MB after the start and 2.3 after five rounds, and now 2.1 and 2.3, sideways 2.0 and 3.3. The first full picture came after 75 to 92 ms (five starts) and now after 66 to 101, in the middle 79 and 70. `details@3` went from 123 to 96.
+
+An address with `@` makes most, because it works out up to ten seconds of movement in one go. The 300 MB could not be seen in the browser tab used here: there the browser cleaned up at once, and a load added 3 to 25 MB before and after.
+
+**What made it**
+1. The paper grain called five small functions for each of its 262,144 pixels. It is now laid layer by layer, and comes out the same to the last number.
+2. Finding a clear place for each drawing on the wall went through every point of every outline 25 times and made a list each time. Now outlines that are far away are skipped, and points are only counted.
+3. Every line became several lists of points, one after another. Now all lines are laid out on one bench of plain numbers that is kept.
+4. The string, the line and the tags move in 240 steps a second, and each step made lists and pairs. Now it makes almost none.
+
+The drawing is the same: all the numbers sent to the graphics chip were compared with those of round 2 in eight cases, upright and sideways. The only one that differs is the circle that cuts the magnifier out of the dark, which is now sent as a circle and a size.
 
 To check again, add `memory` to the address: `index.html#memory`, or `index.html#price@3,coal,memory`.
 

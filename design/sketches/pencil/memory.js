@@ -1,6 +1,6 @@
 // A counter for memory, off unless the address asks for it: index.html#memory
 // It counts what the page gives to the graphics chip and every canvas it makes: how much there is now, and how much there ever was.
-// What the browser takes for itself cannot be seen from in here.
+// It also shows the memory of the script, which other pages of the same address may share. What the browser takes for itself cannot be seen from in here.
 (() => {
   "use strict";
 
@@ -48,8 +48,8 @@
   wrap("bindTexture", (_, [, texture]) => bound.set(unit, texture));
   // An index buffer belongs to the vertex array, but here one is always bound just before it is filled.
   wrap("bindBuffer", (_, [target, buffer]) => bound.set(target, buffer));
-  wrap("bufferData", (_, [target, data]) => {
-    if (bound.get(target)) resize("buffers", bound.get(target), typeof data === "number" ? data : data.byteLength);
+  wrap("bufferData", (_, [target, data, , , length]) => {
+    if (bound.get(target)) resize("buffers", bound.get(target), typeof data === "number" ? data : length ? length * data.BYTES_PER_ELEMENT : data.byteLength);
   });
   wrap("texImage2D", function (_, args) {
     const from = args[args.length - 1];
@@ -99,7 +99,15 @@
     const paper = document.getElementById("paper");
     const screen = paper ? paper.width * paper.height * 12 : 0;
     const all = screen + kinds.textures.bytes + kinds.buffers.bytes + k.bytes;
-    return { ...JSON.parse(JSON.stringify(kinds)), pictures: pictures(), screen, all };
+    return { ...JSON.parse(JSON.stringify(kinds)), pictures: pictures(), script: script(), screen, all };
+  }
+
+  /** What the script itself holds, with the rubbish that was not cleaned up yet. Only some browsers tell, so 0 means not known. */
+  let mostScript = 0;
+  function script() {
+    const used = performance.memory ? performance.memory.usedJSHeapSize : 0;
+    mostScript = Math.max(mostScript, used);
+    return { used, most: mostScript };
   }
 
   const MB = (bytes) => (bytes / 1e6).toFixed(1);
@@ -115,6 +123,7 @@
         `all ${MB(m.all)} MB, the screen ${MB(m.screen)}`,
         ...["textures", "buffers", "canvases"].map((kind) => `${kind} ${m[kind].live}, ${MB(m[kind].bytes)} MB, at most ${MB(m[kind].most)}. Made ${m[kind].made}, gone ${m[kind].gone}`),
         `photo ${MB(m.pictures.file)} MB, as ${m.pictures.live} layers ${MB(m.pictures.layers)}`,
+        m.script.used ? `script ${MB(m.script.used)} MB, at most ${MB(m.script.most)}` : "script: this browser does not tell",
         `written in all ${MB(m.buffers.madeBytes + m.textures.madeBytes)} MB`,
       ].join("\n");
     }, 1000);
