@@ -34,5 +34,5 @@ So reading every fingerprint is fine for version 1 (S5.1). Look at an index befo
 ## Rules
 - The phone names the model files that made its numbers. Anything but the current ones is refused (S5.6).
 - The server never logs or saves the numbers.
-- A new name for a look deletes its name fingerprint, so the look is not known until it is made again.
+- A name fingerprint never changes, like every fact in 0005. A look with another name is a new look with a new one.
 - Only checked versions and checked prices are sent. A version without a price is sent without one (S3.6).

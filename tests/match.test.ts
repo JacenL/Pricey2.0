@@ -109,12 +109,10 @@ describe("match (S3.1)", () => {
     expect(names(await match(db, version, tap))).toEqual(["Two"]);
   });
 
-  it("forgets a renamed look until its name has a new fingerprint", async () => {
+  it("never keeps a name fingerprint for another name (S5.6)", async () => {
     await addLook("One", [0.95]);
-    await db.query("update looks set checked_at = now(), model = 'One'");
-    expect(names(await match(db, version, tap))).toBe("One");
-    await db.query("update looks set model = 'Two'");
-    expect(await match(db, version, tap)).toEqual({ answer: "unsure", choices: [] });
+    await expect(db.query("update looks set model = 'Two'")).rejects.toThrow("cannot be replaced");
+    await expect(db.query("update name_fingerprints_models_1 set words = 'Two'")).rejects.toThrow("cannot be replaced");
   });
 
   it("says unsure for an empty database, and nothing at all to an old session", async () => {

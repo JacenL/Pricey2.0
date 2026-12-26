@@ -293,29 +293,68 @@ it("does not let another picture take over a fingerprint (S5.6)", async () => {
 });
 
 describe("a check covers exactly what was checked", () => {
-  const checks = async () => (await db.query("select l.checked_at is not null as look, l.twins_checked_at is not null as twins, v.checked_at is not null as version, p.checked_at is not null as price from looks l join versions v on v.look_id = l.id join prices p on p.version_id = v.id"))[0];
-  const all = { look: true, twins: true, version: true, price: true };
+  let look: number;
   beforeEach(async () => {
-    const look = await addLook("Acme", "One");
+    look = await addKnown("One");
+    await db.query("insert into outside_twins (look_id, name, source_url) values ($1, 'Acme Two', $2)", [look, link]);
+    await addLook("Acme", "Three");
+    await db.query("insert into look_twins (look_id, twin_id) select min(id), max(id) from looks");
+  });
+
+  const facts = {
+    looks: ["category = 'car'", "maker = 'Other'", "model = 'Two'", "created_at = now() - interval '1 day'"],
+    versions: ["details = '{\"storage\": \"1 TB\"}'", "details = '{}'::jsonb || '{\"a\": \"b\"}'"],
+    prices: ["condition = 'new', basis = 'retail'", "low_cents = low_cents - 1", "high_cents = high_cents + 1", "evidence_count = 6", "source_url = 'https://example.org/other'", "source_name = 'Other'", "source_credit = 'Other'", "more_source_urls = array['https://example.org/']", "priced_on = priced_on - 1"],
+    look_twins: ["twin_id = twin_id + 1"],
+    outside_twins: ["name = 'Acme Four'", "source_url = 'https://example.org/other'"],
+    reference_pictures: ["sha256 = repeat('f', 64)", "width = 1", "height = 1"],
+    fingerprints_models_1: ["numbers = -1 * numbers"],
+  };
+  it.each(Object.entries(facts).flatMap(([table, changes]) => changes.map((change) => [table, change])))("refuses: update %s set %s", async (table, change) => {
+    const checkToo = ["looks", "versions", "prices"].includes(table!) ? ", checked_at = clock_timestamp()" : "";
+    const sql = change!.startsWith("numbers") ? "update fingerprints_models_1 set numbers = (select ('[' || string_agg((-x)::text, ',') || ']')::vector from unnest(numbers::real[]) x)" : `update ${table} set ${change}`;
+    await expect(db.query(sql)).rejects.toThrow("cannot be replaced");
+    if (checkToo) await expect(db.query(sql + checkToo)).rejects.toThrow("cannot be replaced");
+  });
+
+  it("allows a new check, and an update that changes nothing", async () => {
+    await db.query("update looks set model = model, checked_at = now(), twins_checked_at = now()");
+    await db.query("update versions set details = details, checked_at = null");
+    await db.query("update prices set high_cents = high_cents, checked_at = now()");
+    expect(await known()).toEqual({});
+  });
+
+  it("takes a new price only as a new row, which nobody has checked yet", async () => {
+    const version = (await db.query<{ id: number }>("select id from versions"))[0]!.id;
+    await db.query("delete from prices");
+    await addPrice(version, { high_cents: 15_000, checked_at: null });
+    expect(await known()).toEqual({});
+  });
+
+  it("asks for a new look for twins after a recorded twin goes", async () => {
     await db.query("update looks set twins_checked_at = now()");
-    await addPrice(await addVersion(look, { edition: "Pro" }));
-    expect(await checks()).toEqual(all);
+    await db.query("delete from look_twins");
+    expect(await db.query("select id from looks where twins_checked_at is not null")).toEqual([]);
+    expect(await known()).toEqual({ One: "present" });
+    await db.query("update looks set twins_checked_at = now()");
+    await db.query("delete from outside_twins");
+    expect(await known()).toEqual({ One: "unknown" });
+    await db.query("update looks set twins_checked_at = now()");
+    expect(await known()).toEqual({ One: "none" });
   });
 
-  it.each([
-    ["looks set model = 'Two'", { look: false, twins: false }], ["looks set maker = 'Other'", { look: false, twins: false }], ["versions set details = '{}'", { version: false }],
-    ["prices set high_cents = high_cents + 1", { price: false }], ["prices set source_url = 'https://example.org/other'", { price: false }], ["prices set priced_on = priced_on - 1", { price: false }],
-  ])("loses it after: update %s", async (change, lost) => {
-    await db.query(`update ${change}`);
-    expect(await checks()).toEqual({ ...all, ...lost });
+  it("still deletes a look together with everything that hangs on it", async () => {
+    await db.query("delete from look_twins");
+    await db.query("delete from looks where id = $1", [look]);
+    expect(await db.query("select (select count(*) from outside_twins)::int + (select count(*) from versions)::int + (select count(*) from prices)::int + (select count(*) from fingerprints_models_1)::int as n")).toEqual([{ n: 0 }]);
   });
+});
 
-  it("keeps it when nothing changed, and takes a new one in the same step", async () => {
-    await db.query("update looks set model = model");
-    await db.query("update prices set high_cents = high_cents + 1, checked_at = clock_timestamp()");
-    await db.query("update looks set model = 'Two', checked_at = clock_timestamp(), twins_checked_at = clock_timestamp()");
-    expect(await checks()).toEqual(all);
-  });
+it("reads a name with and without brackets the same way", async () => {
+  for (const start of ["Model O", "Model O-", "Model 3", "Model 3-", "WH-", "M4-"]) for (const end of ["2023", "2", "Wireless", "V2", "Pro", "1000XM5"]) {
+    const names = [`${start} ${end}`, `${start} (${end})`, `${start}, ${end}`, `${start}: ${end}`];
+    expect(await db.query("select count(distinct name_key(n))::int as keys from unnest($1::text[]) n", [names]), names[1]).toEqual([{ keys: 1 }]);
+  }
 });
 
 it("moves nothing to another owner", async () => {
