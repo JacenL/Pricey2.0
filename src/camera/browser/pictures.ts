@@ -10,6 +10,7 @@ export async function readPhoto(file: Blob): Promise<ImageBitmap> {
     const image = new Image();
     image.src = url;
     await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error("a picture without a size");
     const by = Math.min(1, LONGEST / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * by));
@@ -17,9 +18,11 @@ export async function readPhoto(file: Blob): Promise<ImageBitmap> {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("no canvas here");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const picture = await createImageBitmap(canvas);
-    empty(canvas);
-    return picture;
+    try {
+      return await createImageBitmap(canvas);
+    } finally {
+      empty(canvas);
+    }
   } finally {
     URL.revokeObjectURL(url);
   }

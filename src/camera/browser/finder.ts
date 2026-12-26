@@ -43,14 +43,19 @@ export function openFinder(tell: (is: Reasons) => void, progress: (share: number
         if (mine === turn) tell(mayWorkLater(error instanceof Error ? error.message : String(error)) ? "unreached" : "cannot");
       }
     },
-    /** Does something with the models, once they are there. One bad answer is only an error. Several in a row, and they are lost. */
-    async use<T>(job: (vision: Vision) => Promise<T>): Promise<T> {
+    /**
+     * Does something with the models, once they are there. One bad answer is only an error. Several in a row, and they are lost.
+     * What nobody wants any more is not done, and says nothing about the models: its picture may be gone.
+     */
+    async use<T>(job: (vision: Vision) => Promise<T>, wanted: () => boolean): Promise<T> {
       const mine = vision ?? await new Promise<Vision>((go) => waiting.push(go));
+      if (!wanted()) throw new Error("not wanted any more");
       try {
         const answer = await job(mine);
         failures = 0;
         return answer;
       } catch (error) {
+        if (!wanted()) throw error;
         failures += 1;
         if (mine === vision && failures >= ENOUGH) {
           stop();

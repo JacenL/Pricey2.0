@@ -26,7 +26,7 @@ export function inView(things: Thing[], picture: Box, screen: Size): Thing[] {
   return things.filter(({ box }) => {
     const { x, y, w, h } = onScreen(box, picture);
     const seen = Math.max(0, Math.min(x + w, screen.width) - Math.max(x, 0)) * Math.max(0, Math.min(y + h, screen.height) - Math.max(y, 0));
-    return seen >= (w * h) / 3;
+    return seen > 0 && seen >= (w * h) / 3;
   });
 }
 

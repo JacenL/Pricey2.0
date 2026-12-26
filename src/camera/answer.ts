@@ -32,7 +32,7 @@ const price = z.object({
   sourceUrl: z.url({ protocol: /^https$/ }),
   sourceName: text,
   sourceCredit: z.nullable(z.string()),
-});
+}).check(z.refine(({ lowCents, highCents }) => lowCents <= highCents));
 const item = z.object({
   id: text,
   category: z.enum(Object.keys(words) as [Category, ...Category[]]),
@@ -55,7 +55,7 @@ export function readAnswer(body: unknown): MatchAnswer | null {
 export const fullName = ({ maker, model }: Item) => (model.toLowerCase().startsWith(`${maker.toLowerCase()} `) ? model : `${maker} ${model}`);
 
 /** The same order and words as the tag's (src/price/tag.ts), because the database does not keep an order. A test compares them. */
-const order = ["year", "trim", "mileage", "reference", "material", "chip", "memory", "edition", "storage", "mobileData", "switches", "layout"];
+const order = ["year", "trim", "mileage", "reference", "material", "chip", "memory", "edition", "storage", "mobileData", "switches", "layout", "lens", "colourway", "size"];
 const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
 
 /** "256 GB", or "2022, LX, under 10,000". */
