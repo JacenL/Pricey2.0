@@ -757,7 +757,7 @@ describe("Round 3 fixes", () => {
 
     // Adding a new outside_twin clears twins_checked_at on item a only.
     await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }, { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/pixel9" }], pictures: [goodPicture(0)] })], TODAY);
-    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model")).toEqual([
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
       { model: "iPhone 14 Pro", ok: true },
       { model: "iPhone 15 Pro", ok: false },
     ]);
@@ -1959,7 +1959,7 @@ describe("round 11", () => {
     const report = await addItems(racingDb, [a], TODAY);
     expect(checkedMeanwhile).toBe(true);
     expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model")).toEqual([
+    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
       { model: "Pixel 9", ok: true },
       { model: "iPhone 15", ok: true },
     ]);
