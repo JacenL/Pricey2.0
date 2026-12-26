@@ -13,6 +13,16 @@
         "maker": "Apple",
         "model": "Watch Series 6",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (1st generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (2nd generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -30,6 +40,16 @@
         "maker": "Apple",
         "model": "Watch Series 6",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (1st generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (2nd generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -47,6 +67,16 @@
         "maker": "Apple",
         "model": "Watch Series 5",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (1st generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (2nd generation)",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -59,6 +89,26 @@
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE 3",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 4",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 5",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 6",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -76,6 +126,21 @@
         "maker": "Apple",
         "model": "Watch SE 3",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 4",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 5",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Series 6",
+        "tell": "Fronts look alike; Series 4-6 add an ECG/blood-oxygen sensor ring on the back"
       }
     ]
   },
@@ -150,6 +215,11 @@
       {
         "maker": "Apple",
         "model": "Watch Ultra 2",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra 3",
         "tell": "nothing visible"
       }
     ]
@@ -298,6 +368,11 @@
         "maker": "Garmin",
         "model": "Fenix 8",
         "tell": "Fenix 8 adds a flat recessed side sensor guard and slimmer bezel"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Epix (Gen 2)",
+        "tell": "nothing visible"
       }
     ]
   },
@@ -321,6 +396,11 @@
       {
         "maker": "Garmin",
         "model": "Fenix 7",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Garmin",
+        "model": "Fenix 7 Pro",
         "tell": "nothing visible"
       }
     ]
@@ -1032,6 +1112,11 @@
         "maker": "Apple",
         "model": "Watch Ultra 2",
         "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch Ultra",
+        "tell": "nothing visible"
       }
     ]
   },
@@ -1043,6 +1128,11 @@
       {
         "maker": "Apple",
         "model": "Watch SE (2nd generation)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "Watch SE (1st generation)",
         "tell": "nothing visible"
       }
     ]

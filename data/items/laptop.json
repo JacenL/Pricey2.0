@@ -41,7 +41,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Air 15-inch (M2)",
-        "tell": "Same flat design; 15-inch has wider side bezels beside the keyboard"
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M4)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
   },
@@ -63,6 +73,16 @@
       {
         "maker": "Apple",
         "model": "MacBook Air 15-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M2)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M4)",
         "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
@@ -86,6 +106,16 @@
         "maker": "Apple",
         "model": "MacBook Air 15-inch (M4)",
         "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M2)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 15-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
   },
@@ -107,7 +137,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Air 13-inch (M2)",
-        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M4)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
   },
@@ -129,7 +169,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Air 13-inch (M3)",
-        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M2)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M4)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
   },
@@ -151,7 +201,17 @@
       {
         "maker": "Apple",
         "model": "MacBook Air 13-inch (M4)",
-        "tell": "Same flat design; 13-inch is narrower beside the keyboard"
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M2)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Air 13-inch (M3)",
+        "tell": "Same flat design; 15-inch has wider blank areas beside the keyboard"
       }
     ]
   },
@@ -187,17 +247,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -209,17 +289,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -231,17 +331,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -253,17 +373,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 14-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 16-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -281,17 +421,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -303,17 +463,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -325,17 +505,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2024, M4)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -347,17 +547,37 @@
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2021)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M2)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
       },
       {
         "maker": "Apple",
         "model": "MacBook Pro 16-inch (2023, M3)",
-        "tell": "nothing visible"
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2021)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M2)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2023, M3)",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "MacBook Pro 14-inch (2024, M4)",
+        "tell": "Same design; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -441,7 +661,12 @@
       {
         "maker": "Dell",
         "model": "XPS 15 9530",
-        "tell": "nothing visible"
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Dell",
+        "model": "XPS 17 9730",
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
       }
     ]
   },
@@ -453,7 +678,7 @@
       {
         "maker": "Dell",
         "model": "XPS 15 9520",
-        "tell": "nothing visible"
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
       },
       {
         "maker": "Dell",
@@ -482,6 +707,11 @@
       {
         "maker": "Dell",
         "model": "XPS 15 9530",
+        "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Dell",
+        "model": "XPS 15 9520",
         "tell": "Same carbon-fiber deck; size difference is hard to judge in one photo"
       }
     ]

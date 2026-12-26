@@ -1,407 +1,1757 @@
 [
-  { "maker": "Apple", "model": "iPhone X", "year": 2017, "twins": [
-    { "maker": "Apple", "model": "iPhone XS", "tell": "nothing visible" },
-    { "maker": "Apple", "model": "iPhone XS Max", "tell": "Same design as XS; larger body only noticeable next to another phone" }
-  ]},
-  { "maker": "Apple", "model": "iPhone XR", "year": 2018, "twins": [
-    { "maker": "Apple", "model": "iPhone 11", "tell": "Fronts share the same notch; XR has one rear camera while 11 has two" }
-  ]},
-  { "maker": "Apple", "model": "iPhone XS", "year": 2018, "twins": [
-    { "maker": "Apple", "model": "iPhone X", "tell": "nothing visible" },
-    { "maker": "Apple", "model": "iPhone XS Max", "tell": "Same design as XS; larger body only noticeable next to another phone" }
-  ]},
-  { "maker": "Apple", "model": "iPhone XS Max", "year": 2018, "twins": [
-    { "maker": "Apple", "model": "iPhone X", "tell": "Same design as X; larger body only noticeable next to another phone" },
-    { "maker": "Apple", "model": "iPhone XS", "tell": "Same design as XS; larger body only noticeable next to another phone" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 11", "year": 2019, "twins": [
-    { "maker": "Apple", "model": "iPhone XR", "tell": "Fronts share the same notch; 11 has two rear cameras while XR has one" },
-    { "maker": "Apple", "model": "iPhone 12", "tell": "iPhone 11 has rounded metal edges; 12 has flat edges" },
-    { "maker": "Apple", "model": "iPhone 12 mini", "tell": "iPhone 11 has rounded metal edges; 12 mini has flat edges" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 11 Pro", "year": 2019, "twins": [
-    { "maker": "Apple", "model": "iPhone 11 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 12 Pro", "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 11 Pro Max", "year": 2019, "twins": [
-    { "maker": "Apple", "model": "iPhone 11 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 12 Pro Max", "tell": "11 Pro Max has rounded edges and no LiDAR dot in the camera island" }
-  ]},
-  { "maker": "Apple", "model": "iPhone SE (2nd generation)", "year": 2020, "twins": [
-    { "maker": "Apple", "model": "iPhone SE (3rd generation)", "tell": "nothing visible" },
-    { "maker": "Apple", "model": "iPhone 8", "tell": "SE has a centered Apple logo and no iPhone text on the back" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 12 mini", "year": 2020, "twins": [
-    { "maker": "Apple", "model": "iPhone 12", "tell": "Same design; smaller body only noticeable next to another object" },
-    { "maker": "Apple", "model": "iPhone 11", "tell": "12 mini has flat edges; iPhone 11 has rounded metal edges" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 12", "year": 2020, "twins": [
-    { "maker": "Apple", "model": "iPhone 12 mini", "tell": "Same design; larger body only noticeable next to another object" },
-    { "maker": "Apple", "model": "iPhone 11", "tell": "12 has flat edges; iPhone 11 has rounded metal edges" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 12 Pro", "year": 2020, "twins": [
-    { "maker": "Apple", "model": "iPhone 12 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 11 Pro", "tell": "12 Pro has flat edges and a dark LiDAR dot in the camera island" },
-    { "maker": "Apple", "model": "iPhone 13 Pro", "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 12 Pro Max", "year": 2020, "twins": [
-    { "maker": "Apple", "model": "iPhone 12 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 11 Pro Max", "tell": "12 Pro Max has flat edges and a dark LiDAR dot in the camera island" },
-    { "maker": "Apple", "model": "iPhone 13 Pro Max", "tell": "13 Pro Max has a noticeably wider camera bump and smaller screen notch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 13 mini", "year": 2021, "twins": [
-    { "maker": "Apple", "model": "iPhone 13", "tell": "Same design; smaller body only noticeable next to another object" },
-    { "maker": "Apple", "model": "iPhone 14", "tell": "Same diagonal cameras; 14 has a slightly larger camera bump and no mini size" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 13", "year": 2021, "twins": [
-    { "maker": "Apple", "model": "iPhone 13 mini", "tell": "Same design; larger body only noticeable next to another object" },
-    { "maker": "Apple", "model": "iPhone 14", "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 13 Pro", "year": 2021, "twins": [
-    { "maker": "Apple", "model": "iPhone 13 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 12 Pro", "tell": "13 Pro has larger rear camera lenses and a narrower screen notch" },
-    { "maker": "Apple", "model": "iPhone 14 Pro", "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 13 Pro Max", "year": 2021, "twins": [
-    { "maker": "Apple", "model": "iPhone 13 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 12 Pro Max", "tell": "13 Pro Max has larger rear camera lenses and a narrower screen notch" },
-    { "maker": "Apple", "model": "iPhone 14 Pro Max", "tell": "14 Pro Max replaces the notch with a pill cutout and has bigger lenses" }
-  ]},
-  { "maker": "Apple", "model": "iPhone SE (3rd generation)", "year": 2022, "twins": [
-    { "maker": "Apple", "model": "iPhone SE (2nd generation)", "tell": "nothing visible" },
-    { "maker": "Apple", "model": "iPhone 8", "tell": "SE has a centered Apple logo and no iPhone text on the back" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 14", "year": 2022, "twins": [
-    { "maker": "Apple", "model": "iPhone 14 Plus", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 13", "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise" },
-    { "maker": "Apple", "model": "iPhone 13 mini", "tell": "Same diagonal cameras; 14 has a slightly larger bump and larger body" },
-    { "maker": "Apple", "model": "iPhone 15", "tell": "15 has matte back glass and a pill cutout instead of a notch" },
-    { "maker": "Apple", "model": "iPhone 16e", "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 14 Plus", "year": 2022, "twins": [
-    { "maker": "Apple", "model": "iPhone 14", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 15 Plus", "tell": "15 Plus has matte back glass and a pill cutout instead of a notch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 14 Pro", "year": 2022, "twins": [
-    { "maker": "Apple", "model": "iPhone 14 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 13 Pro", "tell": "14 Pro has a pill cutout instead of a notch and larger camera lenses" },
-    { "maker": "Apple", "model": "iPhone 15 Pro", "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 14 Pro Max", "year": 2022, "twins": [
-    { "maker": "Apple", "model": "iPhone 14 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 13 Pro Max", "tell": "14 Pro Max has a pill cutout instead of a notch and larger camera lenses" },
-    { "maker": "Apple", "model": "iPhone 15 Pro Max", "tell": "15 Pro Max has brushed titanium edges and an Action button" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 15", "year": 2023, "twins": [
-    { "maker": "Apple", "model": "iPhone 15 Plus", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 14", "tell": "15 has matte back glass and a pill cutout instead of a notch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 15 Plus", "year": 2023, "twins": [
-    { "maker": "Apple", "model": "iPhone 15", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 14 Plus", "tell": "15 Plus has matte back glass and a pill cutout instead of a notch" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 15 Pro", "year": 2023, "twins": [
-    { "maker": "Apple", "model": "iPhone 15 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 14 Pro", "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch" },
-    { "maker": "Apple", "model": "iPhone 16 Pro", "tell": "16 Pro has a second long button on the right side (Camera Control)" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 15 Pro Max", "year": 2023, "twins": [
-    { "maker": "Apple", "model": "iPhone 15 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 14 Pro Max", "tell": "15 Pro Max has brushed titanium edges and an Action button" },
-    { "maker": "Apple", "model": "iPhone 16 Pro Max", "tell": "16 Pro Max has a second long button on the right side (Camera Control)" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 16", "year": 2024, "twins": [
-    { "maker": "Apple", "model": "iPhone 16 Plus", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 17", "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 16 Plus", "year": 2024, "twins": [
-    { "maker": "Apple", "model": "iPhone 16", "tell": "Same design; size difference is hard to judge in one photo" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 16 Pro", "year": 2024, "twins": [
-    { "maker": "Apple", "model": "iPhone 16 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 15 Pro", "tell": "16 Pro has a second long button on the right side (Camera Control)" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 16 Pro Max", "year": 2024, "twins": [
-    { "maker": "Apple", "model": "iPhone 16 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Apple", "model": "iPhone 15 Pro Max", "tell": "16 Pro Max has a second long button on the right side (Camera Control)" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 16e", "year": 2025, "twins": [
-    { "maker": "Apple", "model": "iPhone 14", "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 8", "year": 2017, "twins": [
-    { "maker": "Apple", "model": "iPhone 8 Plus", "tell": "8 Plus has dual horizontal rear cameras; 8 has a single lens" },
-    { "maker": "Apple", "model": "iPhone SE (2nd generation)", "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom" },
-    { "maker": "Apple", "model": "iPhone SE (3rd generation)", "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 8 Plus", "year": 2017, "twins": [
-    { "maker": "Apple", "model": "iPhone 8", "tell": "8 Plus has dual horizontal rear cameras; 8 has a single lens" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 7", "year": 2016, "twins": [
-    { "maker": "Apple", "model": "iPhone 7 Plus", "tell": "7 Plus has dual horizontal rear cameras; 7 has a single lens" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 7 Plus", "year": 2016, "twins": [
-    { "maker": "Apple", "model": "iPhone 7", "tell": "7 Plus has dual horizontal rear cameras; 7 has a single lens" }
-  ]},
-  { "maker": "Apple", "model": "iPhone SE (1st generation)", "year": 2016, "twins": [
-    { "maker": "Apple", "model": "iPhone 5s", "tell": "SE has matte chamfered edges; 5s has shiny beveled edges" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 5s", "year": 2013, "twins": [
-    { "maker": "Apple", "model": "iPhone SE (1st generation)", "tell": "5s has shiny beveled edges; SE has matte chamfered edges" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 17", "year": 2025, "twins": [
-    { "maker": "Apple", "model": "iPhone 16", "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen" }
-  ]},
-  { "maker": "Apple", "model": "iPhone Air", "year": 2025, "twins": null },
-  { "maker": "Apple", "model": "iPhone 17 Pro", "year": 2025, "twins": [
-    { "maker": "Apple", "model": "iPhone 17 Pro Max", "tell": "Same design; size difference is hard to judge in one photo" }
-  ]},
-  { "maker": "Apple", "model": "iPhone 17 Pro Max", "year": 2025, "twins": [
-    { "maker": "Apple", "model": "iPhone 17 Pro", "tell": "Same design; size difference is hard to judge in one photo" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S10", "year": 2019, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S10+", "tell": "S10+ has a pill-shaped dual front camera cutout; S10 has one hole" },
-    { "maker": "Samsung", "model": "Galaxy S10e", "tell": "S10e has a flat screen, two rear lenses and a side fingerprint button" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S10+", "year": 2019, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S10", "tell": "S10+ has a pill-shaped dual front camera cutout; S10 has one hole" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S10e", "year": 2019, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S10", "tell": "S10e has a flat screen, two rear lenses and a side fingerprint button" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Note 10+", "year": 2019, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Note 10", "tell": "Note 10+ has extra depth sensors next to the vertical camera bar" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Note 10", "year": 2019, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Note 10+", "tell": "Note 10+ has extra depth sensors next to the vertical camera bar" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S20", "year": 2020, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S20+", "tell": "S20+ has a fourth small sensor lens inside the camera rectangle" },
-    { "maker": "Samsung", "model": "Galaxy S20 FE", "tell": "S20 has a glass back and curved screen; FE has plastic back and flat screen" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S20+", "year": 2020, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S20", "tell": "S20+ has a fourth small sensor lens inside the camera rectangle" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S20 Ultra", "year": 2020, "twins": null },
-  { "maker": "Samsung", "model": "Galaxy S20 FE", "year": 2020, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S20", "tell": "FE has matte plastic back and thicker flat bezels" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Note 20 Ultra", "year": 2020, "twins": null },
-  { "maker": "Samsung", "model": "Galaxy S21", "year": 2021, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S21+", "tell": "S21 has matte plastic back; S21+ is larger with a glass back" },
-    { "maker": "Samsung", "model": "Galaxy S22", "tell": "S21 camera bump wraps around the corner frame; S22 is flatter" },
-    { "maker": "Samsung", "model": "Galaxy S21 FE", "tell": "FE has a plastic camera bump molded into the back rather than metal" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S21+", "year": 2021, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S21", "tell": "S21+ has a glass back; S21 has a plastic back" },
-    { "maker": "Samsung", "model": "Galaxy S22+", "tell": "S21+ camera bump wraps around the frame; S22+ is flatter" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S21 Ultra", "year": 2021, "twins": null },
-  { "maker": "Samsung", "model": "Galaxy S21 FE", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S21", "tell": "FE has a plastic camera bump molded into the back rather than metal" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S22", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S22+", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S21", "tell": "S22 camera island stops short of the frame corner; S21 wraps into it" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S22+", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S22", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S21+", "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S22 Ultra", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S23 Ultra", "tell": "S23 Ultra has larger metal camera rings and flatter side rails" },
-    { "maker": "Samsung", "model": "Galaxy S24 Ultra", "tell": "S24 Ultra has a flat screen and sharper boxy corners" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S23", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S23+", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S24", "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails" },
-    { "maker": "Samsung", "model": "Galaxy S23 FE", "tell": "S23 FE has thicker screen bezels and a wider flash ring position" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S23+", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S23", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S24+", "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S23 Ultra", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S22 Ultra", "tell": "S23 Ultra has larger metal camera rings and flatter side rails" },
-    { "maker": "Samsung", "model": "Galaxy S24 Ultra", "tell": "S24 Ultra has a flat screen and matte titanium rails" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S23 FE", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S23", "tell": "S23 FE has thicker screen bezels and slightly bigger camera rings" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S24", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S24+", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S23", "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails" },
-    { "maker": "Samsung", "model": "Galaxy S25", "tell": "S25 has thicker dark textured rings around each rear camera lens" },
-    { "maker": "Samsung", "model": "Galaxy S24 FE", "tell": "S24 FE has thicker screen bezels and glossy aluminum rails" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S24+", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S24", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S23+", "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails" },
-    { "maker": "Samsung", "model": "Galaxy S25+", "tell": "S25+ has thicker dark textured rings around each rear camera lens" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S24 Ultra", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S23 Ultra", "tell": "S24 Ultra has a flat screen and matte titanium rails" },
-    { "maker": "Samsung", "model": "Galaxy S22 Ultra", "tell": "S24 Ultra has a flat screen and sharper boxy corners" },
-    { "maker": "Samsung", "model": "Galaxy S25 Ultra", "tell": "S25 Ultra has rounded corners instead of sharp 90-degree corners" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S24 FE", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S24", "tell": "S24 FE has thicker screen bezels and glossy aluminum rails" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S25", "year": 2025, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S25+", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S24", "tell": "S25 has thicker dark textured rings around each rear camera lens" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S25+", "year": 2025, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S25", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Samsung", "model": "Galaxy S24+", "tell": "S25+ has thicker dark textured rings around each rear camera lens" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy S25 Ultra", "year": 2025, "twins": [
-    { "maker": "Samsung", "model": "Galaxy S24 Ultra", "tell": "S25 Ultra has rounded corners instead of sharp 90-degree corners" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Flip 3", "year": 2021, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Flip 4", "tell": "Flip 4 has flatter side rails and a slightly smaller hinge gap" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Flip 4", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Flip 3", "tell": "Flip 4 has flatter side rails and a slightly smaller hinge gap" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Flip 5", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Flip 6", "tell": "Flip 6 has color-matched raised rings around the dual outer cameras" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Flip 6", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Flip 5", "tell": "Flip 6 has color-matched raised rings around the dual outer cameras" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Fold 3", "year": 2021, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Fold 4", "tell": "Fold 4 has a slightly wider cover screen and slimmer hinge" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Fold 4", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Fold 3", "tell": "Fold 4 has a slightly wider cover screen and slimmer hinge" },
-    { "maker": "Samsung", "model": "Galaxy Z Fold 5", "tell": "Fold 5 closes completely flat with its flash next to the top camera" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Fold 5", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy Z Fold 4", "tell": "Fold 5 closes completely flat with its flash next to the top camera" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy Z Fold 6", "year": 2024, "twins": null },
-  { "maker": "Samsung", "model": "Galaxy A53 5G", "year": 2022, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A54 5G", "tell": "A54 uses separate floating camera rings instead of a molded bump" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A54 5G", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A53 5G", "tell": "A54 uses separate floating camera rings instead of a molded bump" },
-    { "maker": "Samsung", "model": "Galaxy A55 5G", "tell": "A55 has a flat metal frame with a raised island around the side buttons" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A55 5G", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A54 5G", "tell": "A55 has a flat metal frame with a raised island around the side buttons" },
-    { "maker": "Samsung", "model": "Galaxy A35 5G", "tell": "A55 has a brushed metal frame; A35 has a matte plastic frame" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A35 5G", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A55 5G", "tell": "A55 has a brushed metal frame; A35 has a matte plastic frame" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A14 5G", "year": 2023, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A15 5G", "tell": "A15 has a flat frame with a raised island around the side buttons" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A15 5G", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A14 5G", "tell": "A15 has a flat frame with a raised island around the side buttons" },
-    { "maker": "Samsung", "model": "Galaxy A16 5G", "tell": "A16 has a slightly slimmer body; nearly identical rear layout" }
-  ]},
-  { "maker": "Samsung", "model": "Galaxy A16 5G", "year": 2024, "twins": [
-    { "maker": "Samsung", "model": "Galaxy A15 5G", "tell": "A16 has a slightly slimmer body; nearly identical rear layout" }
-  ]},
-  { "maker": "Google", "model": "Pixel 4a", "year": 2020, "twins": null },
-  { "maker": "Google", "model": "Pixel 5", "year": 2020, "twins": null },
-  { "maker": "Google", "model": "Pixel 6", "year": 2021, "twins": [
-    { "maker": "Google", "model": "Pixel 6 Pro", "tell": "Pixel 6 Pro has a taller glass area above the black camera bar" },
-    { "maker": "Google", "model": "Pixel 6a", "tell": "Pixel 6a has a flatter camera visor lip and smaller body" }
-  ]},
-  { "maker": "Google", "model": "Pixel 6 Pro", "year": 2021, "twins": [
-    { "maker": "Google", "model": "Pixel 6", "tell": "Pixel 6 Pro has a taller glass area above the black camera bar" }
-  ]},
-  { "maker": "Google", "model": "Pixel 6a", "year": 2022, "twins": [
-    { "maker": "Google", "model": "Pixel 6", "tell": "Pixel 6a has a flatter camera visor lip and smaller body" }
-  ]},
-  { "maker": "Google", "model": "Pixel 7", "year": 2022, "twins": [
-    { "maker": "Google", "model": "Pixel 7a", "tell": "Pixel 7a has a slightly slimmer visor lip and wider chin bezel" },
-    { "maker": "Google", "model": "Pixel 8", "tell": "Pixel 8 has noticeably more rounded corners and a matte metal frame" }
-  ]},
-  { "maker": "Google", "model": "Pixel 7 Pro", "year": 2022, "twins": [
-    { "maker": "Google", "model": "Pixel 8 Pro", "tell": "8 Pro puts all three lenses in one oval cutout and adds a temp sensor" }
-  ]},
-  { "maker": "Google", "model": "Pixel 7a", "year": 2023, "twins": [
-    { "maker": "Google", "model": "Pixel 7", "tell": "Pixel 7a has a slightly slimmer visor lip and wider chin bezel" }
-  ]},
-  { "maker": "Google", "model": "Pixel 8", "year": 2023, "twins": [
-    { "maker": "Google", "model": "Pixel 7", "tell": "Pixel 8 has noticeably more rounded corners and a matte metal frame" },
-    { "maker": "Google", "model": "Pixel 8a", "tell": "Pixel 8a has thicker screen bezels and a matte plastic back" }
-  ]},
-  { "maker": "Google", "model": "Pixel 8 Pro", "year": 2023, "twins": [
-    { "maker": "Google", "model": "Pixel 7 Pro", "tell": "8 Pro puts all three lenses in one oval cutout and adds a temp sensor" }
-  ]},
-  { "maker": "Google", "model": "Pixel 8a", "year": 2024, "twins": [
-    { "maker": "Google", "model": "Pixel 8", "tell": "Pixel 8a has thicker screen bezels and a matte plastic back" }
-  ]},
-  { "maker": "Google", "model": "Pixel 9", "year": 2024, "twins": [
-    { "maker": "Google", "model": "Pixel 9 Pro", "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two" },
-    { "maker": "Google", "model": "Pixel 10", "tell": "Pixel 10 puts three lenses inside the oval rear pill instead of two" }
-  ]},
-  { "maker": "Google", "model": "Pixel 9 Pro", "year": 2024, "twins": [
-    { "maker": "Google", "model": "Pixel 9 Pro XL", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Google", "model": "Pixel 9", "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two" },
-    { "maker": "Google", "model": "Pixel 10 Pro", "tell": "nothing visible" }
-  ]},
-  { "maker": "Google", "model": "Pixel 9 Pro XL", "year": 2024, "twins": [
-    { "maker": "Google", "model": "Pixel 9 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Google", "model": "Pixel 10 Pro XL", "tell": "nothing visible" }
-  ]},
-  { "maker": "Google", "model": "Pixel 9a", "year": 2025, "twins": null },
-  { "maker": "Google", "model": "Pixel 10", "year": 2025, "twins": [
-    { "maker": "Google", "model": "Pixel 9", "tell": "Pixel 10 puts three lenses inside the oval rear pill instead of two" }
-  ]},
-  { "maker": "Google", "model": "Pixel 10 Pro", "year": 2025, "twins": [
-    { "maker": "Google", "model": "Pixel 10 Pro XL", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Google", "model": "Pixel 9 Pro", "tell": "nothing visible" }
-  ]},
-  { "maker": "Google", "model": "Pixel 10 Pro XL", "year": 2025, "twins": [
-    { "maker": "Google", "model": "Pixel 10 Pro", "tell": "Same design; size difference is hard to judge in one photo" },
-    { "maker": "Google", "model": "Pixel 9 Pro XL", "tell": "nothing visible" }
-  ]},
-  { "maker": "Google", "model": "Pixel Fold", "year": 2023, "twins": null },
-  { "maker": "Google", "model": "Pixel 9 Pro Fold", "year": 2024, "twins": null },
-  { "maker": "Google", "model": "Pixel 10 Pro Fold", "year": 2025, "twins": null },
-  { "maker": "OnePlus", "model": "OnePlus 11", "year": 2023, "twins": [
-    { "maker": "OnePlus", "model": "OnePlus 12", "tell": "OnePlus 12 moves the alert slider left and has a larger camera circle" }
-  ]},
-  { "maker": "OnePlus", "model": "OnePlus 12", "year": 2024, "twins": [
-    { "maker": "OnePlus", "model": "OnePlus 12R", "tell": "OnePlus 12 has Hasselblad logo text in the camera ring; 12R does not" },
-    { "maker": "OnePlus", "model": "OnePlus 11", "tell": "OnePlus 12 moves the alert slider left and has a larger camera circle" }
-  ]},
-  { "maker": "OnePlus", "model": "OnePlus 12R", "year": 2024, "twins": [
-    { "maker": "OnePlus", "model": "OnePlus 12", "tell": "OnePlus 12 has Hasselblad logo text in the camera ring; 12R does not" }
-  ]},
-  { "maker": "OnePlus", "model": "OnePlus 13", "year": 2025, "twins": null },
-  { "maker": "OnePlus", "model": "OnePlus Open", "year": 2023, "twins": null },
-  { "maker": "Motorola", "model": "Razr+ (2023)", "year": 2023, "twins": [
-    { "maker": "Motorola", "model": "Razr+ (2024)", "tell": "2024 outer screen fills more of the cover around larger camera lenses" }
-  ]},
-  { "maker": "Motorola", "model": "Razr+ (2024)", "year": 2024, "twins": [
-    { "maker": "Motorola", "model": "Razr+ (2023)", "tell": "2024 outer screen fills more of the cover around larger camera lenses" },
-    { "maker": "Motorola", "model": "Razr (2024)", "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short" }
-  ]},
-  { "maker": "Motorola", "model": "Razr (2024)", "year": 2024, "twins": [
-    { "maker": "Motorola", "model": "Razr+ (2024)", "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short" }
-  ]},
-  { "maker": "Motorola", "model": "Moto G Power 5G (2024)", "year": 2024, "twins": null },
-  { "maker": "Motorola", "model": "Moto G Stylus 5G (2024)", "year": 2024, "twins": null },
-  { "maker": "Motorola", "model": "Edge (2024)", "year": 2024, "twins": null },
-  { "maker": "Nothing", "model": "Phone (1)", "year": 2022, "twins": [
-    { "maker": "Nothing", "model": "Phone (2)", "tell": "Phone (2) has segmented Glyph light strips and slightly curved back glass" }
-  ]},
-  { "maker": "Nothing", "model": "Phone (2)", "year": 2023, "twins": [
-    { "maker": "Nothing", "model": "Phone (1)", "tell": "Phone (2) has segmented Glyph light strips and slightly curved back glass" }
-  ]},
-  { "maker": "Nothing", "model": "Phone (2a)", "year": 2024, "twins": null },
-  { "maker": "Asus", "model": "Zenfone 10", "year": 2023, "twins": null },
-  { "maker": "Asus", "model": "ROG Phone 8 Pro", "year": 2024, "twins": null },
-  { "maker": "Sony", "model": "Xperia 1 V", "year": 2023, "twins": [
-    { "maker": "Sony", "model": "Xperia 1 VI", "tell": "1 VI is slightly wider with a shorter aspect ratio screen" }
-  ]},
-  { "maker": "Sony", "model": "Xperia 1 VI", "year": 2024, "twins": [
-    { "maker": "Sony", "model": "Xperia 1 V", "tell": "1 VI is slightly wider with a shorter aspect ratio screen" }
-  ]}
+  {
+    "maker": "Apple",
+    "model": "iPhone X",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone XS",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone XS Max",
+        "tell": "Same design as XS; larger body only noticeable next to another phone"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone XR",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 11",
+        "tell": "Fronts share the same notch; XR has one rear camera while 11 has two"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone XS",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone X",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone XS Max",
+        "tell": "Same design as XS; larger body only noticeable next to another phone"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone XS Max",
+    "year": 2018,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone X",
+        "tell": "Same design as X; larger body only noticeable next to another phone"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone XS",
+        "tell": "Same design as XS; larger body only noticeable next to another phone"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 11",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone XR",
+        "tell": "Fronts share the same notch; 11 has two rear cameras while XR has one"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12",
+        "tell": "iPhone 11 has rounded metal edges; 12 has flat edges"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 mini",
+        "tell": "iPhone 11 has rounded metal edges; 12 mini has flat edges"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 11 Pro",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro",
+        "tell": "11 Pro has rounded edges and no LiDAR dot in the camera island"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 11 Pro Max",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro Max",
+        "tell": "11 Pro Max has rounded edges and no LiDAR dot in the camera island"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone SE (2nd generation)",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone SE (3rd generation)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 8",
+        "tell": "SE has a centered Apple logo and no iPhone text on the back"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 12 mini",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 12",
+        "tell": "Same design; smaller body only noticeable next to another object"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11",
+        "tell": "12 mini has flat edges; iPhone 11 has rounded metal edges"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 12",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 mini",
+        "tell": "Same design; larger body only noticeable next to another object"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11",
+        "tell": "12 has flat edges; iPhone 11 has rounded metal edges"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 12 Pro",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro",
+        "tell": "12 Pro has flat edges and a dark LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro",
+        "tell": "13 Pro has a noticeably wider camera bump and smaller screen notch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 12 Pro Max",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 11 Pro Max",
+        "tell": "12 Pro Max has flat edges and a dark LiDAR dot in the camera island"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro Max",
+        "tell": "13 Pro Max has a noticeably wider camera bump and smaller screen notch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 13 mini",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "Same design; smaller body only noticeable next to another object"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "Same diagonal cameras; 14 has a slightly larger camera bump and no mini size"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 13",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "Same design; larger body only noticeable next to another object"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 13 Pro",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro",
+        "tell": "13 Pro has larger rear camera lenses and a narrower screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro",
+        "tell": "14 Pro replaces the notch with a pill cutout and has bigger camera lenses"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 13 Pro Max",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 12 Pro Max",
+        "tell": "13 Pro Max has larger rear camera lenses and a narrower screen notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro Max",
+        "tell": "14 Pro Max replaces the notch with a pill cutout and has bigger lenses"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone SE (3rd generation)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone SE (2nd generation)",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 8",
+        "tell": "SE has a centered Apple logo and no iPhone text on the back"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 14",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13",
+        "tell": "14 has a slightly larger rear camera bump; nearly identical otherwise"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 mini",
+        "tell": "Same diagonal cameras; 14 has a slightly larger bump and larger body"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16e",
+        "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 14 Plus",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Plus",
+        "tell": "15 Plus has matte back glass and a pill cutout instead of a notch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 14 Pro",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro",
+        "tell": "14 Pro has a pill cutout instead of a notch and larger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 14 Pro Max",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 13 Pro Max",
+        "tell": "14 Pro Max has a pill cutout instead of a notch and larger camera lenses"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro Max",
+        "tell": "15 Pro Max has brushed titanium edges and an Action button"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 15",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Plus",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "15 has matte back glass and a pill cutout instead of a notch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 15 Plus",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 15",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Plus",
+        "tell": "15 Plus has matte back glass and a pill cutout instead of a notch"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 15 Pro",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro",
+        "tell": "15 Pro has brushed titanium edges and an Action button replacing mute switch"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 15 Pro Max",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 14 Pro Max",
+        "tell": "15 Pro Max has brushed titanium edges and an Action button"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro Max",
+        "tell": "16 Pro Max has a second long button on the right side (Camera Control)"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 16",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Plus",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 17",
+        "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 16 Plus",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 16",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 16 Pro",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro",
+        "tell": "16 Pro has a second long button on the right side (Camera Control)"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 16 Pro Max",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 16 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone 15 Pro Max",
+        "tell": "16 Pro Max has a second long button on the right side (Camera Control)"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 16e",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 14",
+        "tell": "Fronts share the same notch; 16e has one rear camera while 14 has two"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 8",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 8 Plus",
+        "tell": "8 Plus has dual horizontal rear cameras; 8 has a single lens"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone SE (2nd generation)",
+        "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom"
+      },
+      {
+        "maker": "Apple",
+        "model": "iPhone SE (3rd generation)",
+        "tell": "iPhone 8 has a higher Apple logo and iPhone text near the bottom"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 8 Plus",
+    "year": 2017,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 8",
+        "tell": "8 Plus has dual horizontal rear cameras; 8 has a single lens"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 7",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 7 Plus",
+        "tell": "7 Plus has dual horizontal rear cameras; 7 has a single lens"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 7 Plus",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 7",
+        "tell": "7 Plus has dual horizontal rear cameras; 7 has a single lens"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone SE (1st generation)",
+    "year": 2016,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 5s",
+        "tell": "SE has matte chamfered edges; 5s has shiny beveled edges"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 5s",
+    "year": 2013,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone SE (1st generation)",
+        "tell": "5s has shiny beveled edges; SE has matte chamfered edges"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 17",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 16",
+        "tell": "Very similar vertical dual cameras; 17 has thinner bezels and larger screen"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone Air",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 17 Pro",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 17 Pro Max",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Apple",
+    "model": "iPhone 17 Pro Max",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Apple",
+        "model": "iPhone 17 Pro",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S10",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S10+",
+        "tell": "S10+ has a pill-shaped dual front camera cutout; S10 has one hole"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S10e",
+        "tell": "S10e has a flat screen, two rear lenses and a side fingerprint button"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S10+",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S10",
+        "tell": "S10+ has a pill-shaped dual front camera cutout; S10 has one hole"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S10e",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S10",
+        "tell": "S10e has a flat screen, two rear lenses and a side fingerprint button"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Note 10+",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Note 10",
+        "tell": "Note 10+ has extra depth sensors next to the vertical camera bar"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Note 10",
+    "year": 2019,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Note 10+",
+        "tell": "Note 10+ has extra depth sensors next to the vertical camera bar"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S20",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S20+",
+        "tell": "S20+ has a fourth small sensor lens inside the camera rectangle"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S20 FE",
+        "tell": "S20 has a glass back and curved screen; FE has plastic back and flat screen"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S20+",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S20",
+        "tell": "S20+ has a fourth small sensor lens inside the camera rectangle"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S20 Ultra",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S20 FE",
+    "year": 2020,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S20",
+        "tell": "FE has matte plastic back and thicker flat bezels"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Note 20 Ultra",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S21",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21+",
+        "tell": "S21 has matte plastic back; S21+ is larger with a glass back"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22",
+        "tell": "S21 camera bump wraps around the corner frame; S22 is flatter"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21 FE",
+        "tell": "FE has a plastic camera bump molded into the back rather than metal"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S21+",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21",
+        "tell": "S21+ has a glass back; S21 has a plastic back"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22+",
+        "tell": "S21+ camera bump wraps around the frame; S22+ is flatter"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S21 Ultra",
+    "year": 2021,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S21 FE",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21",
+        "tell": "FE has a plastic camera bump molded into the back rather than metal"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S22",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22+",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21",
+        "tell": "S22 camera island stops short of the frame corner; S21 wraps into it"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S22+",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S21+",
+        "tell": "S22+ camera island stops short of the frame corner; S21+ wraps into it"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S22 Ultra",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23 Ultra",
+        "tell": "S23 Ultra has larger metal camera rings and flatter side rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24 Ultra",
+        "tell": "S24 Ultra has a flat screen and sharper boxy corners"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S23",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23+",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23 FE",
+        "tell": "S23 FE has thicker screen bezels and a wider flash ring position"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S23+",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S23 Ultra",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22 Ultra",
+        "tell": "S23 Ultra has larger metal camera rings and flatter side rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24 Ultra",
+        "tell": "S24 Ultra has a flat screen and matte titanium rails"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S23 FE",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23",
+        "tell": "S23 FE has thicker screen bezels and slightly bigger camera rings"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S24",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23",
+        "tell": "S24 has flat matte sides; S23 has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24 FE",
+        "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S24+",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23+",
+        "tell": "S24+ has flat matte sides; S23+ has slightly rounded glossy rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25+",
+        "tell": "S25+ has thicker dark textured rings around each rear camera lens"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S24 Ultra",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S23 Ultra",
+        "tell": "S24 Ultra has a flat screen and matte titanium rails"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S22 Ultra",
+        "tell": "S24 Ultra has a flat screen and sharper boxy corners"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25 Ultra",
+        "tell": "S25 Ultra has rounded corners instead of sharp 90-degree corners"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S24 FE",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "S24 FE has thicker screen bezels and glossy aluminum rails"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S25",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25+",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24",
+        "tell": "S25 has thicker dark textured rings around each rear camera lens"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S25+",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S25",
+        "tell": "Same design; size difference is hard to judge in one photo"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24+",
+        "tell": "S25+ has thicker dark textured rings around each rear camera lens"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy S25 Ultra",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy S24 Ultra",
+        "tell": "S25 Ultra has rounded corners instead of sharp 90-degree corners"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Flip 3",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Flip 4",
+        "tell": "Flip 4 has flatter side rails and a slightly smaller hinge gap"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Flip 4",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Flip 3",
+        "tell": "Flip 4 has flatter side rails and a slightly smaller hinge gap"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Flip 5",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Flip 6",
+        "tell": "Flip 6 has color-matched raised rings around the dual outer cameras"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Flip 6",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Flip 5",
+        "tell": "Flip 6 has color-matched raised rings around the dual outer cameras"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Fold 3",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Fold 4",
+        "tell": "Fold 4 has a slightly wider cover screen and slimmer hinge"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Fold 4",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Fold 3",
+        "tell": "Fold 4 has a slightly wider cover screen and slimmer hinge"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Fold 5",
+        "tell": "Fold 5 closes completely flat with its flash next to the top camera"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Fold 5",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy Z Fold 4",
+        "tell": "Fold 5 closes completely flat with its flash next to the top camera"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy Z Fold 6",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A53 5G",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A54 5G",
+        "tell": "A54 uses separate floating camera rings instead of a molded bump"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A54 5G",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A53 5G",
+        "tell": "A54 uses separate floating camera rings instead of a molded bump"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A55 5G",
+        "tell": "A55 has a flat metal frame with a raised island around the side buttons"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A55 5G",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A54 5G",
+        "tell": "A55 has a flat metal frame with a raised island around the side buttons"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A35 5G",
+        "tell": "A55 has a brushed metal frame; A35 has a matte plastic frame"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A35 5G",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A55 5G",
+        "tell": "A55 has a brushed metal frame; A35 has a matte plastic frame"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A14 5G",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A15 5G",
+        "tell": "A15 has a flat frame with a raised island around the side buttons"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A15 5G",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A14 5G",
+        "tell": "A15 has a flat frame with a raised island around the side buttons"
+      },
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A16 5G",
+        "tell": "A16 has a slightly slimmer body; nearly identical rear layout"
+      }
+    ]
+  },
+  {
+    "maker": "Samsung",
+    "model": "Galaxy A16 5G",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Samsung",
+        "model": "Galaxy A15 5G",
+        "tell": "A16 has a slightly slimmer body; nearly identical rear layout"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 4a",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 5",
+    "year": 2020,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 6",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 6 Pro",
+        "tell": "Pixel 6 Pro has a taller glass area above the black camera bar"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 6a",
+        "tell": "Pixel 6a has a flatter camera visor lip and smaller body"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 6 Pro",
+    "year": 2021,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 6",
+        "tell": "Pixel 6 Pro has a taller glass area above the black camera bar"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 6a",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 6",
+        "tell": "Pixel 6a has a flatter camera visor lip and smaller body"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 7",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 7a",
+        "tell": "Pixel 7a has a slightly slimmer visor lip and wider chin bezel"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 8",
+        "tell": "Pixel 8 has noticeably more rounded corners and a matte metal frame"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 7 Pro",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 8 Pro",
+        "tell": "8 Pro puts all three lenses in one oval cutout and adds a temp sensor"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 7a",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 7",
+        "tell": "Pixel 7a has a slightly slimmer visor lip and wider chin bezel"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 8",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 7",
+        "tell": "Pixel 8 has noticeably more rounded corners and a matte metal frame"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 8a",
+        "tell": "Pixel 8a has thicker screen bezels and a matte plastic back"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 8 Pro",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 7 Pro",
+        "tell": "8 Pro puts all three lenses in one oval cutout and adds a temp sensor"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 8a",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 8",
+        "tell": "Pixel 8a has thicker screen bezels and a matte plastic back"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 9",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10",
+        "tell": "Pixel 10 puts three lenses inside the oval rear pill instead of two"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 9 Pro",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro XL",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9",
+        "tell": "9 Pro has a matte back, glossy rails, and three rear lenses instead of two"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro XL",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 9 Pro XL",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro XL",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 9a",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 10",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 9",
+        "tell": "Pixel 10 puts three lenses inside the oval rear pill instead of two"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 10 Pro",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro XL",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro XL",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 10 Pro XL",
+    "year": 2025,
+    "twins": [
+      {
+        "maker": "Google",
+        "model": "Pixel 10 Pro",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro XL",
+        "tell": "nothing visible"
+      },
+      {
+        "maker": "Google",
+        "model": "Pixel 9 Pro",
+        "tell": "nothing visible"
+      }
+    ]
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel Fold",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 9 Pro Fold",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Google",
+    "model": "Pixel 10 Pro Fold",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "OnePlus",
+    "model": "OnePlus 11",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "OnePlus",
+        "model": "OnePlus 12",
+        "tell": "OnePlus 12 moves the alert slider left and has a larger camera circle"
+      }
+    ]
+  },
+  {
+    "maker": "OnePlus",
+    "model": "OnePlus 12",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "OnePlus",
+        "model": "OnePlus 12R",
+        "tell": "OnePlus 12 has Hasselblad logo text in the camera ring; 12R does not"
+      },
+      {
+        "maker": "OnePlus",
+        "model": "OnePlus 11",
+        "tell": "OnePlus 12 moves the alert slider left and has a larger camera circle"
+      }
+    ]
+  },
+  {
+    "maker": "OnePlus",
+    "model": "OnePlus 12R",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "OnePlus",
+        "model": "OnePlus 12",
+        "tell": "OnePlus 12 has Hasselblad logo text in the camera ring; 12R does not"
+      }
+    ]
+  },
+  {
+    "maker": "OnePlus",
+    "model": "OnePlus 13",
+    "year": 2025,
+    "twins": null
+  },
+  {
+    "maker": "OnePlus",
+    "model": "OnePlus Open",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Motorola",
+    "model": "Razr+ (2023)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Motorola",
+        "model": "Razr+ (2024)",
+        "tell": "2024 outer screen fills more of the cover around larger camera lenses"
+      }
+    ]
+  },
+  {
+    "maker": "Motorola",
+    "model": "Razr+ (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Motorola",
+        "model": "Razr+ (2023)",
+        "tell": "2024 outer screen fills more of the cover around larger camera lenses"
+      },
+      {
+        "maker": "Motorola",
+        "model": "Razr (2024)",
+        "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short"
+      }
+    ]
+  },
+  {
+    "maker": "Motorola",
+    "model": "Razr (2024)",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Motorola",
+        "model": "Razr+ (2024)",
+        "tell": "Razr+ outer screen wraps fully around the rear cameras; Razr stops short"
+      }
+    ]
+  },
+  {
+    "maker": "Motorola",
+    "model": "Moto G Power 5G (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Motorola",
+    "model": "Moto G Stylus 5G (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Motorola",
+    "model": "Edge (2024)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Nothing",
+    "model": "Phone (1)",
+    "year": 2022,
+    "twins": [
+      {
+        "maker": "Nothing",
+        "model": "Phone (2)",
+        "tell": "Phone (2) has segmented Glyph light strips and slightly curved back glass"
+      }
+    ]
+  },
+  {
+    "maker": "Nothing",
+    "model": "Phone (2)",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Nothing",
+        "model": "Phone (1)",
+        "tell": "Phone (2) has segmented Glyph light strips and slightly curved back glass"
+      }
+    ]
+  },
+  {
+    "maker": "Nothing",
+    "model": "Phone (2a)",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "Zenfone 10",
+    "year": 2023,
+    "twins": null
+  },
+  {
+    "maker": "Asus",
+    "model": "ROG Phone 8 Pro",
+    "year": 2024,
+    "twins": null
+  },
+  {
+    "maker": "Sony",
+    "model": "Xperia 1 V",
+    "year": 2023,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "Xperia 1 VI",
+        "tell": "1 VI is slightly wider with a shorter aspect ratio screen"
+      }
+    ]
+  },
+  {
+    "maker": "Sony",
+    "model": "Xperia 1 VI",
+    "year": 2024,
+    "twins": [
+      {
+        "maker": "Sony",
+        "model": "Xperia 1 V",
+        "tell": "1 VI is slightly wider with a shorter aspect ratio screen"
+      }
+    ]
+  }
 ]

@@ -650,6 +650,11 @@
         "maker": "Microsoft",
         "model": "Xbox One S All-Digital Edition",
         "tell": "All-Digital has no disc slot on the front left face"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One X",
+        "tell": "One S is usually white with larger circular vent holes; One X is dark gray and smaller"
       }
     ]
   },
@@ -674,6 +679,11 @@
         "maker": "Microsoft",
         "model": "Xbox One",
         "tell": "One X is smaller and flatter with a recessed wrap-around seam"
+      },
+      {
+        "maker": "Microsoft",
+        "model": "Xbox One S",
+        "tell": "One S is usually white with larger circular vent holes; One X is dark gray and smaller"
       }
     ]
   },

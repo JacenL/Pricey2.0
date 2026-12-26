@@ -195,4 +195,47 @@ describe("data/items catalogue lists", () => {
 
     expect(asymmetric).toEqual([]);
   });
+
+  it("closes transitive 'nothing visible' twin links (including size-only tells)", () => {
+    const isNothingVisible = (tell: string) =>
+      tell.trim().toLowerCase() === "nothing visible" ||
+      /\bsize\b.*(?:hard to judge|cannot|can't).*\bone photo\b/i.test(tell);
+
+    const byKey = new Map<string, { label: string; twins: Map<string, string> }>();
+    for (const category of expectedCategories) {
+      const items = allItemsByCategory.get(category) ?? [];
+      for (const item of items) {
+        const key = `${keyOf(item.maker)}\0${keyOf(item.model)}`;
+        const twins = new Map<string, string>();
+        if (Array.isArray(item.twins)) {
+          for (const twin of item.twins) {
+            twins.set(`${keyOf(twin.maker)}\0${keyOf(twin.model)}`, twin.tell);
+          }
+        }
+        byKey.set(key, { label: `${category}: ${item.maker} ${item.model}`, twins });
+      }
+    }
+
+    const gaps = new Set<string>();
+    for (const [aKey, a] of byKey.entries()) {
+      for (const [bKey, abTell] of a.twins.entries()) {
+        if (!isNothingVisible(abTell)) continue;
+        const b = byKey.get(bKey);
+        if (!b) continue;
+        for (const [cKey, bcTell] of b.twins.entries()) {
+          if (cKey === aKey || !isNothingVisible(bcTell)) continue;
+          const c = byKey.get(cKey);
+          if (!c) continue;
+          const acTell = a.twins.get(cKey);
+          if (acTell === undefined) {
+            gaps.add(`${a.label} missing twin ${c.label} (via ${b.label})`);
+          } else if (!isNothingVisible(acTell)) {
+            gaps.add(`${a.label} -> ${c.label} is "${acTell}" instead of "nothing visible" (via ${b.label})`);
+          }
+        }
+      }
+    }
+
+    expect([...gaps].sort()).toEqual([]);
+  });
 });
