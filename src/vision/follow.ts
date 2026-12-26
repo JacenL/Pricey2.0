@@ -110,7 +110,8 @@ export function startFollowing() {
       return same ? overlapGrown(shifted, seen.box) : overlap(shifted, seen.box);
     };
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
-    const least = same ? 0.25 : 0.5;
+    // Another kind may be one odd answer for the same thing, but only in one place with it, as in `samePlace`.
+    const least = same ? 0.25 : 0.65;
     const ahead = compare(moved(track.last, track.pace, track.missed + 1));
     // It may just have started to move, or have slowed down or stopped anywhere on its way while it was missing. But in a
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
