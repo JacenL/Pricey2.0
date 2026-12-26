@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { addressOf } from "@/server/auth/address";
-import { fromOurSite, tryPassword } from "@/server/auth/door";
+import { fromOurSite, logProblem, tryPassword } from "@/server/auth/door";
 import { sessionCookie } from "@/server/auth/session";
 import { appDb } from "@/server/db";
 
@@ -17,7 +17,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     const answer = await tryPassword(appDb(), addressOf(request.headers), password);
     if (answer.result === "ok") return goTo("/", { "Set-Cookie": await sessionCookie(answer.version) });
     return goTo(answer.result === "blocked" ? `/password?problem=blocked&minutes=${Math.ceil(answer.seconds / 60)}` : "/password?problem=wrong");
-  } catch {
+  } catch (error) {
+    logProblem(error);
     return goTo("/password?problem=down");
   }
 }
