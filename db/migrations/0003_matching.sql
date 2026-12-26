@@ -18,7 +18,8 @@ create or replace view known_looks as
 select l.id as look_id, l.category, l.maker, l.model,
   case
     when exists (select from look_twins t where l.id in (t.look_id, t.twin_id))
-      or exists (select from outside_twins o where o.look_id = l.id) then 'present'
+      or exists (select from outside_twins o where o.look_id = l.id)
+      or exists (select from outside_twins o where o.name_key = l.full_key) then 'present'
     when l.twins_checked_at is not null then 'none'
     else 'unknown'
   end as twins
