@@ -25,9 +25,15 @@ type Call<T extends Json> = {
 /** How long a stopped call may still take to answer or fail, and how long one try to write down the end may take, in milliseconds. */
 const GRACE = 2_000;
 const WRITE = 1_500;
-/** The database holds a request this much longer than its call may take, in seconds. So a call may start this late, in milliseconds. */
-const HELD = 10;
+/** Before each try to write down the end, in milliseconds. */
+const PAUSES = [0, 100, 400];
+/** A call may start this late after its reservation was asked for, in milliseconds. */
 const LATEST = 5_000;
+/**
+ * The database holds a request this much longer than its call may take, in seconds: until the call can have started late,
+ * answered late and been written down with the last try. Before that nobody may hear "lost", or they would pay twice.
+ */
+export const HELD = Math.ceil((LATEST + GRACE + PAUSES.reduce((sum, pause) => sum + pause + WRITE, 0)) / 1_000) + 3;
 
 export type Paid<T> = { state: "finished"; answer: T } | { state: "busy" | "paused" | "phone limit" | "failed" | "lost" };
 // "failed": asking again with the same request ID makes a new call, but only once this one has really ended. "lost": nobody knows how it ended, so it is never made again.
@@ -135,7 +141,7 @@ async function within<T>(work: Promise<T>, milliseconds: number): Promise<T | un
  * stays counted and the request counts as lost. That is the safe side, so the person still gets the answer.
  */
 async function finish(db: Db, id: string, cost: number | null, failed: boolean, answer: string | null) {
-  for (const pause of [0, 100, 400]) {
+  for (const pause of PAUSES) {
     if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
     const written = db.query("select finish_paid_call($1, $2, $3, decode($4, 'base64'))", [id, cost, failed, answer]).then(() => true, () => false);
     if (await within(written, WRITE)) return;

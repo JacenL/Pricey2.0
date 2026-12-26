@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
-import { NotCharged, paidCall } from "@/server/spending";
+import { HELD, NotCharged, paidCall } from "@/server/spending";
 import { testDb } from "./test-db";
 
 let db: Db;
@@ -281,6 +281,35 @@ describe("asking again (S3.8)", () => {
     expect(await paidCall(hanging, { session: phone, request: randomUUID(), service: "closer look", model: "made-up", most: 100, seconds: 0.05, run, later })).toEqual({ state: "finished", answer: "Acme One" });
     expect(Date.now() - start).toBeLessThan(6_000);
   }, 10_000);
+
+  it("says busy, never lost, until the slowest call is written down, so nobody taps again and pays twice", async () => {
+    const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+    const request = randomUUID();
+    const held: unknown[] = [];
+    let writes = 0;
+    let third = () => {};
+    const thirdWrite = new Promise<void>((resolve) => { third = resolve; });
+    // It starts as late as it may, answers in the grace time, and only the third try to write that down works, slowly.
+    const slowest: Db = { query: (async (text: string, params?: unknown[]) => {
+      if (text.includes("begin_paid_call")) { held.push(params?.[5]); const rows = await db.query(text, params); await wait(4_700); return rows; }
+      if (text.includes("finish_paid_call")) {
+        if (++writes < 3) return new Promise(() => {});
+        third();
+        await wait(1_000);
+      }
+      return db.query(text, params);
+    }) as Db["query"] };
+    run.mockImplementation(async () => { await wait(2_700); return { answer: "Acme One", cost: 40 }; });
+    const first = paidCall(slowest, { session: phone, request, service: "closer look", model: "made-up", most: 100, seconds: 1, run, later });
+    await thirdWrite;
+    expect(await ask({ request })).toEqual({ state: "busy" });
+    expect(await first).toEqual({ state: "finished", answer: "Acme One" });
+    expect(await ask({ request })).toEqual({ state: "finished", answer: "Acme One" });
+    expect(run).toHaveBeenCalledOnce();
+    // A late start (5 s), the grace time (2 s), and three tries to write with their pauses (5 s), and never less.
+    expect(held).toEqual([1 + HELD]);
+    expect(HELD).toBeGreaterThanOrEqual(5 + 2 + 5);
+  }, 30_000);
 
   it("saves the answer also when the lead tried to fill in the cost before it came", async () => {
     const request = randomUUID();
