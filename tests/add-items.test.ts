@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { addItems, checkItems, formatReport } from "@/catalogue/add";
-import type { WritingDb } from "@/db/client";
+import { addItems as add, CATALOGUE_LOCK, checkItems as check, formatReport } from "@/catalogue/add";
+import type { Db } from "@/db/client";
+import type { Whole } from "@/db/whole";
 import { match } from "@/server/match";
-import { testDb } from "./test-db";
+import { testDb, type TestDb } from "./test-db";
 
 const run = promisify(execFile);
 const TODAY = "2026-12-25";
@@ -59,7 +60,25 @@ const WORDS = "Apple iPhone 15 Pro, blue titanium phone";
 const named = (overrides: Record<string, unknown> = {}) =>
   goodItem({ words: WORDS.replace("Apple iPhone 15 Pro", `${overrides.maker ?? "Apple"} ${overrides.model ?? "iPhone 15 Pro"}`), nameFingerprint: unitVector(511), ...overrides });
 
-let db: WritingDb;
+let db: TestDb;
+type OnWhole = { whole: Whole };
+/** In every test of this file: a refused file leaves every table as it was, row for row, and its report holds nothing but refusals. */
+const guarded = (work: typeof add) => async ({ whole }: OnWhole, input: unknown, today: string) => {
+  const before = await everything();
+  const report = await work(whole, input, today);
+  if (report.refused.length > 0 && !report.refused[0]!.includes("not known whether")) {
+    expect(await everything(), report.refused.join("\n")).toEqual(before);
+    expect(report).toEqual({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], leftOut: [], recognition: [], refused: [NOTHING, ...report.refused.slice(1)] });
+    expect(report.refused.length).toBeGreaterThan(1);
+  }
+  return report;
+};
+const addItems = guarded(add);
+const checkItems = guarded(check);
+/** The same database, but each question of the transaction goes through `ask` first. */
+const through = (ask: (text: string, query: Db["query"], params?: unknown[]) => Promise<unknown[]>): OnWhole => ({
+  whole: (work) => db.whole((inside) => work({ query: (async (text: string, params?: unknown[]) => ask(text, inside.query, params)) as Db["query"] })),
+});
 beforeAll(async () => {
   db = await testDb();
 });
@@ -67,9 +86,13 @@ beforeEach(async () => {
   await db.query("truncate looks, look_twins cascade");
 });
 
-const NOTHING = "Nothing about this item was changed. Correct what is listed here and run the file again.";
-const everything = () => Promise.all(["looks", "versions", "prices", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1", "look_twins", "outside_twins"]
-  .map(async (table) => [table, await db.query(`select to_jsonb(t) as row from ${table} t order by to_jsonb(t)::text`)] as const));
+const NOTHING = "Nothing was saved. Correct these and run the file again.";
+/** All tables there are, so a new one counts too. */
+async function everything() {
+  const tables = await db.query<{ name: string }>("select tablename as name from pg_tables where schemaname = 'public' order by tablename");
+  const [row] = await db.query<{ all: unknown }>(`select jsonb_build_object(${tables.map(({ name }) => `'${name}', (select jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text) from ${name} t)`).join(", ")}) as all`);
+  return row!.all;
+}
 
 describe("addItems", () => {
   it("adds a good item with version, price, picture and fingerprint", async () => {
@@ -87,7 +110,7 @@ describe("addItems", () => {
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
   });
 
-  it("refuses a bad name and skips the whole item, while saving other good items", async () => {
+  it("refuses a bad name, and saves nothing of the good items either", async () => {
     const report = await addItems(
       db,
       [
@@ -98,7 +121,7 @@ describe("addItems", () => {
     );
     expect(report.refused.length).toBeGreaterThanOrEqual(1);
     expect(report.refused.some((r) => r.includes("Bad Phone") || r.includes("demo@example.invalid"))).toBe(true);
-    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Apple", model: "iPhone 15 Pro" }]);
+    expect(await db.query("select maker, model from looks")).toEqual([]);
   });
 
   it("refuses the whole item when any part (version, price, twin, picture) is bad and saves nothing of it", async () => {
@@ -123,13 +146,12 @@ describe("addItems", () => {
       ],
     });
     const report = await addItems(db, [item], TODAY);
-    expect(report.refused).toHaveLength(6);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused).toHaveLength(5);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused.some((r) => r.includes("version") && r.includes("memory"))).toBe(true);
     expect(report.refused.some((r) => r.includes("price") && r.includes("pricedOn") && r.includes("future"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("url") && r.includes("https"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("fingerprint"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("Galaxy S24 Ultra") && r.includes("source link"))).toBe(true);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
@@ -139,7 +161,7 @@ describe("addItems", () => {
 
     const badTwin = await addItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24 Ultra" }] })], TODAY);
     expect(badTwin.refused).toHaveLength(2);
-    expect(badTwin.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(badTwin.refused[0]).toBe(NOTHING);
     expect(badTwin.refused[1]).toContain("Galaxy S24 Ultra");
     expect(badTwin.refused[1]).toContain("source link");
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
@@ -147,19 +169,15 @@ describe("addItems", () => {
 
   it("refuses unknown fields", async () => {
     const report = await addItems(db, [goodItem({ extraField: "nope" })], TODAY);
-    expect(report.refused).toHaveLength(1);
-    expect(report.refused[0]).toContain("extraField");
+    expect(report.refused).toHaveLength(2);
+    expect(report.refused[1]).toContain("extraField");
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
   });
 
   it("leaves nothing behind when a failure happens in the middle of saving an item", async () => {
-    const failingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => db.together([...steps, ["select 1 / 0"]]),
-    };
-    const report = await addItems(failingDb, [goodItem()], TODAY);
-    expect(report.refused.length).toBe(1);
-    expect(report.added).toEqual([]);
+    const failing = through((text, query, params) => (text.includes("insert into fingerprints") ? query("select 1 / 0") : query(text, params)));
+    const report = await addItems(failing, [goodItem()], TODAY);
+    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: division by zero."]);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from versions")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from prices")).toEqual([{ n: 0 }]);
@@ -197,7 +215,7 @@ describe("addItems", () => {
       TODAY,
     );
     expect(older.refused).toHaveLength(2);
-    expect(older.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(older.refused[0]).toBe(NOTHING);
     expect(older.refused[1]).toContain("used price");
     expect(older.refused[1]).toContain("same or a newer date");
     expect(older.refreshed).toEqual([]);
@@ -209,7 +227,7 @@ describe("addItems", () => {
       TODAY,
     );
     expect(same.refused).toHaveLength(2);
-    expect(same.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(same.refused[0]).toBe(NOTHING);
     expect(same.refused[1]).toContain("used price");
     expect(same.refreshed).toEqual([]);
 
@@ -230,7 +248,7 @@ describe("addItems", () => {
   it("refuses an existing item if the category differs", async () => {
     await addItems(db, [goodItem()], TODAY);
     const report = await addItems(db, [goodItem({ category: "tablet" })], TODAY);
-    expect(report.refused.length).toBe(1);
+    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: Saved under category phone, not tablet."]);
   });
 
   it("handles similar names with and without different", async () => {
@@ -245,8 +263,8 @@ describe("addItems", () => {
       [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", versions: [], pictures: [] })],
       TODAY,
     );
-    expect(withoutDiff.refused.length).toBe(1);
-    expect(withoutDiff.refused[0]).toContain("Model O Wireless");
+    expect(withoutDiff.refused.length).toBe(2);
+    expect(withoutDiff.refused[1]).toContain("Model O Wireless");
 
     const withDiff = await addItems(
       db,
@@ -273,7 +291,7 @@ describe("addItems", () => {
       twins: [
         { maker: "Apple", model: "iPhone 14 Pro" },
         { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" },
-        { maker: "Google", model: "Pixel 8 Pro" }, // in this file, but refused there -> none of a's twins are saved
+        { maker: "Google", model: "Pixel 8 Pro" }, // in this file, but refused there -> nothing is saved, and a is not blamed
       ],
       pictures: [goodPicture(0)],
     });
@@ -285,11 +303,7 @@ describe("addItems", () => {
     });
     const c = goodItem({ maker: "Google", model: "Pixel 8 Pro", pictures: [goodPicture(2, { width: 0 })] });
     const report = await addItems(db, [a, b, c], TODAY);
-    const ofA = report.refused.filter((line) => line.startsWith("Apple iPhone 15 Pro"));
-    expect(ofA).toHaveLength(3);
-    expect(ofA[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
-    expect(ofA.some((line) => line.includes("Its twin Google Pixel 8 Pro is refused in this file, so this item is not saved either."))).toBe(true);
-    expect(ofA.some((line) => line.includes("Its twin Apple iPhone 14 Pro is refused in this file, so this item is not saved either."))).toBe(true);
+    expect(report.refused).toEqual([NOTHING, expect.stringMatching(/^Google Pixel 8 Pro, picture 00000000: width/)]);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
     expect(await db.query("select maker, model from outside_twins")).toEqual([]);
@@ -318,7 +332,7 @@ describe("addItems", () => {
     });
     const report = await addItems(db, [item], TODAY);
     expect(report.refused).toHaveLength(4);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused).toContain("Apple iPhone 15 Pro, 256 GB: Appears twice in this item.");
     expect(report.refused.some((r) => r.includes("used price") && r.includes("twice"))).toBe(true);
     expect(report.refused.some((r) => r.includes("picture") && r.includes("twice"))).toBe(true);
@@ -340,7 +354,7 @@ describe("addItems", () => {
       TODAY,
     );
     expect(dupVersion.refused).toHaveLength(2);
-    expect(dupVersion.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(dupVersion.refused[0]).toBe(NOTHING);
     expect(dupVersion.refused[1]).toContain("256 GB");
     expect(dupVersion.refused[1]).toContain("twice");
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
@@ -358,24 +372,12 @@ describe("addItems", () => {
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
   });
 
-  it("refuses only the failing item when a database query outside together throws", async () => {
+  it("refuses the item at which the database fails, without the address, and still looks at the next one", async () => {
     let calls = 0;
-    const flakyDb: WritingDb = {
-      query: async <Row>(text: string, params?: unknown[]) => {
-        if (text.includes("similar_looks") && calls++ === 0) throw new Error("postgres://u:secret@h/db failed");
-        return db.query<Row>(text, params);
-      },
-      together: db.together,
-    };
-    const report = await addItems(
-      flakyDb,
-      [goodItem({ maker: "Apple", model: "iPhone 15 Pro" }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] })],
-      TODAY,
-    );
-    expect(report.refused).toHaveLength(1);
-    expect(report.refused[0]).toContain("iPhone 15 Pro");
-    expect(report.refused[0]).not.toContain("secret");
-    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Google", model: "Pixel 9" }]);
+    const flaky = through((text, query, params) => (text.includes("similar_looks") && calls++ === 0 ? Promise.reject(new Error("postgres://u:secret@h/db failed")) : query(text, params)));
+    await addItems(db, [goodItem({ maker: "Google", model: "Pixel 9", category: "tablet", versions: [], pictures: [] })], TODAY);
+    const report = await addItems(flaky, [goodItem(), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] })], TODAY);
+    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: (database address) failed.", "Google Pixel 9: Saved under category tablet, not phone."]);
   });
 });
 
@@ -411,7 +413,7 @@ describe("checkItems", () => {
       TODAY,
     );
     expect(report.refused).toHaveLength(2);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused[1]).toContain("used price");
     expect(report.refused[1]).toContain("different facts");
     expect(await db.query("select count(*)::int as n from known_looks")).toEqual([{ n: 0 }]);
@@ -420,7 +422,7 @@ describe("checkItems", () => {
     // Mismatched twins array
     const mismatch = await checkItems(db, [goodItem({ twins: [] })], TODAY);
     expect(mismatch.refused).toHaveLength(2);
-    expect(mismatch.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(mismatch.refused[0]).toBe(NOTHING);
     expect(mismatch.refused[1]).toContain("twins check");
     expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
   });
@@ -463,13 +465,13 @@ describe("checkItems", () => {
     const missing = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [unknownSha] })], TODAY);
     expect(missing.removed).toEqual([]);
     expect(missing.refused).toHaveLength(2);
-    expect(missing.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(missing.refused[0]).toBe(NOTHING);
     expect(missing.refused[1]).toContain(unknownSha.slice(0, 8));
     expect(missing.refused[1]).toContain("not saved");
 
     const overlap = await checkItems(db, [goodItem({ pictures: [pic0], wrongPictures: [pic0.sha256] })], TODAY);
     expect(overlap.removed).toEqual([]);
-    expect(overlap.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(overlap.refused[0]).toBe(NOTHING);
     expect(overlap.refused.some((r) => r.includes(pic0.sha256.slice(0, 8)) && r.includes("both pictures and wrongPictures"))).toBe(true);
     expect(await db.query("select sha256 from reference_pictures")).toEqual([{ sha256: pic0.sha256 }]);
     expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
@@ -529,7 +531,8 @@ describe("scripts/add-items.mjs", () => {
           `import { readFileSync } from "node:fs";
            import { addItems, formatReport } from "./src/catalogue/add.ts";
            const items = JSON.parse(readFileSync(${JSON.stringify(itemsFile)}, "utf8"));
-           const report = await addItems({ query: async () => [], together: async () => [] }, items, "${TODAY}");
+           const whole = async (work) => (await work({ query: async () => [{ names: [], versions: [] }] })).result;
+           const report = await addItems(whole, items, "${TODAY}");
            console.log(formatReport(report));
            if (report.refused.length > 0) process.exitCode = 1;`,
         ],
@@ -546,50 +549,6 @@ describe("scripts/add-items.mjs", () => {
 });
 
 describe("Round 2 fixes", () => {
-  it("1. handles concurrent add and check in both orders", async () => {
-    const pic0 = goodPicture(0);
-    const pic1 = goodPicture(1);
-    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
-
-    // Order A: add adds pic1 just before check's transaction runs -> check must NOT confirm the look.
-    let firedA = false;
-    const racingCheckDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!firedA) {
-          firedA = true;
-          await addItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const checkReport = await checkItems(racingCheckDb, [goodItem({ pictures: [pic0] })], TODAY);
-    expect(checkReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select checked_at from looks")).toEqual([{ checked_at: null }]);
-
-    // Order B: check confirms the look just before add's transaction runs -> add must clear checked_at and twins_checked_at.
-    let firedB = false;
-    const pic2 = goodPicture(2);
-    const racingAddDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!firedB) {
-          firedB = true;
-          await checkItems(db, [goodItem({ pictures: [pic0, pic1] })], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const addReport = await addItems(racingAddDb, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
-    expect(addReport.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    // Running add again succeeds and clears checked_at and twins_checked_at.
-    const retryAdd = await addItems(db, [goodItem({ pictures: [pic0, pic1, pic2] })], TODAY);
-    expect(retryAdd.refused).toEqual([]);
-    expect(await db.query("select checked_at, twins_checked_at from looks")).toEqual([
-      { checked_at: null, twins_checked_at: null },
-    ]);
-  });
-
   it("2. checks nothing when any picture is refused or contradictory", async () => {
     const pic0 = goodPicture(0);
     await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
@@ -666,7 +625,7 @@ describe("Round 2 fixes", () => {
       TODAY,
     );
     expect(report.refused).toHaveLength(3);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused.some((r) => r.includes("width"))).toBe(true);
     expect(report.refused.some((r) => r.includes("height"))).toBe(true);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
@@ -695,44 +654,6 @@ describe("Round 2 fixes", () => {
 });
 
 describe("Round 3 fixes", () => {
-  it("1. check refuses twins_checked_at when a look_twin or outside_twin is added just before together", async () => {
-    const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [goodPicture(0)] });
-    const b = goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [goodPicture(1)] });
-    await addItems(db, [a, b], TODAY);
-
-    // look_twins race
-    let firedLook = false;
-    const racingLookDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!firedLook) {
-          firedLook = true;
-          await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [goodPicture(0)] })], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const r1 = await checkItems(racingLookDb, [a], TODAY);
-    expect(r1.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ twins_checked_at: null }]);
-
-    // outside_twins race on item b
-    let firedOut = false;
-    const racingOutDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!firedOut) {
-          firedOut = true;
-          await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }], pictures: [goodPicture(1)] })], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const r2 = await checkItems(racingOutDb, [goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [{ maker: "Apple", model: "iPhone 15 Pro" }], pictures: [goodPicture(1)] })], TODAY);
-    expect(r2.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 14 Pro'")).toEqual([{ twins_checked_at: null }]);
-  });
-
   it("2. add clears twins_checked_at for both looks when adding a new twin, and keeps it when unchanged", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [goodPicture(0)] });
     const b = goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [goodPicture(1)] });
@@ -764,58 +685,6 @@ describe("Round 3 fixes", () => {
     ]);
   });
 
-  it("3. check reports price as refused (changed meanwhile) if replaced just before together", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    let fired = false;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!fired) {
-          fired = true;
-          await addItems(
-            db,
-            [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 49_000, pricedOn: "2026-12-22" })] }] })],
-            TODAY,
-          );
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await checkItems(racingDb, [goodItem()], TODAY);
-    expect(report.checked).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
-    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select checked_at from prices")).toEqual([{ checked_at: null }]);
-  });
-
-  it("4. add keeps a newer price saved just before together and reports it as refused", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    let fired = false;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!fired) {
-          fired = true;
-          await addItems(
-            db,
-            [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 50_000, pricedOn: "2026-12-24" })] }] })],
-            TODAY,
-          );
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(
-      racingDb,
-      [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }] })],
-      TODAY,
-    );
-    expect(report.refreshed).not.toContain("Apple iPhone 15 Pro, 256 GB, used price");
-    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select low_cents, priced_on from prices")).toEqual([
-      { low_cents: 50_000, priced_on: "2026-12-24" },
-    ]);
-  });
-
   it("5. refuses the whole item on a malformed entry in different or wrongPictures", async () => {
     const pic0 = goodPicture(0);
     await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [pic0] })], TODAY);
@@ -826,7 +695,7 @@ describe("Round 3 fixes", () => {
       [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: [123], versions: [], pictures: [] })],
       TODAY,
     );
-    expect(diffReport.refused[0]).toBe(`Glorious Model O- Wireless: ${NOTHING}`);
+    expect(diffReport.refused[0]).toBe(NOTHING);
     expect(diffReport.refused.some((r) => r.includes("different"))).toBe(true);
     expect(await db.query("select model from looks")).toEqual([{ model: "Model O Wireless" }]);
 
@@ -838,31 +707,9 @@ describe("Round 3 fixes", () => {
       [goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(1)], wrongPictures: ["not-a-sha"] })],
       TODAY,
     );
-    expect(wpReport.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(wpReport.refused[0]).toBe(NOTHING);
     expect(wpReport.refused.some((r) => r.includes("wrongPictures"))).toBe(true);
     expect(await everything()).toEqual(before);
-  });
-
-  it("6. check does not report unchanged for a previously checked look if checked_at was cleared just before together", async () => {
-    const pic0 = goodPicture(0);
-    await addItems(db, [goodItem({ pictures: [pic0] })], TODAY);
-    await checkItems(db, [goodItem({ pictures: [pic0] })], TODAY);
-
-    let fired = false;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!fired) {
-          fired = true;
-          await db.query("update looks set checked_at = null, twins_checked_at = null");
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await checkItems(racingDb, [goodItem({ pictures: [pic0] })], TODAY);
-    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro");
-    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twins check");
-    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
   });
 });
 
@@ -905,73 +752,6 @@ describe("Round 4 fixes", () => {
 });
 
 describe("Round 5 fixes", () => {
-  const STALE = "Something else changed this item meanwhile. Run the file again.";
-
-  it("1. guard refuses add/check when another run changes a picture owner, category, similar name, version, price, or twin before together", async () => {
-    const pic0 = goodPicture(0);
-    const pic1 = goodPicture(1);
-
-    const raceCases: [string, () => Promise<void>, () => Promise<void>, Record<string, unknown>][] = [
-      [
-        "same picture for another item",
-        async () => {},
-        async () => { await addItems(db, [goodItem({ maker: "Google", model: "Pixel 9", pictures: [pic0] })], TODAY); },
-        goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [pic0] }),
-      ],
-      [
-        "same name in another category",
-        async () => {},
-        async () => { await addItems(db, [goodItem({ category: "tablet", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] })], TODAY); },
-        goodItem({ category: "phone", maker: "Apple", model: "iPhone 15 Pro", versions: [], pictures: [] }),
-      ],
-      [
-        "similar name",
-        async () => {},
-        async () => { await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] })], TODAY); },
-        goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", versions: [], pictures: [] }),
-      ],
-      [
-        "version added meanwhile",
-        async () => { await addItems(db, [goodItem({ versions: [], pictures: [pic0] })], TODAY); },
-        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }], pictures: [pic0] })], TODAY); },
-        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 44_000 })] }], pictures: [pic0] }),
-      ],
-      [
-        "price changed meanwhile",
-        async () => { await addItems(db, [goodItem({ pictures: [pic0] })], TODAY); },
-        async () => { await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 50_000, pricedOn: "2026-12-24" })] }], pictures: [pic0] })], TODAY); },
-        goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents: 42_000, pricedOn: "2026-12-22" })] }], pictures: [pic0] }),
-      ],
-      [
-        "twin added meanwhile",
-        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [], pictures: [pic0] }), goodItem({ maker: "Apple", model: "iPhone 14 Pro", twins: [], pictures: [pic1] })], TODAY); },
-        async () => { await addItems(db, [goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Apple", model: "iPhone 14 Pro" }], pictures: [pic0] })], TODAY); },
-        goodItem({ maker: "Apple", model: "iPhone 15 Pro", twins: [{ maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" }], pictures: [pic0] }),
-      ],
-    ];
-
-    for (const [name, setup, interfere, item] of raceCases) {
-      await db.query("truncate looks, look_twins cascade");
-      await setup();
-      let fired = false;
-      const racingDb: WritingDb = {
-        query: db.query,
-        together: async (steps) => {
-          if (!fired) {
-            fired = true;
-            await interfere();
-          }
-          return db.together(steps);
-        },
-      };
-      const report = await addItems(racingDb, [item], TODAY);
-      expect(report.refused.some((r) => r.includes(STALE)), name).toBe(true);
-      // Running again gives the right result (no stale error).
-      const retry = await addItems(db, [item], TODAY);
-      expect(retry.refused.some((r) => r.includes(STALE)), `${name} retry`).toBe(false);
-    }
-  });
-
   it("2. never loses a saved picture credit when the file omits credit", async () => {
     const picWithCredit = goodPicture(0, { credit: "Original Author" });
     await addItems(db, [goodItem({ pictures: [picWithCredit] })], TODAY);
@@ -1046,23 +826,7 @@ describe("Round 5 fixes", () => {
 });
 
 describe("Round 6 fixes", () => {
-  const STALE = "Something else changed this item meanwhile. Run the file again.";
   const s24 = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
-
-  /** The other run happens once, just before the first transaction. */
-  const raced = (interfere: () => Promise<unknown>): WritingDb => {
-    let fired = false;
-    return {
-      query: db.query,
-      together: async (steps) => {
-        if (!fired) {
-          fired = true;
-          await interfere();
-        }
-        return db.together(steps);
-      },
-    };
-  };
 
   it("1. check confirms nothing when wrongPictures names a picture that is not saved for this item", async () => {
     await addItems(db, [goodItem()], TODAY);
@@ -1070,14 +834,14 @@ describe("Round 6 fixes", () => {
     const report = await checkItems(db, [goodItem({ wrongPictures: ["f".repeat(64)] })], TODAY);
     expect(await everything()).toEqual(before);
     expect(report.checked).toEqual([]);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
   });
 
   it("2a. check never takes a missing outside twin link as a match", async () => {
     await addItems(db, [goodItem({ twins: [s24] })], TODAY);
     const report = await checkItems(db, [goodItem({ twins: [{ maker: "Samsung", model: "Galaxy S24" }] })], TODAY);
     expect(report.refused).toEqual([
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       "Apple iPhone 15 Pro, twins check: The link of Samsung Galaxy S24 is missing.",
     ]);
     expect(await db.query("select twins_checked_at from looks")).toEqual([{ twins_checked_at: null }]);
@@ -1088,7 +852,7 @@ describe("Round 6 fixes", () => {
     const pixel = { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/pixel9" };
     const report = await addItems(db, [goodItem({ twins: [s24, twice, pixel] })], TODAY);
     expect(report.refused).toEqual([
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       expect.stringMatching(/twin samsung GALAXY S24: Appears twice in this item\./i),
     ]);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
@@ -1100,7 +864,7 @@ describe("Round 6 fixes", () => {
     const before = await everything();
     const wrongFirst = { maker: "samsung", model: "GALAXY  S24", sourceUrl: "https://example.com/other" };
     const report = await checkItems(db, [goodItem({ twins: [wrongFirst, s24] })], TODAY);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused.some((r) => r.includes("Appears twice"))).toBe(true);
     expect(await everything()).toEqual(before);
   });
@@ -1113,45 +877,6 @@ describe("Round 6 fixes", () => {
     expect(again.refused).toEqual([]);
     expect(again.added).toEqual([]);
     expect(again.unchanged).toEqual(["Glorious Model O Wireless", "Glorious Model O- Wireless"]);
-  });
-
-  it("guard: add saves no outside twin when the twin gets its own entry just before", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    let calls = 0;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        // The first transaction saves the item, the second its twin.
-        if (++calls === 2) await addItems(db, [goodItem({ maker: "Samsung", model: "Galaxy S24", versions: [], pictures: [] })], TODAY);
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
-    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twins: ${STALE}`]);
-    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
-  });
-
-  it("guard: check confirms nothing when a named twin gets its own entry just before", async () => {
-    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
-    const racingDb = raced(() => addItems(db, [goodItem({ maker: "Samsung", model: "Galaxy S24", versions: [], pictures: [] })], TODAY));
-    const report = await checkItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
-    expect(report.refused).toEqual([`Apple iPhone 15 Pro: ${STALE}`]);
-    expect(await db.query("select twins_checked_at from looks where maker = 'Apple'")).toEqual([{ twins_checked_at: null }]);
-  });
-
-  it("guard: add does not call an outside twin unchanged when it went away just before", async () => {
-    await addItems(db, [goodItem({ twins: [s24] })], TODAY);
-    let calls = 0;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (++calls === 2) await db.query("delete from outside_twins");
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(racingDb, [goodItem({ twins: [s24] })], TODAY);
-    expect(report.unchanged).not.toContain("Apple iPhone 15 Pro, twin Samsung Galaxy S24");
-    expect(report.refused).toEqual([`Apple iPhone 15 Pro, twins: ${STALE}`]);
   });
 });
 
@@ -1187,7 +912,7 @@ describe("name fingerprints (T-022)", () => {
     for (const half of [{ words: WORDS }, { nameFingerprint: unitVector(511) }]) {
       const report = await addItems(db, [goodItem(half)], TODAY);
       expect(report.refused).toEqual([
-        `Apple iPhone 15 Pro: ${NOTHING}`,
+        NOTHING,
         `${LABEL}: words and nameFingerprint go together.`,
       ]);
     }
@@ -1203,14 +928,14 @@ describe("name fingerprints (T-022)", () => {
     ]) {
       const report = await addItems(db, [named(bad)], TODAY);
       expect(report.refused).toHaveLength(2);
-      expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+      expect(report.refused[0]).toBe(NOTHING);
       expect(report.refused[1]).toContain(LABEL);
     }
     expect(await savedName()).toEqual([]);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     const checked = await checkItems(db, [named({ nameFingerprint: [0, 0, 0] })], TODAY);
     expect(checked.refused).toHaveLength(2);
-    expect(checked.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(checked.refused[0]).toBe(NOTHING);
     expect(checked.refused[1]).toContain(LABEL);
     expect(await checkedAt()).toEqual([]);
   });
@@ -1222,12 +947,12 @@ describe("name fingerprints (T-022)", () => {
 
     const words = await addItems(db, [named({ words: "Apple iPhone 15 Pro, black phone" })], TODAY);
     expect(words.refused).toEqual([
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       `${LABEL}: Other words are saved for this item, and what is saved never changes.`,
     ]);
     const numbers = await addItems(db, [named({ nameFingerprint: away(0.002) })], TODAY);
     expect(numbers.refused).toEqual([
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       `${LABEL}: Other numbers are saved for these words, and what is saved never changes.`,
     ]);
     const near = await addItems(db, [named({ nameFingerprint: away(0.0005) })], TODAY);
@@ -1252,7 +977,7 @@ describe("name fingerprints (T-022)", () => {
   it("confirms the look only when the words in the file are exactly the saved ones", async () => {
     await addItems(db, [named()], TODAY);
     const refusal = [
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       "Apple iPhone 15 Pro, words: The words in the file are not the saved ones.",
     ];
     for (const item of [goodItem(), named({ words: WORDS.toLowerCase() })]) {
@@ -1279,31 +1004,13 @@ describe("name fingerprints (T-022)", () => {
     const bare = named({ model: "iPhone 14 Pro", versions: [], pictures: [] });
     const nameless = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
     const lacking = ["Apple iPhone 14 Pro: no picture, no price.", "Google Pixel 9: no name fingerprint."];
-    // One entry for each item (round 14): an item that stands twice is refused, so it does not count.
+    // A refused file would add nothing, so it says nothing about that either.
     const twice = await addItems(db, [named(), bare, nameless, named()], TODAY);
-    expect(twice.refused).toEqual(Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 4)."));
-    expect(twice.recognition).toEqual(["The app could recognise 0 of 2 items once they are checked.", ...lacking]);
+    expect(twice.refused).toEqual([NOTHING, ...Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 4).")]);
+    expect(twice.recognition).toEqual([]);
     const report = await addItems(db, [named(), bare, nameless], TODAY);
     expect(report.recognition).toEqual(["The app could recognise 1 of 3 items once they are checked.", ...lacking]);
     expect(formatReport(report).split("\n\n").at(-1)).toContain("Recognition (3):");
-  });
-
-  it("saves nothing over words that another run saved meanwhile", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    let fired = false;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!fired) {
-          fired = true;
-          await addItems(db, [named({ words: "Apple iPhone 15 Pro, black phone" })], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(racingDb, [named()], TODAY);
-    expect(report.refused).toEqual(["Apple iPhone 15 Pro: Something else changed this item meanwhile. Run the file again."]);
-    expect((await savedName()).map((row) => row.words)).toEqual(["Apple iPhone 15 Pro, black phone"]);
   });
 });
 
@@ -1320,7 +1027,7 @@ describe("Round 7 fixes", () => {
     const report = await checkItems(db, [goodItem({ pictures: [entry], wrongPictures: [wrong] })], TODAY);
     expect(await everything()).toEqual(before);
     expect(report.removed).toEqual([]);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused[0]).toBe(NOTHING);
     expect(report.refused[1]).toContain(reason);
   });
 
@@ -1350,13 +1057,12 @@ describe("Round 7 fixes", () => {
 
   it("3. survives 150,000 bad entries, lists the first 20 with a count, and goes on", async () => {
     const huge = goodItem({ versions: Array(150_000).fill(0), twins: [{ maker: "Samsung", model: "Galaxy S24" }] });
-    const next = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
+    const next = goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], extra: 1 });
     const report = await addItems(db, [huge, next], TODAY);
-    expect(report.refused).toHaveLength(22);
-    expect(report.refused[0]).toBe(`Apple iPhone 15 Pro: ${NOTHING}`);
+    expect(report.refused).toHaveLength(23);
     expect(report.refused[1]).toContain("version");
-    expect(report.refused[21]).toBe("Apple iPhone 15 Pro: And 149981 more refusals.");
-    expect(report.added).toContain("Google Pixel 9");
+    expect(report.refused[21]).toBe("Apple iPhone 15 Pro: And 149980 more refusals.");
+    expect(report.refused[22]).toContain("Google Pixel 9: Unrecognized key");
   }, 60_000);
 
   it.each(["__proto__", "constructor", "toString"])("4. refuses the unknown field %s in every object of the file", async (key) => {
@@ -1386,8 +1092,9 @@ describe("name fingerprints in a merged report and with odd input (T-022)", () =
   it("never cuts the recognition lines at the limit for refusals", async () => {
     const bad = Array.from({ length: 25 }, (_, i) => named({ model: `iPhone ${i + 20}`, versions: Array(25).fill(0), pictures: [] }));
     const bare = Array.from({ length: 25 }, (_, i) => named({ model: `iPhone ${i + 50}`, versions: [], pictures: [] }));
-    const report = await addItems(db, [...bad, ...bare], TODAY);
-    expect(report.refused.filter((r) => r.includes("more refusals"))).toHaveLength(25);
+    const mixed = await addItems(db, [...bad, ...bare], TODAY);
+    expect(mixed.refused.filter((r) => r.includes("more refusals"))).toHaveLength(25);
+    const report = await addItems(db, bare, TODAY);
     expect(report.recognition).toHaveLength(26); // the total, and a line for each saved item
     expect(report.recognition[0]).toBe("The app could recognise 0 of 25 items once they are checked.");
 
@@ -1406,18 +1113,16 @@ describe("name fingerprints in a merged report and with odd input (T-022)", () =
     ["a huge list as words", { words: Array(3_000_000).fill("x") }],
     ["an object with __proto__ as words", { words: proto }],
     ["a huge line as words", { words: "very ".repeat(200_000) }],
-  ])("refuses %s, changes nothing of that item and goes on", async (_, odd) => {
-    const next = named({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] });
+  ])("refuses %s, and still looks at the next item", async (_, odd) => {
+    const next = named({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], extra: 1 });
     const report = await addItems(db, [named(odd), next], TODAY);
     expect(report.refused).toEqual([
-      `Apple iPhone 15 Pro: ${NOTHING}`,
+      NOTHING,
       expect.stringContaining(`${LABEL}: `),
+      expect.stringContaining("Google Pixel 9: Unrecognized key"),
     ]);
-    expect(report.added).toContain("Google Pixel 9, name fingerprint");
-    expect(await db.query("select maker, model from looks")).toEqual([{ maker: "Google", model: "Pixel 9" }]);
-    expect(await db.query("select count(*)::int as n from name_fingerprints_models_1")).toEqual([{ n: 1 }]);
     const checked = await checkItems(db, [named(odd)], TODAY);
-    expect(checked.checked).not.toContain("Apple iPhone 15 Pro");
+    expect(checked.refused[1]).toContain(`${LABEL}: `);
   }, 60_000);
 });
 
@@ -1489,10 +1194,12 @@ describe("Round 8 fixes", () => {
     ["twin added", withTwins(outside, entry, { maker: "Google", model: "Pixel 9", sourceUrl: "https://example.com/p9" }), ["twins"]],
   ];
 
-  it.each(changes)("1. check refuses a change of %s and leaves that part unchecked", async (_, changed, parts) => {
+  it.each(changes)("1. check refuses a change of %s and leaves that part unchecked", async (name, changed, parts) => {
     await setUp();
     const report = await checkItems(db, [changed], TODAY);
-    expect(report.refused.length).toBeGreaterThan(0);
+    // What a checker takes out is no mistake (round 16). It stays unchecked and is listed.
+    if (/^(version|price) left out$/.test(name)) expect(report).toMatchObject({ refused: [], leftOut: expect.arrayContaining([expect.stringContaining("so it stays unchecked")]) });
+    else expect(report.refused.length).toBeGreaterThan(0);
     for (const part of parts) expect(await db.query(unchecked[part]), part).toEqual([{ at: null }]);
   });
 
@@ -1512,36 +1219,10 @@ describe("Round 8 fixes", () => {
     expect(await db.query("select checked_at from versions")).toEqual([{ checked_at: null }]);
   });
 
-  it.each([1, 2])("2. keeps the message of a failed save (transaction %i)", async (failing) => {
-    let calls = 0;
-    const failingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (++calls === failing) throw new Error("connection lost");
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(failingDb, [goodItem({ twins: [outside] })], TODAY);
-    expect(report.refused[0]).toBe(
-      failing === 1
-        ? "Apple iPhone 15 Pro: connection lost."
-        : "Apple iPhone 15 Pro, twins: connection lost.",
-    );
-    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: failing === 1 ? 0 : 1 }]);
-    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
-  });
-
-  it("2. keeps the message that something changed meanwhile", async () => {
-    await addItems(db, [goodItem()], TODAY);
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        await db.query("update looks set checked_at = now()");
-        return db.together(steps);
-      },
-    };
-    const report = await checkItems(racingDb, [goodItem()], TODAY);
-    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: Something else changed this item meanwhile. Run the file again.");
+  it.each([["the item", "insert into looks"], ["its twins", "insert into outside_twins"]])("2. keeps the message when saving %s fails", async (_, failing) => {
+    const flaky = through((text, query, params) => (text.includes(failing) ? Promise.reject(new Error("connection lost")) : query(text, params)));
+    const report = await addItems(flaky, [goodItem({ twins: [outside] })], TODAY);
+    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: connection lost."]);
   });
 });
 
@@ -1560,13 +1241,11 @@ describe("one wrong part refuses the whole item", () => {
     ["an entry in different", { different: ["Apple iPhone 14 Pro", 5] }],
     ["the words", { words: "phone" }],
     ["wrongPictures in add", { wrongPictures: ["a".repeat(64)] }],
-  ])("add saves nothing of an item when %s is wrong, and goes on with the next one", async (_, wrong) => {
-    const report = await addItems(db, [goodItem(wrong), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(5)] })], TODAY);
-    expect(await db.query("select model from looks")).toEqual([{ model: "Pixel 9" }]);
-    expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
-    expect(report.refused[0]).toBe("Apple iPhone 15 Pro: Nothing about this item was changed. Correct what is listed here and run the file again.");
-    expect(report.refused.length).toBeGreaterThan(1);
-    expect(report.added.every((line) => line.startsWith("Google Pixel 9"))).toBe(true);
+  ])("add saves nothing when %s is wrong, and still looks at the next item", async (_, wrong) => {
+    const report = await addItems(db, [goodItem(wrong), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(5)], extra: 1 })], TODAY);
+    expect(await db.query("select model from looks")).toEqual([]);
+    expect(report.refused[1]).toMatch(/^Apple iPhone 15 Pro/);
+    expect(report.refused.at(-1)).toContain("Google Pixel 9: Unrecognized key");
   });
 
   it("add changes nothing about a saved and checked item when one part of the file is wrong", async () => {
@@ -1594,86 +1273,60 @@ describe("one wrong part refuses the whole item", () => {
     const second = goodItem({ model: "iPhone 14", different: ["Apple iPhone 15 Pro"], pictures: [picture(1)], twins: [{ maker: "Google", model: "Pixel 9" }] });
     const third = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(2)], ...wrong });
     for (const file of [[first, second, third], [third, second, first]]) {
-      const report = await addItems(db, file, TODAY);
+      const { refused } = await addItems(db, file, TODAY);
       expect(await everything()).toEqual(before);
-      expect(report.added).toEqual([]);
-      expect(report.refused.some((line) => line.includes("Its twin Apple iPhone 14 is refused in this file, so this item is not saved either."))).toBe(true);
+      // Only the wrong one is blamed, and nobody for having it as a twin.
+      expect(refused.length).toBeGreaterThan(1);
+      expect(refused.slice(1).filter((line) => !line.startsWith("Google Pixel 9"))).toEqual([]);
     }
   });
 
-  it("refuses only the item at which the database fails, whichever question it was, and always gives a report", async () => {
-    const file = [goodItem({ pictures: [picture(0)] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)] })];
+  it.each([["add", addItems], ["check", checkItems]] as const)("%s saves nothing whichever question the database fails at, always gives a report, and still looks at the rest", async (mode, work) => {
+    const file = [goodItem({ pictures: [picture(0)], twins: [{ maker: "Google", model: "Pixel 9" }, outside] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)], twins: [{ maker: "Apple", model: "iPhone 15 Pro" }] })];
+    if (mode === "check") await addItems(db, file, TODAY);
+    const start = db.whole;
     let asked = 0;
-    const counting: WritingDb = { query: ((text: string, params?: unknown[]) => { asked += 1; return db.query(text, params); }) as WritingDb["query"], together: db.together };
-    await addItems(counting, file, TODAY);
+    // First only count: the whole is undone again.
+    await work({ whole: (inner) => start(async (inside) => ({ ...(await inner({ query: ((text: string, params?: unknown[]) => { asked += 1; return inside.query(text, params); }) as Db["query"] })), keep: false })) }, file, TODAY);
+    expect(asked).toBeGreaterThan(8);
     for (let failing = 1; failing <= asked; failing++) {
-      await db.query("truncate looks restart identity cascade");
-      let count = 0;
-      const flaky: WritingDb = { query: ((text: string, params?: unknown[]) => { count += 1; return count === failing ? Promise.reject(new Error("the connection was lost")) : db.query(text, params); }) as WritingDb["query"], together: db.together };
-      const report = await addItems(flaky, file, TODAY);
-      const saved = await db.query("select model from looks order by id");
-      expect(saved.length, `question ${failing}`).toBeGreaterThanOrEqual(1);
-      expect([...report.refused, ...report.recognition].join(" ")).toContain("the connection was lost");
+      for (const real of [false, true]) { // a failure that only we see, and one that Postgres itself knows about
+        let count = 0;
+        const flaky = through((text, query, params) => (++count !== failing ? query(text, params) : real ? query("select 1 / 0") : Promise.reject(new Error("the connection was lost"))));
+        const { refused } = await work(flaky, file, TODAY);
+        expect(refused.join(" "), `question ${failing}`).toMatch(real ? /division by zero/ : /the connection was lost/);
+      }
     }
+    expect((await work(db, file, TODAY)).refused).toEqual([]);
   });
 
-  it("counts neither of two items as unlike all others when saving them as twins fails", async () => {
+  it("leaves both checks alone when saving two items as twins fails", async () => {
     const [phone, other] = [goodItem({ twins: [] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], twins: [] })];
     await addItems(db, [phone, other], TODAY);
     await checkItems(db, [phone, other], TODAY);
-    const known = () => db.query<{ n: number }>("select count(*)::int as n from looks where twins_checked_at is not null");
-    expect(await known()).toEqual([{ n: 2 }]);
-    const failing: WritingDb = {
-      query: db.query,
-      together: ((steps: Parameters<WritingDb["together"]>[0]) => steps.some(([text]) => text.includes("insert into look_twins")) ? Promise.reject(new Error("the connection was lost")) : db.together(steps)) as WritingDb["together"],
-    };
+    const failing = through((text, query, params) => (text.includes("insert into look_twins") ? Promise.reject(new Error("the connection was lost")) : query(text, params)));
     const report = await addItems(failing, [{ ...phone, twins: [{ maker: "Google", model: "Pixel 9" }] }], TODAY);
-    expect(report.refused.join(" ")).toContain("the connection was lost");
+    expect(report.refused).toEqual([NOTHING, "Apple iPhone 15 Pro: the connection was lost."]);
     expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
-    expect(await known()).toEqual([{ n: 0 }]);
+    expect(await db.query("select count(*)::int as n from looks where twins_checked_at is not null")).toEqual([{ n: 2 }]);
   });
 
-  it("refuses an item whose twin has a wrong entry in the same file, also with a link or when the twin is saved", async () => {
+  it("saves nothing when a twin has a wrong entry in the same file, also with a link or when the twin is saved", async () => {
     const twin = { maker: "Google", model: "Pixel 9" };
     const other = goodItem({ ...twin, pictures: [goodPicture(1)] });
-    const refused = "Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.";
-    const linked = await addItems(db, [goodItem({ twins: [{ ...twin, sourceUrl: "https://example.com/p9" }] }), { ...other, extra: 1 }], TODAY);
-    expect(linked.refused).toContain(refused);
-    expect(linked.added).toEqual([]);
+    const refused = [NOTHING, 'Google Pixel 9: Unrecognized key: "extra".'];
+    expect((await addItems(db, [goodItem({ twins: [{ ...twin, sourceUrl: "https://example.com/p9" }] }), { ...other, extra: 1 }], TODAY)).refused).toEqual(refused);
     await addItems(db, [other], TODAY);
-    const saved = await addItems(db, [goodItem({ twins: [twin] }), { ...other, extra: 1 }], TODAY);
-    expect(saved.refused).toContain(refused);
-    expect(saved.added).toEqual([]);
+    expect((await addItems(db, [goodItem({ twins: [twin] }), { ...other, extra: 1 }], TODAY)).refused).toEqual(refused);
   });
 
-  it("clears a check of the twins that another run gave between saving an item and saving its twins", async () => {
-    const [phone, other, third] = [goodItem({ twins: [] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], twins: [] }), goodItem({ maker: "Sony", model: "Xperia 1", pictures: [goodPicture(2)] })];
-    await addItems(db, [phone, other, third], TODAY);
-    await checkItems(db, [phone, other], TODAY);
-    let saves = 0;
-    const between: WritingDb = {
-      query: db.query,
-      together: (async (steps: Parameters<WritingDb["together"]>[0]) => {
-        const result = await db.together(steps);
-        if (++saves === 1) await checkItems(db, [phone], TODAY);
-        return result;
-      }) as WritingDb["together"],
-    };
-    // The picture of the new twin belongs to another item, so the twin is refused, and with it the pair.
-    const report = await addItems(between, [{ ...phone, twins: [{ maker: "Nokia", model: "G42", sourceUrl: "https://example.com/g42" }, { maker: "Nokia", model: "3310" }] },
-      goodItem({ maker: "Nokia", model: "3310", pictures: [goodPicture(2)] })], TODAY);
-    expect(report.refused.join(" ")).toContain("None of its twins were saved");
-    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ twins_checked_at: null }]);
-  });
-
-  it("refuses whoever names a twin with one wrong entry, in every order of the file", async () => {
+  it("saves nothing when one of two entries of a twin is wrong, in every order of the file", async () => {
     const twin = { maker: "Google", model: "Pixel 9" };
     const [a, b] = [goodItem({ twins: [twin] }), goodItem({ ...twin, pictures: [goodPicture(1)] })];
     for (const file of [[a, b, { ...b, extra: 1 }], [a, { ...b, extra: 1 }, b], [{ ...b, extra: 1 }, a, b]]) {
-      await db.query("truncate looks restart identity cascade");
       const report = await addItems(db, file, TODAY);
-      expect(report.added.some((line) => line.startsWith("Apple"))).toBe(false);
-      expect(report.refused).toContain("Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+      expect(report.refused).toContain('Google Pixel 9: Unrecognized key: "extra".');
+      expect(report.refused.some((line) => line.startsWith("Apple"))).toBe(false);
     }
   });
 
@@ -1708,16 +1361,12 @@ describe("one wrong part refuses the whole item", () => {
     for (const field of ["condition", "lowCents", "highCents", "basis", "evidenceCount", "sourceUrl", "sourceName", "pricedOn"]) expect(line).toContain(field);
   });
 
-  it("saves all twins of an item or none", async () => {
-    // The twin stands in the same file and is refused before anything is saved, so the item is refused too.
+  it("saves no twin when the entry of another twin is refused, and blames only that entry", async () => {
     const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
     const report = await addItems(db, [goodItem({ twins: [outside, { maker: "Google", model: "Pixel 9" }] }), refusedTwin], TODAY);
     expect(await db.query("select model from looks")).toEqual([]);
     expect(await db.query("select count(*)::int as n from outside_twins")).toEqual([{ n: 0 }]);
-    expect(report.refused.slice(0, 2)).toEqual([
-      "Apple iPhone 15 Pro: Nothing about this item was changed. Correct what is listed here and run the file again.",
-      "Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.",
-    ]);
+    expect(report.refused).toEqual([NOTHING, expect.stringMatching(/^Google Pixel 9, picture 00000000: width/)]);
   });
 
   it("check never confirms the price of a version that is spelled in another way", async () => {
@@ -1744,7 +1393,9 @@ describe("one wrong part refuses the whole item", () => {
     const report = await checkItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice()] }] })], TODAY);
     expect(report.checked).toContain("Apple iPhone 15 Pro");
     expect(await db.query("select condition, checked_at is not null as checked from prices order by condition")).toEqual([{ condition: "new", checked: false }, { condition: "used", checked: true }]);
-    expect(report.refused).toEqual([expect.stringContaining("new price: Saved, but not in the file")]);
+    expect(report.refused).toEqual([]);
+    expect(formatReport(report)).toContain("Left out (1):");
+    expect(report.leftOut).toEqual([expect.stringContaining("new price: Saved, but not in the file")]);
   });
 
   it("names each picture by the start of its sha256", async () => {
@@ -1765,7 +1416,7 @@ describe("one wrong part refuses the whole item", () => {
     const before = await everything();
     const report = await addItems(db, [goodItem({ pictures: [picture(0, { url: "https://example.com/new.jpg" })], ...wrong })], TODAY);
     expect(await everything()).toEqual(before);
-    expect(report.refused[0]).toContain("Nothing about this item was changed");
+    expect(report.refused[0]).toContain("Nothing was saved");
     expect(report.refused[1]).toContain("twin");
   });
 
@@ -1801,14 +1452,12 @@ describe("one wrong part refuses the whole item", () => {
     expect(report.refused[1]).toMatch(/^Apple iPhone 15 Pro, picture abcdef12: width .*, height /);
   });
 
-  it("does not let a broken name elsewhere in the file stop an item with a twin", async () => {
+  it("does not blame an item with a twin for a broken name elsewhere in the file", async () => {
     const pixel = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1)] });
     for (const broken of [{ maker: "Bad\u0000", model: "One" }, { maker: "Bad", model: "x".repeat(5_000) }, { maker: 5 }, null]) {
-      await db.query("truncate looks cascade");
       const report = await addItems(db, [goodItem({ twins: [{ maker: "Google", model: "Pixel 9" }] }), pixel, broken], TODAY);
+      expect(report.refused.length).toBeGreaterThan(1);
       expect(report.refused.filter((line) => /iPhone|Pixel/.test(line))).toEqual([]);
-      expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 2 }]);
-      expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
     }
   });
 
@@ -1850,17 +1499,16 @@ describe("Round 10 fixes", () => {
   const picture = (n: number, overrides: Record<string, unknown> = {}) => goodPicture(n, overrides);
   const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
 
-  it("1. refuses items transitively when a twin chain ends in a refused entry", async () => {
+  it("1. saves nothing when a twin chain ends in a refused entry, and blames only that entry", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [picture(0)] });
     const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Sony", model: "Xperia 1" }], pictures: [picture(1)] });
     const c = goodItem({ maker: "Sony", model: "Xperia 1", pictures: [picture(2, { width: 0 })] });
     const report = await addItems(db, [a, b, c], TODAY);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
-    expect(report.refused).toContain("Apple iPhone 15: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
-    expect(report.refused).toContain("Google Pixel 9: Its twin Sony Xperia 1 is refused in this file, so this item is not saved either.");
+    expect(report.refused).toEqual([NOTHING, expect.stringMatching(/^Sony Xperia 1, picture 00000000: width/)]);
   });
 
-  it("1. clears twins_checked_at when a twin only fails while saving (picture used by another item)", async () => {
+  it("1. saves nothing, and keeps twins_checked_at, when a twin only fails while saving (picture used by another item)", async () => {
     const other = goodItem({ maker: "OnePlus", model: "12", pictures: [picture(5)] });
     await addItems(db, [other], TODAY);
     const a = goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [picture(0)] });
@@ -1870,8 +1518,8 @@ describe("Round 10 fixes", () => {
 
     const badTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(5)] }); // sha already used by OnePlus 12
     const report = await addItems(db, [goodItem({ twins: [{ maker: "Google", model: "Pixel 9" }] }), badTwin], TODAY);
-    expect(report.refused.some((line) => line.includes("Apple iPhone 15 Pro: None of its twins were saved"))).toBe(true);
-    expect(await db.query("select model, twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ model: "iPhone 15 Pro", twins_checked_at: null }]);
+    expect(report.refused).toEqual([NOTHING, "Google Pixel 9, picture 00000000: This picture is already used by another item."]);
+    expect(await db.query("select twins_checked_at is not null as ok from looks where model = 'iPhone 15 Pro'")).toEqual([{ ok: true }]);
     expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
   });
 
@@ -1889,7 +1537,7 @@ describe("Round 10 fixes", () => {
     const refusedTwin = goodItem({ maker: "Google", model: "Pixel 9", pictures: [picture(1, { width: 0 })] });
     const report = await addItems(db, [updated, refusedTwin], TODAY);
     expect(await everything()).toEqual(before);
-    expect(report.refused).toContain("Apple iPhone 15 Pro: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(report.refused).toEqual([NOTHING, expect.stringMatching(/^Google Pixel 9, picture 00000000: width/)]);
   });
 
   it("2. refuses words in add when the item is already saved with a different spelling", async () => {
@@ -1939,43 +1587,15 @@ describe("Round 10 fixes", () => {
 });
 
 describe("round 11", () => {
-  it("1. keeps twins_checked_at when a failed twin save has no missing twins", async () => {
-    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
-    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
-    await addItems(db, [a, b], TODAY);
-
-    // Check both items just before the twin transaction of re-adding `a` runs.
-    let togetherCalls = 0;
-    let checkedMeanwhile = false;
-    const racingDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        togetherCalls += 1;
-        if (togetherCalls === 2) {
-          checkedMeanwhile = true;
-          await checkItems(db, [a, b], TODAY);
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(racingDb, [a], TODAY);
-    expect(checkedMeanwhile).toBe(true);
-    expect(report.refused.some((r) => r.includes("Something else changed this item meanwhile"))).toBe(true);
-    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
-      { model: "Pixel 9", ok: true },
-      { model: "iPhone 15", ok: true },
-    ]);
-  });
-
-  it("2. refuses an item in check when its twin's entry is refused for a missing link", async () => {
+  it("2. check confirms nothing when its twin's entry is refused for a missing link", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
     const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Sony", model: "Xperia 1", sourceUrl: "https://example.com/xperia-1" }], pictures: [goodPicture(1)] });
     await addItems(db, [a, b], TODAY);
 
     const bMissingLink = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Sony", model: "Xperia 1" }], pictures: [goodPicture(1)] });
     const report = await checkItems(db, [a, bMissingLink], TODAY);
-    expect(report.refused.some((r) => r.includes("Apple iPhone 15") && r.includes("Google Pixel 9"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("Google Pixel 9") && r.includes("Sony Xperia 1"))).toBe(true);
+    expect(report.refused.length).toBeGreaterThan(1);
+    expect(report.refused.slice(1).every((r) => r.includes("Google Pixel 9") && (r.includes("Sony Xperia 1") || r.includes("Twins in file")))).toBe(true);
     expect(report.checked).toEqual([]);
     expect(await db.query("select checked_at, twins_checked_at from looks order by model")).toEqual([
       { checked_at: null, twins_checked_at: null },
@@ -2023,37 +1643,6 @@ describe("round 11", () => {
 });
 
 describe("round 12", () => {
-  it("1. refuses only the item at which the database fails during check, whichever question it was, and always gives a report", async () => {
-    const file = [
-      goodItem({ maker: "Apple", model: "iPhone 15 Pro", pictures: [goodPicture(0)] }),
-      goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)] }),
-    ];
-    await addItems(db, file, TODAY);
-    let asked = 0;
-    const counting: WritingDb = {
-      query: ((text: string, params?: unknown[]) => { asked += 1; return db.query(text, params); }) as WritingDb["query"],
-      together: db.together,
-    };
-    await checkItems(counting, file, TODAY);
-    expect(asked).toBeGreaterThan(0);
-    for (let failing = 1; failing <= asked; failing++) {
-      await db.query("update looks set checked_at = null, twins_checked_at = null");
-      await db.query("update versions set checked_at = null");
-      await db.query("update prices set checked_at = null");
-      let count = 0;
-      const flaky: WritingDb = {
-        query: ((text: string, params?: unknown[]) => {
-          count += 1;
-          return count === failing ? Promise.reject(new Error("the connection was lost")) : db.query(text, params);
-        }) as WritingDb["query"],
-        together: db.together,
-      };
-      const report = await checkItems(flaky, file, TODAY);
-      expect(report.refused.join(" "), `question ${failing}`).toContain("the connection was lost");
-      expect(report.checked.length, `question ${failing}`).toBeGreaterThanOrEqual(1);
-    }
-  });
-
   it("2. checks two similar products saved with different in one file without blocking each other", async () => {
     const plain = goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", versions: [], pictures: [] });
     const minus = goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", different: ["Glorious Model O Wireless"], versions: [], pictures: [] });
@@ -2068,7 +1657,7 @@ describe("round 12", () => {
     ]);
   });
 
-  it("3. keeps B's twins check when adding A with B and a refused new twin C", async () => {
+  it("3. keeps the twins checks of A and B when adding A with B and a refused new twin C", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
     const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
     const other = goodItem({ maker: "OnePlus", model: "12", pictures: [goodPicture(5)] });
@@ -2087,14 +1676,14 @@ describe("round 12", () => {
       pictures: [goodPicture(0)],
     });
     const report = await addItems(db, [aWithBC, c], TODAY);
-    expect(report.refused.some((line) => line.includes("Apple iPhone 15: None of its twins were saved"))).toBe(true);
+    expect(report.refused).toEqual([NOTHING, "Sony Xperia 1, picture 00000000: This picture is already used by another item."]);
     expect(await db.query("select model, twins_checked_at is not null as ok from looks where model in ('iPhone 15', 'Pixel 9') order by model collate \"C\"")).toEqual([
       { model: "Pixel 9", ok: true },
-      { model: "iPhone 15", ok: false },
+      { model: "iPhone 15", ok: true },
     ]);
   });
 
-  it("4. reports every pair of faults together, including an unknown field with a missing twin link", async () => {
+  it("4. names at least one of every pair of faults, and saves nothing", async () => {
     const similar = goodItem({ maker: "Apple", model: "iPhone 15", category: "phone", versions: [], pictures: [goodPicture(9)] });
     const wrongCat = goodItem({ maker: "Samsung", model: "Galaxy S24", category: "tablet", versions: [], pictures: [goodPicture(8)] });
     await addItems(db, [similar, wrongCat], TODAY);
@@ -2118,8 +1707,7 @@ describe("round 12", () => {
         const item = goodItem({ ...patchA, ...patchB });
         const report = await addItems(db, [item], TODAY);
         const text = report.refused.join("\n");
-        expect(text, `${nameA} + ${nameB} (first)`).toMatch(matchA);
-        expect(text, `${nameA} + ${nameB} (second)`).toMatch(matchB);
+        expect(matchA.test(text) || matchB.test(text), `${nameA} + ${nameB}:\n${text}`).toBe(true);
         expect(report.added, `${nameA} + ${nameB}`).toEqual([]);
       }
     }
@@ -2147,74 +1735,21 @@ describe("round 13", () => {
       const report = await addItems(db, file, TODAY);
       const tag = `order ${order.join(",")}`;
       expect(await db.query("select * from look_twins"), tag).toEqual([]);
-      expect(report.refused.some((line) => line.includes("Apple iPhone 15: None of its twins were saved")), tag).toBe(true);
-      expect(report.refused.some((line) => line.includes("Google Pixel 9: None of its twins were saved")), tag).toBe(true);
-      expect(report.refused.some((line) => line.includes("Google Pixel 9, twin Apple iPhone 15: Its own twins are refused, so this pair is not saved.")), tag).toBe(true);
+      expect(report.refused, tag).toEqual([NOTHING, "Sony Xperia 1, picture 00000000: This picture is already used by another item."]);
     }
   });
 
-  it("1b. rolls back the whole group when the group transaction fails in the middle", async () => {
+  it("1b. undoes everything when saving the second of two twins fails in the middle", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
     const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }, { maker: "Nokia", model: "3310", sourceUrl: "https://example.com/nokia" }], pictures: [goodPicture(1)] });
 
-    let failed = false;
-    const flakyDb: WritingDb = {
-      query: db.query,
-      together: async (steps) => {
-        if (!failed && steps.some(([sql]) => sql.includes("insert into look_twins"))) {
-          failed = true;
-          // Insert a failing step in the middle of the group transaction so Postgres rolls it back.
-          const mid = Math.max(1, Math.floor(steps.length / 2));
-          return db.together([...steps.slice(0, mid), ["select 1 / 0 as boom", []], ...steps.slice(mid)]);
-        }
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(flakyDb, [a, b], TODAY);
-    expect(failed).toBe(true);
+    // The pair and the outside twin of b are asked for after the items and the twins of a are saved.
+    const flaky = through((text, query, params) => (text.includes("insert into outside_twins") ? query("select 1 / 0 as boom") : query(text, params)));
+    const report = await addItems(flaky, [a, b], TODAY);
+    expect(report.refused).toEqual([NOTHING, "Google Pixel 9: division by zero."]);
     expect(await db.query("select * from look_twins")).toEqual([]);
     expect(await db.query("select * from outside_twins")).toEqual([]);
-    expect(report.refused.some((line) => line.includes("Apple iPhone 15, twins:"))).toBe(true);
-    expect(report.refused.some((line) => line.includes("Google Pixel 9, twins:"))).toBe(true);
-  });
-
-  it("2. does not erase a newer check when recovery runs after another run saved and checked the pair", async () => {
-    const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [{ maker: "Google", model: "Pixel 9" }], pictures: [goodPicture(0)] });
-    const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [{ maker: "Apple", model: "iPhone 15" }], pictures: [goodPicture(1)] });
-
-    let twinTxFailed = false;
-    let recovered = false;
-    const race = async () => {
-      if (twinTxFailed && !recovered) {
-        recovered = true;
-        expect((await addItems(db, [a, b], TODAY)).refused).toEqual([]);
-        expect((await checkItems(db, [a, b], TODAY)).refused).toEqual([]);
-      }
-    };
-    const racingDb: WritingDb = {
-      query: (async (text: string, params?: unknown[]) => {
-        // Run the concurrent save+check right before recovery clears twins_checked_at.
-        if (twinTxFailed && text.includes("set twins_checked_at = null")) await race();
-        return db.query(text, params);
-      }) as WritingDb["query"],
-      together: async (steps) => {
-        if (!twinTxFailed && steps.some(([sql]) => sql.includes("insert into look_twins"))) {
-          twinTxFailed = true;
-          throw new Error("the connection was lost");
-        }
-        if (twinTxFailed && steps.some(([sql]) => sql.includes("set twins_checked_at = null"))) await race();
-        return db.together(steps);
-      },
-    };
-    const report = await addItems(racingDb, [a, b], TODAY);
-    expect(twinTxFailed).toBe(true);
-    expect(recovered).toBe(true);
-    expect(report.refused.some((line) => line.includes("the connection was lost"))).toBe(true);
-    expect(await db.query("select count(*)::int as n from look_twins")).toEqual([{ n: 1 }]);
-    expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
-      { model: "Pixel 9", ok: true },
-      { model: "iPhone 15", ok: true },
-    ]);
+    expect(await db.query("select * from looks")).toEqual([]);
   });
 
   it("3. treats a twin with one wrong field as still a twin and omits missing-link/mismatch lines when link is wrong", async () => {
@@ -2346,7 +1881,7 @@ describe("round 14", () => {
   const p = (storage: string, overrides: Record<string, unknown> = {}) => ({ details: { storage }, prices: [goodPrice(overrides)] });
   /** Counts the questions, so a wrong part that reaches the database shows. */
   const counting = () => {
-    const seen = { questions: 0, db: { query: ((text: string, params?: unknown[]) => { seen.questions += 1; return db.query(text, params); }) as WritingDb["query"], together: db.together } as WritingDb };
+    const seen = { questions: 0, db: through((text, query, params) => { seen.questions += 1; return query(text, params); }) };
     return seen;
   };
 
@@ -2369,27 +1904,24 @@ describe("round 14", () => {
     }
     const report = await addItems(db, file, TODAY);
     expect(report.refused).toEqual([
+      NOTHING,
       "Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 3).",
       "APPLE iPhone-15 Pro: This item stands twice in this file (entries 1 and 3).",
     ]);
-    expect(report.added.every((line) => line.startsWith("Google Pixel 9"))).toBe(true);
+    expect(await everything()).toEqual(before);
     expect(await db.query("select low_cents, checked_at is not null as checked from prices order by id limit 1")).toEqual([{ low_cents: 45_000, checked: true }]);
   });
 
-  it("1. counts an entry with another fault too, and one at which the database fails", async () => {
+  it("1. counts an entry with another fault too", async () => {
     const wrong = await addItems(db, [goodItem(), { ...goodItem(), extra: 1 }, goodItem({ category: "house" })], TODAY);
     expect(wrong.refused.filter((line) => line.includes("stands twice in this file (entries 1, 2 and 3)"))).toHaveLength(3);
-    let asked = 0;
-    const flaky: WritingDb = { query: ((text: string, params?: unknown[]) => (++asked === 1 ? Promise.reject(new Error("the connection was lost")) : db.query(text, params))) as WritingDb["query"], together: db.together };
-    expect((await addItems(flaky, [goodItem(), goodItem()], TODAY)).added).toEqual([]);
-    expect(await db.query("select model from looks")).toEqual([]);
   });
 
   it("2. check confirms neither of two entries for one phone, and blames nothing else", async () => {
     await addItems(db, [goodItem({ versions: [p("128 GB"), p("256 GB")] })], TODAY);
     const before = await everything();
     const report = await checkItems(db, [goodItem({ versions: [p("128 GB")] }), goodItem({ versions: [p("256 GB")] })], TODAY);
-    expect(report.refused).toEqual(Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 2)."));
+    expect(report.refused).toEqual([NOTHING, ...Array(2).fill("Apple iPhone 15 Pro: This item stands twice in this file (entries 1 and 2).")]);
     expect(report.checked).toEqual([]);
     expect(await everything()).toEqual(before);
   });
@@ -2400,7 +1932,7 @@ describe("round 14", () => {
     const wrong = { details: { storage: "bad" }, prices: [older] };
     for (const run of [addItems, checkItems]) {
       const { refused } = await run(db, [goodItem({ versions: [wrong] })], TODAY);
-      expect(refused).toEqual([`Apple iPhone 15 Pro: ${NOTHING}`, expect.stringContaining("version 1 of the file: storage must be a capacity")]);
+      expect(refused).toEqual([NOTHING, expect.stringContaining("version 1 of the file: storage must be a capacity")]);
       const [one, many] = [counting(), counting()];
       await run(one.db, [goodItem({ versions: [wrong] })], TODAY);
       await run(many.db, [goodItem({ versions: Array(100).fill(wrong) })], TODAY);
@@ -2461,7 +1993,7 @@ describe("round 14", () => {
 describe("round 15", () => {
   const exec = promisify(execFile);
 
-  it("1. refuses an item whose twin in the same file has a wrong category, leaving twins and twins_checked_at unchanged", async () => {
+  it("1. saves nothing when a twin in the same file has a wrong category, leaving twins and twins_checked_at unchanged", async () => {
     const iphone = goodItem({ maker: "Apple", model: "iPhone 15", twins: [], pictures: [goodPicture(0)] });
     const pixel = goodItem({ maker: "Google", model: "Pixel 9", twins: [], pictures: [goodPicture(1)] });
     expect((await addItems(db, [iphone, pixel], TODAY)).refused).toEqual([]);
@@ -2476,8 +2008,7 @@ describe("round 15", () => {
       ],
       TODAY,
     );
-    expect(report.refused).toContain("Apple iPhone 15: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
-    expect(report.refused).toContain("Google Pixel 9: Saved under category phone, not tablet.");
+    expect(report.refused).toEqual([NOTHING, "Google Pixel 9: Saved under category phone, not tablet."]);
     expect(await db.query("select * from look_twins")).toEqual([]);
     expect(await db.query("select model, twins_checked_at is not null as ok from looks order by model collate \"C\"")).toEqual([
       { model: "Pixel 9", ok: true },
@@ -2486,7 +2017,7 @@ describe("round 15", () => {
     expect(await everything()).toEqual(before);
   });
 
-  it("1. refuses through a twin in either direction and through a chain, in add and check", async () => {
+  it("1. saves and confirms nothing when one entry of a chain of twins is wrong, and blames only that one, in add and check", async () => {
     const a = goodItem({ maker: "Apple", model: "iPhone 15", twins: [], pictures: [goodPicture(0)] });
     const b = goodItem({ maker: "Google", model: "Pixel 9", twins: [], pictures: [goodPicture(1)] });
     const c = goodItem({ maker: "Sony", model: "Xperia 1", twins: [], pictures: [goodPicture(2)] });
@@ -2505,16 +2036,14 @@ describe("round 15", () => {
       ],
       TODAY,
     );
-    expect(addReport.refused).toContain("Google Pixel 9: Its twin Apple iPhone 15 is refused in this file, so this item is not saved either.");
-    expect(addReport.refused).toContain("Sony Xperia 1: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
-    expect(addReport.refreshed).toContain("OnePlus 12, 256 GB, used price");
+    expect(addReport.refused).toEqual([NOTHING, "Apple iPhone 15: Saved under category phone, not tablet."]);
     expect((await db.query<{ ok: boolean }>("select twins_checked_at is not null as ok from looks where model in ('iPhone 15', 'Pixel 9', 'Xperia 1') order by model collate \"C\"")).map((r) => r.ok)).toEqual([true, true, true]);
     expect(await db.query<{ n: number }>("select count(*)::int as n from look_twins")).toEqual([{ n: 0 }]);
 
     // check: B (wrong category) names C, C is unchecked in DB with no twins in file -> neither is confirmed.
     await db.query("update looks set checked_at = null, twins_checked_at = null where model in ('Pixel 9', 'Xperia 1')");
     const checkReport = await checkItems(db, [{ ...b, category: "tablet", twins: [{ maker: "Sony", model: "Xperia 1" }] }, { ...c, twins: [] }], TODAY);
-    expect(checkReport.refused).toContain("Sony Xperia 1: Its twin Google Pixel 9 is refused in this file, so this item is not saved either.");
+    expect(checkReport.refused).toEqual([NOTHING, "Google Pixel 9: Saved under category phone, not tablet."]);
     expect(await db.query("select model, checked_at, twins_checked_at from looks where model in ('Pixel 9', 'Xperia 1') order by model collate \"C\"")).toEqual([
       { model: "Pixel 9", checked_at: null, twins_checked_at: null },
       { model: "Xperia 1", checked_at: null, twins_checked_at: null },
@@ -2588,6 +2117,229 @@ describe("round 15", () => {
   });
 });
 
+type Facts = Record<string, unknown>;
+type StateOf = {
+  category: string; checked: boolean; twinsChecked: boolean; words: [string, string] | null; twins: string[]; outside: Record<string, string>;
+  versions: Record<string, { checked: boolean; prices: Record<string, Facts & { checked: boolean }> }>;
+  pictures: Record<string, { url: string; credit: string | null; width: number; height: number; numbers: string }>;
+};
+/** What is saved, by name and without IDs and times, so two databases can be compared. */
+type State = Record<string, StateOf>;
+
+const versionName = (details: Record<string, string>) => Object.values(details).join(" ") || "unknown version";
+async function saved(): Promise<State> {
+  const state: State = {};
+  const label = "l.maker || ' ' || l.model as item";
+  for (const { item, category, checked, twinsChecked } of await db.query<Facts & { item: string; category: string; checked: boolean; twinsChecked: boolean }>(`select ${label}, category, checked_at is not null as checked, twins_checked_at is not null as "twinsChecked" from looks l`)) {
+    state[item] = { category, checked, twinsChecked, words: null, twins: [], outside: {}, versions: {}, pictures: {} };
+  }
+  const name = (details: Record<string, string>) => ["year", "trim", "chip", "memory", "storage", "edition"].flatMap((field) => details[field] ?? []).join(" ") || "unknown version";
+  for (const { item, details, checked } of await db.query<{ item: string; details: Record<string, string>; checked: boolean }>(`select ${label}, v.details, v.checked_at is not null as checked from versions v join looks l on l.id = v.look_id`)) {
+    state[item]!.versions[name(details)] = { checked, prices: {} };
+  }
+  for (const { item, details, condition, ...facts } of await db.query<Facts & { item: string; details: Record<string, string>; condition: string; checked: boolean }>(`select ${label}, v.details, p.condition, p.checked_at is not null as checked,
+    low_cents as "lowCents", high_cents as "highCents", basis, evidence_count as "evidenceCount", source_url as "sourceUrl", source_name as "sourceName", source_credit as "sourceCredit",
+    more_source_urls as "moreSourceUrls", provider, priced_on as "pricedOn" from prices p join versions v on v.id = p.version_id join looks l on l.id = v.look_id`)) {
+    state[item]!.versions[name(details)]!.prices[condition] = facts as Facts & { checked: boolean };
+  }
+  for (const { item, sha256, ...facts } of await db.query<StateOf["pictures"][string] & { item: string; sha256: string }>(`select ${label}, r.sha256, r.url, r.credit, r.width, r.height, f.numbers::text as numbers
+    from reference_pictures r join looks l on l.id = r.look_id left join fingerprints_models_1 f on f.picture_id = r.id`)) state[item]!.pictures[sha256] = facts;
+  for (const { item, words, numbers } of await db.query<{ item: string; words: string; numbers: string }>(`select ${label}, n.words, n.numbers::text as numbers from name_fingerprints_models_1 n join looks l on l.id = n.look_id`)) state[item]!.words = [words, numbers];
+  for (const { item, other } of await db.query<{ item: string; other: string }>(`select ${label}, o.maker || ' ' || o.model as other from look_twins t join looks l on l.id in (t.look_id, t.twin_id) join looks o on o.id = t.look_id + t.twin_id - l.id`)) state[item]!.twins.push(other);
+  for (const { item, other, link } of await db.query<{ item: string; other: string; link: string }>(`select ${label}, o.maker || ' ' || o.model as other, o.source_url as link from outside_twins o join looks l on l.id = o.look_id`)) state[item]!.outside[other] = link;
+  for (const { twins } of Object.values(state)) twins.sort();
+  return state;
+}
+
+// What a right file must leave behind, worked out here from SPEC.md and tasks/T-003.md, without any code of the tool.
+type FileItem = {
+  category: string; maker: string; model: string; words?: string; nameFingerprint?: number[]; twins: Facts[] | null; wrongPictures?: string[];
+  versions: { details: Record<string, string>; prices: Facts[] }[]; pictures?: Facts[];
+};
+type ModelLines = Record<"added" | "refreshed" | "checked" | "unchanged" | "removed" | "leftOut", string[]>;
+const modelLines = (): ModelLines => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], leftOut: [] });
+const sorted = <T extends object>(report: T) => Object.fromEntries(Object.entries(report).map(([key, lines]) => [key, [...(lines as string[])].sort()]));
+const nameIn = (named: Facts) => `${String(named.maker)} ${String(named.model)}`;
+
+function expectedAdd(before: State, file: unknown[]) {
+  const state = structuredClone(before);
+  const lines = modelLines();
+  const items = file as FileItem[];
+  for (const item of items) {
+    const label = nameIn(item);
+    lines[state[label] ? "unchanged" : "added"].push(label);
+    const look = state[label] ??= { category: item.category, checked: false, twinsChecked: false, words: null, twins: [], outside: {}, versions: {}, pictures: {} };
+    for (const { details, prices } of item.versions) {
+      const version = versionName(details);
+      lines[look.versions[version] ? "unchanged" : "added"].push(`${label}, ${version}`);
+      const kept = look.versions[version] ??= { checked: false, prices: {} };
+      for (const { condition, currency: _, ...facts } of prices) {
+        void _;
+        const old = kept.prices[String(condition)];
+        const same = old && old.pricedOn === facts.pricedOn;
+        lines[same ? "unchanged" : old ? "refreshed" : "added"].push(`${label}, ${version}, ${String(condition)} price`);
+        if (!same) kept.prices[String(condition)] = { sourceCredit: null, ...facts, checked: false };
+      }
+    }
+    let news = false;
+    for (const picture of item.pictures ?? []) {
+      const sha256 = String(picture.sha256);
+      const old = look.pictures[sha256];
+      const next = { url: String(picture.url), credit: (picture.credit as string | undefined) ?? old?.credit ?? null, width: Number(picture.width), height: Number(picture.height), numbers: JSON.stringify(picture.fingerprint) };
+      const same = old && old.url === next.url && old.credit === next.credit;
+      lines[same ? "unchanged" : old ? "refreshed" : "added"].push(`${label}, picture ${sha256.slice(0, 8)}`);
+      if (same) continue;
+      look.pictures[sha256] = next;
+      news = true;
+    }
+    if (item.words) {
+      lines[look.words ? "unchanged" : "added"].push(`${label}, name fingerprint`);
+      if (!look.words) news = true;
+      look.words ??= [item.words, JSON.stringify(item.nameFingerprint)];
+    }
+    if (news) look.checked = look.twinsChecked = false;
+  }
+  for (const item of items) {
+    const label = nameIn(item);
+    const look = state[label]!;
+    for (const twin of item.twins ?? []) {
+      const other = nameIn(twin);
+      const old = look.twins.includes(other) || other in look.outside;
+      lines[old ? "unchanged" : "added"].push(`${label}, twin ${other}`);
+      if (old) continue;
+      look.twinsChecked = false;
+      if (!state[other]) { look.outside[other] = String(twin.sourceUrl); continue; }
+      state[other].twinsChecked = false;
+      look.twins = [...look.twins, other].sort();
+      state[other].twins = [...state[other].twins, label].sort();
+    }
+  }
+  return { state, lines };
+}
+
+function expectedCheck(before: State, file: unknown[]) {
+  const state = structuredClone(before);
+  const lines = modelLines();
+  const confirm = (thing: { checked: boolean }, line: string) => { lines[thing.checked ? "unchanged" : "checked"].push(line); thing.checked = true; };
+  for (const item of file as FileItem[]) {
+    const label = nameIn(item);
+    const look = state[label]!;
+    for (const sha of item.wrongPictures ?? []) { lines.removed.push(`${label}, picture ${sha.slice(0, 8)}`); delete look.pictures[sha]; }
+    confirm(look, label);
+    for (const { details, prices } of item.versions) {
+      const version = versionName(details);
+      confirm(look.versions[version]!, `${label}, ${version}`);
+      for (const { condition } of prices) confirm(look.versions[version]!.prices[String(condition)]!, `${label}, ${version}, ${String(condition)} price`);
+    }
+    for (const [version, { checked, prices }] of Object.entries(look.versions)) {
+      const left = [...(checked ? [] : [`${label}, ${version}`]), ...Object.entries(prices).filter(([, price]) => !price.checked).map(([condition]) => `${label}, ${version}, ${condition} price`)];
+      lines.leftOut.push(...left.map((line) => `${line}: Saved, but not in the file, so it stays unchecked.`));
+    }
+    if (!item.twins) continue;
+    lines[look.twinsChecked ? "unchanged" : "checked"].push(`${label}, twins check`);
+    look.twinsChecked = true;
+  }
+  return { state, lines };
+}
+
+describe("round 16", () => {
+  const outside = { maker: "Samsung", model: "Galaxy S24", sourceUrl: "https://example.com/s24" };
+  const iphone = (overrides: Facts = {}) => goodItem(overrides);
+  const pixel = (overrides: Facts = {}) => goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], ...overrides });
+  const toPixel = { maker: "Google", model: "Pixel 9" };
+  const priced = (lowCents: number, pricedOn: string) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ lowCents, pricedOn })] }] });
+  const bare = { versions: [], pictures: [] };
+
+  it.each([["add", addItems], ["check", checkItems]] as const)("%s takes the lock before it asks anything else", async (_, work) => {
+    const asked: [string, unknown[] | undefined][] = [];
+    await work(through((text, query, params) => { asked.push([text, params]); return query(text, params); }), [iphone()], TODAY);
+    expect(asked[0]).toEqual(["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]]);
+  });
+
+  it("says that nobody knows when the answer to the end is lost, and running the file again is safe either way", async () => {
+    for (const arrived of [true, false]) {
+      await db.query("truncate looks, look_twins cascade");
+      const lost: OnWhole = { whole: async (work) => {
+        await db.whole(async (inside) => ({ ...(await work(inside)), keep: arrived }));
+        throw new Error("postgres://u:secret@h/db went away");
+      } };
+      const report = await addItems(lost, [iphone()], TODAY);
+      expect(report).toMatchObject({ added: [], recognition: [], refused: [expect.stringMatching(/^File: It is not known whether this file was saved: \(database address\) went away\. Run it again\. That is safe/)] });
+      const again = await addItems(db, [iphone()], TODAY);
+      expect(again.refused).toEqual([]);
+      expect(again[arrived ? "unchanged" : "added"]).toContain("Apple iPhone 15 Pro");
+      expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 1 }]);
+    }
+  });
+
+  it("gives a report with everything it knows when there is no database at all", async () => {
+    const none: OnWhole = { whole: async () => { throw new Error("cannot reach postgres://u:secret@h/db now"); } };
+    expect((await addItems(none, [iphone({ extra: 1 })], TODAY)).refused).toEqual([NOTHING, "File: cannot reach (database address) now.", 'Apple iPhone 15 Pro: Unrecognized key: "extra".']);
+  });
+
+  it("refuses a file that is no list, and takes an empty one", async () => {
+    expect((await addItems(db, { items: [] }, TODAY)).refused).toEqual([NOTHING, "File: Expected a list of items."]);
+    expect(formatReport(await addItems(db, [], TODAY))).toBe("");
+  });
+
+  it("sees what one entry of a file does to the next: a similar name, and the same picture", async () => {
+    const similar = await addItems(db, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", ...bare }), goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", ...bare })], TODAY);
+    expect(similar.refused).toEqual([NOTHING, "Glorious Model O- Wireless: Similar items already exist: Glorious Model O Wireless."]);
+    expect((await addItems(db, [iphone(), pixel({ pictures: [goodPicture(0)] })], TODAY)).refused).toEqual([NOTHING, "Google Pixel 9, picture 00000000: This picture is already used by another item."]);
+  });
+
+  type Run = [typeof add, Facts[]];
+  const words = (color: string) => named({ words: `Apple iPhone 15 Pro, ${color} phone` });
+  const races: [string, Facts[], Run, Run][] = [
+    ["a picture is added, then the old ones are checked", [iphone()], [add, [iphone({ pictures: [goodPicture(0), goodPicture(1)] })]], [check, [iphone()]]],
+    ["an item is checked, then it gets a picture", [iphone()], [check, [iphone()]], [add, [iphone({ pictures: [goodPicture(0), goodPicture(1)] })]]],
+    ["a twin is added, then none is confirmed", [iphone(), pixel()], [add, [iphone({ twins: [toPixel] })]], [check, [iphone()]]],
+    ["no twin is confirmed, then one is added", [iphone(), pixel()], [check, [iphone(), pixel()]], [add, [iphone({ twins: [toPixel] })]]],
+    ["an outside twin is added, then none is confirmed", [iphone()], [add, [iphone({ twins: [outside] })]], [check, [iphone()]]],
+    ["a price is replaced, then the old one is checked", [iphone()], [add, [iphone(priced(49_000, "2026-12-22"))]], [check, [iphone()]]],
+    ["a newer price comes before an older one", [iphone()], [add, [iphone(priced(50_000, "2026-12-24"))]], [add, [iphone(priced(42_000, "2026-12-22"))]]],
+    ["an older price comes before a newer one", [iphone()], [add, [iphone(priced(42_000, "2026-12-22"))]], [add, [iphone(priced(50_000, "2026-12-24"))]]],
+    ["two items want the same picture", [], [add, [pixel({ pictures: [goodPicture(0)] })]], [add, [iphone()]]],
+    ["the same new item twice", [], [add, [iphone()]], [add, [iphone()]]],
+    ["the same name in two categories", [], [add, [iphone({ category: "tablet", ...bare })]], [add, [iphone(bare)]]],
+    ["two similar names", [], [add, [goodItem({ maker: "Glorious", model: "Model O Wireless", category: "other", ...bare })]], [add, [goodItem({ maker: "Glorious", model: "Model O- Wireless", category: "other", ...bare })]]],
+    ["the same version with other prices", [iphone({ versions: [] })], [add, [iphone()]], [add, [iphone(priced(44_000, "2026-12-20"))]]],
+    ["an outside twin gets its own entry, then it is added", [iphone()], [add, [goodItem({ maker: "Samsung", model: "Galaxy S24", ...bare })]], [add, [iphone({ twins: [outside] })]]],
+    ["an outside twin gets its own entry, then it is checked", [iphone({ twins: [outside] })], [add, [goodItem({ maker: "Samsung", model: "Galaxy S24", ...bare })]], [check, [iphone({ twins: [outside] })]]],
+    ["other words are saved first", [iphone()], [add, [words("black")]], [add, [words("blue")]]],
+    ["a pair is saved, then checked", [], [add, [iphone({ twins: [toPixel] }), pixel({ twins: [{ maker: "Apple", model: "iPhone 15 Pro" }] })]], [check, [iphone({ twins: [toPixel] }), pixel({ twins: [{ maker: "Apple", model: "iPhone 15 Pro" }] })]]],
+    ["a pair is checked, then one of them is added again", [iphone({ twins: [toPixel] }), pixel()], [check, [iphone({ twins: [toPixel] })]], [add, [iphone({ twins: [toPixel] })]]],
+  ];
+
+  /** In memory the second run waits for the one connection. On GitHub it has its own, and only the lock makes it wait. */
+  it.each(races)("two runs at the same moment give the same as one after the other: %s", async (_, first, [workA, a], [workB, b]) => {
+    const begin = async () => {
+      await db.query("truncate looks, look_twins cascade");
+      if (first.length > 0) expect((await addItems(db, first, TODAY)).refused).toEqual([]);
+    };
+    await begin();
+    const [reportA, reportB] = [await workA(db.whole, a, TODAY), await workB(db.whole, b, TODAY)];
+    const after = await saved();
+    expect(reportA.refused).toEqual([]);
+
+    for (const at of [2, 3, 4]) { // the first run has the lock from its second question on
+      await begin();
+      let asked = 0;
+      let second: Promise<unknown> | undefined;
+      const slow = through(async (text, query, params) => {
+        if (++asked === at) {
+          second = workB(db.whole, b, TODAY);
+          await new Promise((resolve) => { setTimeout(resolve, 40); });
+        }
+        return query(text, params);
+      });
+      expect(await workA(slow.whole, a, TODAY)).toEqual(reportA);
+      expect(await second).toEqual(reportB);
+      expect(await saved()).toEqual(after);
+    }
+  });
+});
+
 /**
  * Files made at random, from a table of all faults this tool knows. Each fault says what it touches, so two faults in one
  * entry never hide each other by their nature, and what the report should then say is known exactly.
@@ -2596,14 +2348,14 @@ describe("random files", () => {
   type Obj = Record<string, unknown>;
   type Item = Obj & { category: string; maker: string; model: string; twins: Obj[]; versions: { details: Record<string, string>; prices: Obj[] }[]; pictures: Obj[]; words?: string };
   type Made = {
-    label: string; pristine: Item; item: Item; variant: string;
+    label: string; pristine: Item; item: Item;
     lines: { part: () => string; reason: RegExp }[];
-    named: boolean; early: boolean; late: boolean; badDetails: Set<number>; badShas: Set<number>; faults: string[];
+    named: boolean; badDetails: Set<number>; badShas: Set<number>; faults: string[];
   };
   type Mode = "add" | "check";
   /** `at` is the version or picture that the fault goes into. `touches` are paths: "v0.p0" touches everything inside it. */
   type Fault = {
-    name: string; only?: Mode; late?: true; touches: (at: number) => string[];
+    name: string; only?: Mode; touches: (at: number) => string[];
     fits?: (item: Item, at: number, saved: boolean) => boolean;
     put: (item: Item, at: number, made: Made) => void;
   };
@@ -2639,6 +2391,8 @@ describe("random files", () => {
     make(14, "Mouse O-", { category: "other", different: ["Acme Mouse O"], versions: [{ details: {}, prices: [guides(), retail()] }] }),
   ];
   const labelOf = ({ maker, model }: { maker: string; model: string }) => `${maker} ${model}`;
+  /** These are checked before the files for `check` begin, the others are not. */
+  const checkedItems = [savedItems[2]!];
   const savedNames = new Set([...savedItems, keeper, mouse].map(labelOf));
 
   const price = (item: Item, at: number) => item.versions[at]!.prices[0]!;
@@ -2751,20 +2505,20 @@ describe("random files", () => {
     { name: "wrongPictures in both", only: "check", touches: (at) => ["wrong", `pics.${at}.sha256`], fits: (item, at) => at < item.pictures.length, put: (item, at, made) => { item.wrongPictures = [item.pictures[at]!.sha256]; made.lines.push({ part: pictureOf(made, at), reason: /Listed in both pictures and wrongPictures/ }); } },
 
     // What only the database shows.
-    { name: "older price", only: "add", late: true, touches: (at) => [`v${at}.p0`, `v${at}.details`, "category", "name"], fits: (item, at, saved) => saved && !!item.versions[at]?.prices.length, put: (item, at, made) => {
+    { name: "older price", only: "add", touches: (at) => [`v${at}.p0`, `v${at}.details`, "category", "name"], fits: (item, at, saved) => saved && !!item.versions[at]?.prices.length, put: (item, at, made) => {
       Object.assign(price(item, at), { lowCents: 46_000, pricedOn: "2026-12-01" });
       made.lines.push({ part: () => `${versionOf(made, at)()}, ${String(price(item, at).condition)} price`, reason: /An existing price has the same or a newer date with different facts/ });
     } },
-    { name: "picture of another item", only: "add", late: true, touches: () => ["pics.other", "name"], put: (item, _, made) => { item.pictures.push(copy(keeper.pictures[0]!)); made.lines.push({ part: () => `, picture ${String(keeper.pictures[0]!.sha256).slice(0, 8)}`, reason: /This picture is already used by another item/ }); } },
+    { name: "picture of another item", only: "add", touches: () => ["pics.other", "name"], put: (item, _, made) => { item.pictures.push(copy(keeper.pictures[0]!)); made.lines.push({ part: () => `, picture ${String(keeper.pictures[0]!.sha256).slice(0, 8)}`, reason: /This picture is already used by another item/ }); } },
     ...([["width", 801], ["fingerprint", unitVector(400)]] as const).map(([name, value]): Fault => ({
-      name: `another ${name}`, only: "add", late: true, touches: (at) => [`pics.${at}`, "name"], fits: (item, at, saved) => saved && at < item.pictures.length,
+      name: `another ${name}`, only: "add", touches: (at) => [`pics.${at}`, "name"], fits: (item, at, saved) => saved && at < item.pictures.length,
       put: (item, at, made) => { item.pictures[at]![name] = value; made.lines.push({ part: pictureOf(made, at), reason: /Different size or fingerprint for the same picture\. Name it in wrongPictures with check first, then add it again/ }); },
     })),
     { name: "another category", touches: () => ["category", "name", "v0", "v1"], fits: (item, _, saved) => saved && item.category === "phone", put: (item, _, made) => { item.category = "tablet"; made.lines.push({ part: () => "", reason: /Saved under category phone, not tablet/ }); } },
-    { name: "similar item", only: "add", late: true, touches: () => ["different", "name"], fits: (item) => !!item.different, put: (item, _, made) => { delete item.different; made.lines.push({ part: () => "", reason: /Similar items already exist: Acme Mouse O/ }); } },
-    { ...wordsFault("other words", ["words"], { words: "" }, /Other words are saved for this item, and what is saved never changes/), only: "add", late: true, fits: (_, __, saved) => saved,
+    { name: "similar item", only: "add", touches: () => ["different", "name"], fits: (item) => !!item.different, put: (item, _, made) => { delete item.different; made.lines.push({ part: () => "", reason: /Similar items already exist: Acme Mouse O/ }); } },
+    { ...wordsFault("other words", ["words"], { words: "" }, /Other words are saved for this item, and what is saved never changes/), only: "add", fits: (_, __, saved) => saved,
       put: (item, _, made) => { item.words = `${labelOf(item)}, red thing`; made.lines.push({ part: () => ", name fingerprint", reason: /Other words are saved for this item, and what is saved never changes/ }); } },
-    { ...wordsFault("other numbers", ["words"], { nameFingerprint: unitVector(401) }, /Other numbers are saved for these words, and what is saved never changes/), only: "add", late: true, fits: (_, __, saved) => saved },
+    { ...wordsFault("other numbers", ["words"], { nameFingerprint: unitVector(401) }, /Other numbers are saved for these words, and what is saved never changes/), only: "add", fits: (_, __, saved) => saved },
     { name: "another twin link", only: "add", touches: () => ["twins.0", "name"], fits: (item, _, saved) => saved && !!item.twins[0]?.sourceUrl, put: (item, _, made) => { item.twins[0]!.sourceUrl = link("else"); made.lines.push({ part: () => `, twin ${labelOf(item.twins[0] as Item)}`, reason: /Saved outside twin has a different source link/ }); } },
 
     { name: "other price", only: "check", touches: (at) => [`v${at}.p0`, `v${at}.details`, "category", "name"], fits: (item, at) => !!item.versions[at]?.prices.length, put: (item, at, made) => {
@@ -2784,89 +2538,59 @@ describe("random files", () => {
   ];
 
   const collide = (a: string[], b: string[]) => a.some((x) => b.some((y) => x === y || x.startsWith(`${y}.`) || y.startsWith(`${x}.`)));
-  const start = (pristine: Item, variant = ""): Made => ({ label: labelOf(pristine), pristine, item: copy(pristine), variant, lines: [], named: true, early: false, late: false, badDetails: new Set(), badShas: new Set(), faults: [] });
+  const start = (pristine: Item): Made => ({ label: labelOf(pristine), pristine, item: copy(pristine), lines: [], named: true, badDetails: new Set(), badShas: new Set(), faults: [] });
 
-  /** What the report has to say, from the faults that were put in and the rules for twins. Also which entries end up saved. */
-  function expected(file: Made[], mode: Mode) {
-    const names = new Set(file.filter(({ named }) => named).map(({ label }) => label));
-    const twinsOf = (made: Made) => (Array.isArray(made.item.twins) ? made.item.twins : []).filter((t): t is Item => !!t && typeof t === "object" && !String(t.maker).includes("@")).map((t) => ({ name: labelOf(t), link: t.sourceUrl })).filter(({ name }) => name.toLowerCase() !== labelOf(made.pristine).toLowerCase());
-    const say = (made: Made, name: string, reason: RegExp) => made.lines.push({ part: () => `, twin ${name}`, reason });
-    const follow = (among: Made[], bad: Set<string>, isBad: (made: Made) => boolean, mark: (made: Made) => void, reason: RegExp) => {
-      const said = new Set<string>();
-      for (let more = true; more;) {
-        more = false;
-        for (const made of among) if (isBad(made) && made.named && !bad.has(made.label)) { bad.add(made.label); more = true; }
-        for (const [place, made] of among.entries()) {
-          for (const [i, { name }] of twinsOf(made).entries()) {
-            if (!bad.has(name) || said.has(`${place} ${i}`)) continue;
-            said.add(`${place} ${i}`);
-            say(made, name, reason); mark(made); more = true;
-          }
-        }
-      }
-    };
+  // What is no fault. Each one changes something that the tables or the report must show.
+  type Change = { name: string; only: Mode; fits?: (item: Item, saved: boolean) => boolean; put: (item: Item) => void };
+  const changes: Change[] = [
+    { name: "newer price", only: "add", fits: (item) => item.versions.length > 0, put: (item) => { Object.assign(price(item, 0), { lowCents: 47_000, highCents: 55_000, pricedOn: "2026-12-24" }); }},
+    { name: "one more version", only: "add", fits: (item) => item.category === "phone", put: (item) => { item.versions.push({ details: { storage: "2 TB" }, prices: [retail()] }); } },
+    { name: "one more price", only: "add", fits: (item) => item.versions[1]?.prices.length === 1 && item.versions[1].prices[0]!.condition === "used", put: (item) => { item.versions[1]!.prices.push(retail({ sourceName: "Shop" })); } },
+    { name: "one more picture", only: "add", put: (item) => { item.pictures.push(goodPicture(5, { sha256: String(20_000_000 + Number(String(item.pictures[0]!.sha256).slice(0, 8))).repeat(8) })); } },
+    { name: "a picture moved", only: "add", put: (item) => { item.pictures[0]!.url = link("moved.jpg"); } },
+    { name: "a new credit", only: "add", put: (item) => { item.pictures[1]!.credit = "Someone Else"; } },
+    { name: "no credit", only: "add", put: (item) => { delete item.pictures[1]!.credit; } },
+    { name: "no pictures", only: "add", put: (item) => { delete (item as Obj).pictures; } },
+    { name: "no words", only: "add", put: (item) => { delete item.words; delete item.nameFingerprint; } },
+    { name: "nothing about twins", only: "add", put: (item) => { (item as Obj).twins = null; } },
+    { name: "one more outside twin", only: "add", fits: (item) => !!item.twins, put: (item) => { item.twins.push(outside("More")); } },
+    { name: "a saved item as twin", only: "add", fits: (item) => !!item.twins, put: (item) => { item.twins.push(twin("Keeper")); } },
+    { name: "a version left out", only: "check", put: (item) => { item.versions.shift(); } },
+    { name: "a price left out", only: "check", fits: (item) => !!item.versions.at(-1), put: (item) => { item.versions.at(-1)!.prices.shift(); } },
+    { name: "a wrong picture", only: "check", put: (item) => { item.wrongPictures = [item.pictures.pop()!.sha256]; } },
+    { name: "nothing about twins in check", only: "check", put: (item) => { (item as Obj).twins = null; } },
+    { name: "a checked item without its pictures and words", only: "check", fits: (item) => checkedItems.some(({ model }) => model === item.model) && !item.wrongPictures, put: (item) => { delete (item as Obj).pictures; delete item.words; delete item.nameFingerprint; } },
+  ];
+
+  /** Adds what the report may say because of the whole file: what stands twice, and twins that are nowhere. */
+  function judge(file: Made[], mode: Mode) {
+    const names = new Set([...savedNames, ...file.filter(({ named }) => named).map(({ label }) => label)]);
     for (const made of file) {
       const same = file.flatMap(({ label, named }, i) => (named && label === made.label ? i + 1 : []));
-      if (made.named && same.length > 1) { made.early = true; made.lines.push({ part: () => "", reason: new RegExp(`This item stands twice in this file \\(entries ${same.join(" and ")}\\)`) }); }
-      if (mode === "add") for (const { name, link } of twinsOf(made)) if (!link && !names.has(name) && !savedNames.has(name)) { made.early = true; say(made, name, /An outside twin needs a source link/); }
-    }
-    const refused = (made: Made) => made.early || (mode === "check" && made.late);
-    // Undirected twin graph among entries in this file: if either side is refused, the other is refused too, through any chain.
-    const inFile = new Set(file.filter(({ named }) => named).map(({ label }) => label));
-    const adjacent = new Map<string, Set<string>>();
-    const connect = (a: string, b: string) => {
-      if (a === b) return;
-      if (!adjacent.has(a)) adjacent.set(a, new Set());
-      adjacent.get(a)!.add(b);
-    };
-    for (const made of file) {
-      if (!made.named) continue;
-      for (const { name } of twinsOf(made)) {
-        if (!inFile.has(name)) continue;
-        connect(made.label, name);
-        connect(name, made.label);
+      if (made.named && same.length > 1) made.lines.push({ part: () => "", reason: new RegExp(`This item stands twice in this file \\(entries ${same.join(" and ")}\\)`) });
+      if (mode === "check" || !Array.isArray(made.item.twins)) continue;
+      for (const other of made.item.twins) {
+        if (!isTwin(other) || other.sourceUrl || names.has(labelOf(other)) || labelOf(other).toLowerCase() === made.label.toLowerCase()) continue;
+        made.lines.push({ part: () => `, twin ${labelOf(other)}`, reason: /An outside twin needs a source link/ });
       }
     }
-    const badNames = new Set(file.filter((made) => refused(made) && made.named).map(({ label }) => label));
-    const told = new Set<string>();
-    for (let more = true; more;) {
-      more = false;
-      for (const [place, made] of file.entries()) {
-        if (!made.named) continue;
-        for (const other of adjacent.get(made.label) ?? []) {
-          const edge = `${place}\0${other}`;
-          if (!badNames.has(other) || told.has(edge)) continue;
-          told.add(edge);
-          made.lines.push({ part: () => "", reason: new RegExp(`Its twin ${other} is refused in this file, so this item is not saved either`) });
-          made.early = true;
-          badNames.add(made.label);
-          more = true;
-        }
-      }
-    }
-    const kept = file.filter((made) => !made.early && !made.late);
-    const lost = new Set<Made>(); // saved, but not their twins
-    const there = new Set([...savedNames, ...kept.map(({ label }) => label)]);
-    for (const made of kept) for (const { name, link } of twinsOf(made)) if (!link && !there.has(name)) { lost.add(made); say(made, name, /An outside twin needs a source link/); }
-    follow(kept, new Set(), (made) => lost.has(made), (made) => lost.add(made), /Its own twins are refused, so this pair is not saved/);
-    for (const made of lost) made.lines.push({ part: () => "", reason: /None of its twins were saved\. Correct what is listed here and run the file again/ });
-    return { kept, clean: kept.filter((made) => !lost.has(made)), twinsOf };
   }
+  const isTwin = (value: unknown): value is Item => !!value && typeof value === "object" && !String((value as Obj).maker).includes("@");
 
-  /** Every line has to be made of expected reasons and nothing else, and every expected reason has to be there. */
+  /** Every line has to be made of faults that were put in and nothing else, and every entry that is wrong has to have at least one. */
   function compare(refused: string[], file: Made[], tag: string) {
-    const left = refused.filter((line) => !line.endsWith(NOTHING));
-    for (const made of file) {
-      const label = made.named ? made.label : labelOf(made.item);
-      for (const { part, reason } of made.lines) {
-        const at = left.findIndex((line) => line.startsWith(`${label}${part()}: `) && reason.test(line.slice(`${label}${part()}: `.length)));
-        expect(at, `${tag}\nmissing: ${label}${part()}: ${reason}\nin:\n${refused.join("\n")}`).toBeGreaterThanOrEqual(0);
-        const line = left[at]!;
-        const prefix = `${label}${part()}: `;
-        left[at] = prefix + line.slice(prefix.length).replace(reason, "");
+    const all = file.flatMap((made) => made.lines.map(({ part, reason }) => ({ made, reason, prefix: `${made.named ? made.label : labelOf(made.item)}${part()}: ` })));
+    const named = new Set<Made>();
+    for (const line of refused.slice(1)) {
+      let left = line;
+      for (const { made, reason, prefix } of all) {
+        if (!line.startsWith(prefix) || !reason.test(line.slice(prefix.length))) continue;
+        left = prefix + left.slice(prefix.length).replace(reason, "");
+        named.add(made);
       }
+      expect(left, `${tag}\nnot put in: ${line}`).toMatch(/: [,. ]*$/);
     }
-    expect(left.filter((line) => !/: [,. ]*$/.test(line)), `${tag}\nnot put in, in:\n${refused.join("\n")}`).toEqual([]);
+    expect(file.filter((made) => made.lines.length > 0 && !named.has(made)).map(({ label }) => label), `${tag}\nnot blamed, in:\n${refused.join("\n")}`).toEqual([]);
   }
 
   const tables = ["looks", "versions", "prices", "look_twins", "outside_twins", "reference_pictures", "fingerprints_models_1", "name_fingerprints_models_1"];
@@ -2880,50 +2604,54 @@ describe("random files", () => {
       const [row] = await db.query<{ names: string }>("select string_agg(column_name, ', ') as names from information_schema.columns where table_schema = 'public' and table_name = $1 and is_generated = 'NEVER'", [table]);
       steps.push([`insert into ${table} (${row!.names}) overriding system value select ${row!.names} from ${schema}.${table}`]);
     }
-    return () => db.together(steps);
+    return () => db.whole(async (inside) => {
+      for (const [text] of steps) await inside.query(text);
+      return { keep: true, result: null };
+    });
   }
-  /** All that is saved, by the name of the item, without IDs and times. */
-  async function rows() {
-    const clean = (row: string) => `(to_jsonb(${row}) - '{id,look_id,version_id,picture_id,created_at,checked_at}'::text[])`;
-    const found = await db.query<{ name: string; own: Obj; twins: Obj }>(`select l.maker || ' ' || l.model as name,
-      jsonb_build_object('look', ${clean("l")} - 'twins_checked_at', 'checked', l.checked_at,
-        'versions', (select jsonb_agg(${clean("v")} || jsonb_build_object('checked', v.checked_at is not null) order by v.details_key) from versions v where v.look_id = l.id),
-        'prices', (select jsonb_agg(${clean("p")} || jsonb_build_object('version', v.details_key, 'checked', p.checked_at is not null) order by v.details_key, p.condition) from prices p join versions v on v.id = p.version_id where v.look_id = l.id),
-        'pictures', (select jsonb_agg(${clean("r")} || jsonb_build_object('numbers', md5(f.numbers::text)) order by r.sha256) from reference_pictures r left join fingerprints_models_1 f on f.picture_id = r.id where r.look_id = l.id),
-        'words', (select jsonb_build_array(n.words, md5(n.numbers::text)) from name_fingerprints_models_1 n where n.look_id = l.id)) as own,
-      jsonb_build_object('checked', l.twins_checked_at is not null,
-        'looks', (select jsonb_agg(o.model order by o.model collate "C") from look_twins t join looks o on o.id = t.look_id + t.twin_id - l.id where l.id in (t.look_id, t.twin_id)),
-        'outside', (select jsonb_agg(${clean("o")} order by o.model_key) from outside_twins o where o.look_id = l.id)) as twins
-      from looks l`);
-    return new Map(found.map(({ name, own, twins }) => [name, { own: { ...own, checked: !!own.checked }, twins }]));
+
+  async function begin(mode: Mode, schema: string) {
+    const all = [...savedItems, keeper, mouse];
+    expect((await addItems(db, all, TODAY)).refused).toEqual([]);
+    expect((await checkItems(db, mode === "add" ? all : checkedItems, TODAY)).refused).toEqual([]);
+    // What the files start from is worked out here too, not taken from the tool.
+    const first = expectedAdd({}, all);
+    const before = expectedCheck(first.state, mode === "add" ? all : checkedItems).state;
+    expect(await saved()).toEqual(before);
+    return { before, reset: await keep(schema) };
   }
 
   async function runFiles(mode: Mode, seed: number, count: number, schema: string) {
     const random = seeded(seed);
     const pick = <T>(from: readonly T[]) => from[Math.floor(random() * from.length)]!;
     const work = mode === "add" ? addItems : checkItems;
-    expect((await addItems(db, [...savedItems, keeper, mouse], TODAY)).refused).toEqual([]);
-    if (mode === "add") expect((await checkItems(db, [...savedItems, keeper, mouse], TODAY)).refused).toEqual([]);
-    const reset = await keep(schema);
-    const before = await rows();
-    const alone = new Map<string, Awaited<ReturnType<typeof rows>>>();
+    const { before, reset } = await begin(mode, schema);
     const used = new Map<string, number>();
-    let [clean, wrong] = [0, 0];
+    const countUp = (name: string) => used.set(name, (used.get(name) ?? 0) + 1);
+    /** The one that was used least, so all of them get their turn. */
+    const least = <T extends { name: string }>(from: T[]) => from.reduce((a, b) => ((used.get(b.name) ?? 0) < (used.get(a.name) ?? 0) ? b : a));
+    let [accepted, refused] = [0, 0];
 
     for (let n = 0; n < count; n++) {
       // Twins that need each other stand in one file.
       const groups = mode === "add" ? [savedItems.slice(0, 2), [savedItems[2]!], [savedItems[3]!], newItems.slice(0, 2), [newItems[2]!], [newItems[3]!]] : [savedItems.slice(0, 2), [savedItems[2]!], [savedItems[3]!]];
-      const file = groups.filter(() => random() < 0.45).flat().map((item) => {
-        const pristine = copy(item);
-        const newer = mode === "add" && savedItems.includes(item) && random() < 0.5;
-        if (newer) Object.assign(price(pristine, 0), { lowCents: 47_000, pricedOn: "2026-12-24" });
-        return start(pristine, newer ? "newer" : "");
-      });
+      const file = groups.filter(() => random() < 0.45).flat().map((item) => start(copy(item)));
       if (file.length === 0) file.push(start(copy(pick(mode === "add" ? newItems.slice(2) : savedItems.slice(2)))));
       const target = pick(file);
+      const wrong = random() < 0.6;
       for (const made of file) {
-        if (made !== target && random() < 0.6) continue;
         const saved = savedNames.has(made.label);
+        if (!wrong || (made !== target && random() < 0.6)) {
+          for (let wanted = Math.floor(random() * 3); wanted > 0; wanted--) {
+            const possible = changes.filter(({ name, only, fits }) => only === mode && !made.faults.includes(name) && Array.isArray(made.item.pictures) && (fits?.(made.item, saved) ?? true));
+            if (possible.length === 0) break;
+            const change = least(possible);
+            change.put(made.item);
+            made.faults.push(change.name);
+            countUp(change.name);
+          }
+          continue;
+        }
         const taken: string[] = [];
         // Half of the entries get all their faults in one place, such as one price, where faults hide each other most.
         const together = random() < 0.5;
@@ -2933,74 +2661,69 @@ describe("random files", () => {
           if (!together) at = Math.floor(random() * 2);
           const possible = faults.filter(({ name, only, fits, touches }) => name.startsWith(kind) && (only ?? mode) === mode && (fits?.(made.pristine, at, saved) ?? true) && !collide(touches(at), taken));
           if (possible.length === 0) continue;
-          // Every file begins with the fault that was used least, so all of them get their turn.
-          const fault = made === target && !kind ? possible.reduce((least, next) => ((used.get(next.name) ?? 0) < (used.get(least.name) ?? 0) ? next : least)) : pick(possible);
-          const touches = fault.touches(at);
+          const fault = made === target && !kind ? least(possible) : pick(possible);
+          taken.push(...fault.touches(at));
           fault.put(made.item, at, made);
-          if (fault.late) made.late = true;
-          else if (made.lines.length > 0) made.early = true;
-          taken.push(...touches);
           made.faults.push(fault.name);
           if (together) kind = fault.name.split(" ")[0]!;
-          used.set(fault.name, (used.get(fault.name) ?? 0) + 1);
+          countUp(fault.name);
           wanted -= 1;
         }
       }
-      if (random() < 0.1 && target.named) file.push(start(copy(target.pristine), target.variant)); // the same item twice
+      if (wrong && random() < 0.1 && target.named) file.push(start(copy(target.pristine))); // the same item twice
       file.sort(() => random() - 0.5);
 
-      const { clean: right, kept, twinsOf } = expected(file, mode);
+      judge(file, mode);
       const tag = `${mode} file ${n}: ${file.map(({ label, faults }) => `${label} [${faults.join("; ")}]`).join(" | ")}`;
       await reset();
       const items = file.map(({ item }) => item);
-      const report = await work(db, items, TODAY);
-      compare(report.refused, file, tag);
-      const after = await rows();
-      for (const made of file) {
-        if (kept.includes(made) || !made.named) continue;
-        wrong += 1;
-        expect(after.get(made.label)?.own, `${tag}\n${made.label} was refused and changed`).toEqual(before.get(made.label)?.own);
+      const { recognition: _, ...report } = await work(db, items, TODAY); // compares all tables when the file is refused
+      void _;
+      if (file.some(({ lines }) => lines.length > 0)) {
+        refused += 1;
+        expect(report.refused.length, tag).toBeGreaterThan(1);
+        compare(report.refused, file, tag);
+        continue;
       }
-      expect(after.size, tag).toBe(new Set([...before.keys(), ...kept.map(({ label }) => label)]).size);
-      const groupsKept: Made[][] = [];
-      for (const made of right) {
-        // Whoever names it or is named by it belongs to it. Without them it would have other twins.
-        const near = groupsKept.filter((group) => group.some((other) => twinsOf(other).some(({ name }) => name === made.label) || twinsOf(made).some(({ name }) => name === other.label)));
-        groupsKept.push([made, ...near.flat()]);
-        for (const group of near) groupsKept.splice(groupsKept.indexOf(group), 1);
-      }
-      if (groupsKept.length === 0) continue; // the second run is about the entries without a fault
+      accepted += 1;
+      expect(report.refused, tag).toEqual([]);
+      const { state, lines } = (mode === "add" ? expectedAdd : expectedCheck)(before, items);
+      expect(sorted(report), tag).toEqual(sorted({ ...lines, refused: [] }));
+      expect(await saved(), tag).toEqual(state);
+      const all = await everything();
       const second = await work(db, items, TODAY);
-      for (const group of groupsKept) {
-        const key = group.map(({ label, variant }) => `${label} ${variant}`).sort().join();
-        if (!alone.has(key)) {
-          await reset();
-          expect((await work(db, group.map(({ pristine }) => pristine), TODAY)).refused, key).toEqual([]);
-          alone.set(key, await rows());
-        }
-        for (const { label } of group) {
-          clean += 1;
-          expect(after.get(label), `${tag}\n${label} is not as if it were alone`).toEqual(alone.get(key)!.get(label));
-          const about = (lines: string[]) => lines.filter((line) => line.startsWith(`${label},`) || line === label);
-          expect(about([...second.added, ...second.refreshed, ...second.checked, ...second.refused]), `${tag}\nsecond run of ${label}`).toEqual([]);
-          expect(about(second.unchanged).sort(), tag).toEqual(about([...report.added, ...report.refreshed, ...report.checked, ...report.unchanged]).sort());
-        }
-      }
+      expect(await everything(), `${tag}, second run`).toEqual(all);
+      if (items.some(({ wrongPictures }) => wrongPictures)) continue; // they are gone, and the report says so
+      expect([...second.added, ...second.refreshed, ...second.checked, ...second.refused], `${tag}, second run`).toEqual([]);
+      expect([...second.unchanged].sort(), tag).toEqual([...report.added, ...report.refreshed, ...report.checked, ...report.unchanged].sort());
     }
-    return { clean, wrong, unused: faults.filter(({ name, only }) => (!only || only === mode) && !used.has(name)).map(({ name }) => name) };
+    return { accepted, refused, unused: [...faults, ...changes].filter(({ name, only }) => (!only || only === mode) && !used.has(name)).map(({ name }) => name) };
   }
 
-  it("add says exactly what is wrong, and saves the rest as if it were alone in the file", async () => {
-    const { clean, wrong, unused } = await runFiles("add", 14, 300, "kept_add");
+  it.each([["add", 14, 300], ["check", 15, 200]] as const)("%s saves exactly what a right file says, and nothing at all of a wrong one", async (mode, seed, count) => {
+    const { accepted, refused, unused } = await runFiles(mode, seed, count, `kept_${mode}`);
     expect(unused).toEqual([]);
-    expect(clean).toBeGreaterThan(100);
-    expect(wrong).toBeGreaterThan(300);
-  }, 20_000);
+    expect(accepted).toBeGreaterThan(60);
+    expect(refused).toBeGreaterThan(100);
+  }, 60_000);
 
-  it("check says exactly what is wrong, and confirms the rest as if it were alone in the file", async () => {
-    const { clean, wrong, unused } = await runFiles("check", 15, 200, "kept_check");
-    expect(unused).toEqual([]);
-    expect(clean).toBeGreaterThan(50);
-    expect(wrong).toBeGreaterThan(200);
-  }, 20_000);
+  it.each(["add", "check"] as const)("%s saves nothing for each fault alone, next to an entry that is right", async (mode) => {
+    const { reset } = await begin(mode, `alone_${mode}`);
+    const right = mode === "add" ? newItems[3]! : savedItems[3]!;
+    const candidates = [...savedItems.slice(0, 3), ...(mode === "add" ? [newItems[2]!, newItems[3]!] : [])];
+    let tried = 0;
+    for (const fault of faults.filter(({ only }) => (only ?? mode) === mode)) {
+      const [item, at] = candidates.flatMap((one) => [0, 1].map((place) => [one, place] as const)).find(([one, place]) => fault.fits?.(one, place, savedNames.has(labelOf(one))) ?? true)!;
+      const made = start(copy(item));
+      fault.put(made.item, at, made);
+      const file = item === right ? [start(copy(newItems[2]!)), made] : [start(copy(right)), made];
+      judge(file, mode);
+      await reset();
+      const report = await (mode === "add" ? addItems : checkItems)(db, file.map((one) => one.item), TODAY);
+      expect(report.refused.length, fault.name).toBeGreaterThan(1);
+      compare(report.refused, file, fault.name);
+      tried += 1;
+    }
+    expect(tried).toBeGreaterThan(60);
+  }, 60_000);
 });

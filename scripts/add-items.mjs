@@ -5,8 +5,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { addItems, checkItems, formatReport } from "../src/catalogue/add.ts";
-import { neonDb, withoutAddress } from "../src/db/client.ts";
-import { openCopy } from "../src/db/copy.ts";
+import { withoutAddress } from "../src/db/client.ts";
+import { openWhole } from "../src/db/copy.ts";
+import { neonWhole } from "../src/db/whole.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const usage = "Usage: node scripts/add-items.mjs <add|check> <copy> <items.json>";
@@ -44,8 +45,8 @@ try {
   // Without a settings file a wrong copy name is still named first.
   const settings = existsSync(`${root}.env.local`) ? parseEnv(readFileSync(`${root}.env.local`, "utf8")) : {};
   const today = new Date().toISOString().slice(0, 10);
-  const db = await openCopy(copy, settings, neonDb);
-  const report = command === "add" ? await addItems(db, items, today) : await checkItems(db, items, today);
+  const whole = openWhole(copy, settings, neonWhole);
+  const report = command === "add" ? await addItems(whole, items, today) : await checkItems(whole, items, today);
   const text = formatReport(report);
   if (text) console.log(text);
   if (report.refused.length > 0) process.exitCode = 1;

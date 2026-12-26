@@ -2,8 +2,6 @@ import { neon, types } from "@neondatabase/serverless";
 
 /** The one way the app talks to Postgres, so tests can use a small database in memory. */
 export type Db = { query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Row[]> };
-export type Step = [text: string, params?: unknown[]];
-export type WritingDb = Db & { together<Row = Record<string, unknown>>(steps: Step[]): Promise<Row[][]> };   // all or nothing
 
 const wholeNumber = (text: string) => {
   const number = Number(text);
@@ -40,21 +38,13 @@ export function cleanError(error: unknown): Error {
   return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? Object.assign(clean, { code }) : clean;
 }
 
-export function neonDb(url: string): WritingDb {
+export function neonDb(url: string): Db {
   checkAddress(url);
   const sql = neon(url);
   return {
     query: async <Row>(text: string, params: unknown[] = []) => {
       try {
         return (await sql.query(text, params, reading)) as Row[]; // the package ignores "types" given to neon() itself
-      } catch (error) {
-        throw cleanError(error);
-      }
-    },
-    together: async <Row>(steps: Step[]) => {
-      if (steps.length === 0) return [];
-      try {
-        return (await sql.transaction(steps.map(([text, params = []]) => sql.query(text, params, reading)), reading)) as Row[][];
       } catch (error) {
         throw cleanError(error);
       }
