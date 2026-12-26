@@ -5,6 +5,12 @@
     "bytes": 229738,
     "sha256": "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0"
   },
+  "scrfd": {
+    "file": "scrfd_500m_bn.onnx",
+    "source": "https://huggingface.co/jeandudey/scrfd-500m-bn/resolve/main/scrfd_500m_bn-fp32.onnx",
+    "bytes": 2622171,
+    "sha256": "39144b7e6768bf4da009fd6040b7f16791546d878c39d9ec280e96a675f566e5"
+  },
   "plate": {
     "file": "plate-small-8bit.onnx",
     "source": "https://huggingface.co/tinylens/license-plate-detector-small/resolve/1b6f82f3be16c1fa1214576807721202275357e7/onnx/model_quantized.onnx",

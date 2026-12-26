@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faces, fromZoom, grow, join, plates, undoTurn } from "../../src/covering/answers";
+import { candidates, confirmation, confirmed, faces, fromZoom, grow, join, plates, undoTurn } from "../../src/covering/answers";
 import { floatPositions } from "../../src/covering/positions";
 
 function tensor(rows: number, width: number, fill = 0) {
@@ -108,5 +108,49 @@ describe("covering geometry", () => {
 
   it("rounds outwards, clipping at the image boundary", () => {
     expect(grow(a, 0.2, 99, 50)).toEqual({ left: 0, top: 4, right: 60, bottom: 50 });
+  });
+});
+
+describe("round two confirmation", () => {
+  it("reads both anchors in each quadrant, ignoring the seams", () => {
+    const out: Record<string, ReturnType<typeof tensor>> = {};
+    for (const stride of [8, 16, 32]) {
+      const rows = 2 * (640 / stride) ** 2;
+      out["score_" + stride] = tensor(rows, 1, 0.01);
+      out["bbox_" + stride] = tensor(rows, 4, 1);
+    }
+    const scores = out.score_32!.data;
+    scores[0] = 1;
+    scores[2 * (5 * 20 + 5)] = 0.125;
+    scores[2 * (5 * 20 + 15) + 1] = 0.25;
+    scores[2 * (15 * 20 + 5)] = 0.5;
+    scores[2 * (15 * 20 + 15) + 1] = 0.75;
+    expect(confirmation(out)).toEqual([0.125, 0.25, 0.5, 0.75]);
+    scores[799] = NaN;
+    expect(() => confirmation(out)).toThrow();
+    scores[799] = 0;
+    out.bbox_16!.data.fill(0);
+    expect(() => confirmation(out)).toThrow();
+    out.bbox_16!.data.fill(1);
+    out.score_8!.data.fill(0);
+    expect(() => confirmation(out)).toThrow();
+  });
+
+  it("keeps separate close-ups for neighbouring faces and groups duplicates around the strongest", () => {
+    const a = { left: 0, top: 0, right: 0.25, bottom: 0.25, turn: 0, score: 0.9 };
+    const duplicate = { ...a, left: 0.05, turn: 1, score: 0.4 };
+    const b = { ...a, left: 0.2, right: 0.4, score: 0.8 };
+    expect(candidates([duplicate, b, a])).toEqual([[a, duplicate], [b]]);
+    expect(confirmed([a], [0.6, 0.2, 0.1, 0.2], [0.2, 0.2, 0.2, 0.2])).toBe(true);
+  });
+
+  it("keeps strong plate close-ups even when they occupy most of the frame", () => {
+    const out = plateOutput();
+    out.boxes.data.set([0.5, 0.5, 0.8, 0.5]);
+    out.scores.data[0] = 0.5;
+    expect(plates(out).found).toHaveLength(0);
+    expect(plates(out, true).found).toHaveLength(1);
+    out.scores.data[0] = 0.8;
+    expect(plates(out).found).toHaveLength(1);
   });
 });

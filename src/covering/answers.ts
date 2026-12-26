@@ -23,7 +23,7 @@ function validate(box: Box) {
   return box;
 }
 
-export function plates(answer: Answers) {
+export function plates(answer: Answers, zoomed = false) {
   const scores = read(answer, "scores", 300, 1, 0, 1);
   // D-FINE's raw proposals can extend outside the image and even have negative
   // widths at low scores. A selected detection must have a real area on the crop.
@@ -36,9 +36,12 @@ export function plates(answer: Answers) {
   for (let i = 0; i < scores.length; i++) {
     const score = scores[i]!;
     const x = boxes[4 * i]!, y = boxes[4 * i + 1]!, w = boxes[4 * i + 2]!, h = boxes[4 * i + 3]!;
-    if (score >= 0.4) {
+    if (score >= 0.35) {
       check(w <= 2 && h <= 2);
-      found.push(validate({ left: x - w / 2, top: y - h / 2, right: x + w / 2, bottom: y + h / 2 }));
+      const box = validate({ left: x - w / 2, top: y - h / 2, right: x + w / 2, bottom: y + h / 2 });
+      // Whole keyboards and screens can look like plates. Retain strong
+      // detections at any size. A 2x close-up shows a quarter of the area.
+      if (w * h * (zoomed ? 0.25 : 1) <= 0.2 || score >= 0.75) found.push(box);
     } else if (score > best && w > 0 && h > 0 && w < 0.12 && h < 0.12) {
       // One overlapping close-up per direction, around the strongest small candidate.
       best = score;
@@ -54,9 +57,8 @@ export function fromZoom(b: Box, { x, y }: { x: number; y: number }): Box {
 
 // YuNet's three grids predict centre offsets and log sizes in grid cells.
 // width and height exclude the black padding on the right or bottom.
-export function faces(answer: Answers, size: number, width: number, height: number): Box[] {
-  const hits: Box[] = [];
-  const cutoff = size === 320 ? 0.5 : 0.55;
+export function faces(answer: Answers, size: number, width: number, height: number) {
+  const hits: (Box & { score: number })[] = [];
   let alive = false;
   for (const stride of [8, 16, 32]) {
     const side = size / stride;
@@ -69,13 +71,14 @@ export function faces(answer: Answers, size: number, width: number, height: numb
     for (let i = 0; i < count; i++) {
       const score = Math.sqrt(scores[i]! * objects[i]!);
       if (score > 0) alive = true;
-      if (score < cutoff) continue;
+      if (score < 0.3) continue;
       const x = i % side + coords[4 * i]!;
       const y = Math.floor(i / side) + coords[4 * i + 1]!;
       const w = Math.exp(coords[4 * i + 2]!), h = Math.exp(coords[4 * i + 3]!);
       check(w <= side * 2 && h <= side * 2);
       const sx = stride / width, sy = stride / height;
-      hits.push(validate({ left: (x - w / 2) * sx, top: (y - h / 2) * sy, right: (x + w / 2) * sx, bottom: (y + h / 2) * sy }));
+      const box = validate({ left: (x - w / 2) * sx, top: (y - h / 2) * sy, right: (x + w / 2) * sx, bottom: (y + h / 2) * sy });
+      hits.push({ ...box, score });
     }
   }
   check(alive);
@@ -121,4 +124,60 @@ export function grow(box: Box, pad: number, width: number, height: number) {
   const bottom = Math.min(height, Math.ceil((box.bottom + dy) * height));
   check(right > left && bottom > top);
   return { left, top, right, bottom };
+}
+
+// Two anchors per cell. The four quadrants hold the same close-up turned
+// 0, 90, 180 and 270 degrees. Ignore responses far from each tile's centre.
+export function confirmation(answer: Answers) {
+  const best = [0, 0, 0, 0];
+  for (const stride of [8, 16, 32]) {
+    const side = 640 / stride;
+    const count = side * side * 2;
+    const scores = read(answer, "score_" + stride, count, 1, 0, 1);
+    const boxes = read(answer, "bbox_" + stride, count, 4, -128, 128);
+    check(scores.some(value => value > 0) && boxes.some(value => value !== 0));
+    for (let i = 0; i < count; i += 2) {
+      const cell = i / 2;
+      const x = (cell % side + 0.5) * 2 / side;
+      const y = (Math.floor(cell / side) + 0.5) * 2 / side;
+      if (Math.abs(x % 1 - 0.5) >= 0.2 || Math.abs(y % 1 - 0.5) >= 0.2) continue;
+      const turn = Math.floor(x) + 2 * Math.floor(y);
+      best[turn] = Math.max(best[turn]!, scores[i]!, scores[i + 1]!);
+    }
+  }
+  return best;
+}
+
+export type Candidate = Box & { turn: number; score: number };
+
+function overlaps(a: Box, b: Box) {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  const area = (b: Box) => (b.right - b.left) * (b.bottom - b.top);
+  return w > 0 && h > 0 && w * h > 0.3 * (area(a) + area(b) - w * h);
+}
+
+// Use the strongest candidate for the close-up. Keep the edges of all
+// overlapping proposals for painting, including those from other turns.
+export function candidates(hits: Candidate[]) {
+  const groups: Candidate[][] = [];
+  for (const hit of hits.sort((a, b) => b.score - a.score)) {
+    const group = groups.find(g => overlaps(g[0]!, hit));
+    if (group) group.push(hit);
+    else groups.push([hit]);
+  }
+  return groups;
+}
+
+export function confirmed(group: Candidate[], near: number[], far: number[]) {
+  // Dials often score well in every direction. Give extra weight to a
+  // distinct peak in one direction, without requiring two turns to agree.
+  const scores = near.map((value, turn) => {
+    let initial = 0;
+    for (const hit of group) if (hit.turn === turn) initial = Math.max(initial, hit.score);
+    return Math.max(value, far[turn]!) + 0.5 * initial;
+  });
+  const peak = Math.max(...scores);
+  const mean = scores.reduce((a, b) => a + b, 0) / 4;
+  return peak + (peak - mean) >= 1;
 }
