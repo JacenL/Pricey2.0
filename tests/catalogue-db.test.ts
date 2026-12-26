@@ -285,21 +285,35 @@ it("stores a fingerprint as the phone makes it, once it has length 1", async () 
   expect(await db.query("select vector_norm(numbers)::numeric(4, 3)::text as length from fingerprints_models_1")).toEqual([{ length: "1.000" }]);
 });
 
-it("reads every kind of value the same way from Neon as from the tests' database", async () => {
-  const values = { id: "'10'::bigint", big: "9007199254740991::bigint", many: "count(*)", whole: "7", day: "'2026-12-25'::date", moment: "'2026-12-25 20:00:00.123+00'::timestamptz", yes: "true", words: "'a \"b\"'::text", none: "null::bigint", list: "array['a', 'b,c']", json: "'{\"a\": [1, null]}'::jsonb", half: "0.5::real", exact: "0.50::numeric", numbers: "'[1,0.5]'::vector" };
-  const names = Object.keys(values);
-  const [here] = await db.query(`select ${Object.entries(values).map(([name, value]) => `${value} as ${name}`).join()}`);
-  const [kinds] = await db.query<Record<string, number>>(`select ${Object.entries(values).map(([name, value]) => `pg_typeof(${value})::oid::int as ${name}`).join()}`);
-  const [written] = await db.query<Record<string, string | null>>(`select ${Object.entries(values).map(([name, value]) => `(${value})::text as ${name}`).join()}`);
+it("reads every kind of value in our tables the same way from Neon as from the tests' database, alone and in a list", async () => {
+  const samples: Record<string, string> = {
+    bigint: "9007199254740991", integer: "7", date: "2026-12-25", "timestamp with time zone": "2026-12-25 20:00:00.123+00", uuid: "00000000-0000-4000-8000-000000000001",
+    text: 'a "b", {c} \\ NULL', "text[]": '{a,"b,c",NULL,"NULL"}', jsonb: '{"a": [1, null, "x"]}', vector: "[1,0.5]", // and what functions give back:
+    boolean: "true", numeric: "0.50", real: "0.5",
+  };
+  const kinds = await db.query<{ type: string }>(`select distinct a.atttypid::regtype::text as type from pg_attribute a join pg_class c on c.oid = a.attrelid
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v') and a.attnum > 0 and not a.attisdropped`);
+  expect(Object.keys(samples)).toEqual(expect.arrayContaining(kinds.map(({ type }) => type)));
+  // A list of fingerprints is never read, and a list of lists is the same as "text[]".
+  const values = Object.entries(samples).flatMap(([type, sample]) => {
+    const value = `'${sample}'::${type}`;
+    return [value, `null::${type}`, ...(type === "vector" || type === "text[]" ? [] : [`array[${value}, null]`, `'{}'::${type}[]`])];
+  });
+  const row = (change: (value: string) => string) => `select ${values.map((value, i) => `${change(value)} as v${i}`).join()}`;
+  const [here] = await db.query(row((value) => value));
+  const [numbers] = await db.query<Record<string, number>>(row((value) => `pg_typeof(${value})::oid::int`));
+  const [texts] = await db.query<Record<string, string | null>>(row((value) => `case when ${value} is not null then format('%s', ${value}) end`));
   // Neon sends every value as text, with the number of its type.
-  vi.stubGlobal("fetch", async () => Response.json({ command: "SELECT", rowCount: 1, fields: names.map((name) => ({ name, dataTypeID: kinds![name] })), rows: [names.map((name) => (name === "yes" ? "t" : written![name]))] }));
+  const names = values.map((_, i) => `v${i}`);
+  vi.stubGlobal("fetch", async () => Response.json({ command: "SELECT", rowCount: 1, fields: names.map((name) => ({ name, dataTypeID: numbers![name] })), rows: [names.map((name) => texts![name])] }));
   const [there] = await neonDb("postgresql://user:word@db.example.com/x").query("select 1").finally(() => vi.unstubAllGlobals());
-  expect(there).toEqual(here);
-  expect(here).toMatchObject({ id: 10, big: 9007199254740991, many: 1, day: "2026-12-25", none: null });
+  for (const [i, name] of names.entries()) expect(there![name], values[i]).toEqual(here![name]);
+  expect([here!.v0, here!.v2, here!.v8, here!.v10]).toEqual([9007199254740991, [9007199254740991, null], "2026-12-25", ["2026-12-25", null]]);
 });
 
 it("never rounds a number that is too large", async () => {
   await expect(db.query("select 9007199254740993::bigint as id")).rejects.toThrow("too large");
+  await expect(db.query("select array[9007199254740993::bigint] as ids")).rejects.toThrow("too large");
 });
 
 it("refuses punctuation-only names in the database too", async () => {
