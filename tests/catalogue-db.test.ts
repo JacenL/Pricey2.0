@@ -27,8 +27,8 @@ const addPicture = (look: number, sha256 = (++pictures).toString(16).padStart(64
   one("insert into reference_pictures (look_id, url, sha256, width, height) values ($1, $2, $3, 500, 400) returning id", [look, link, sha256]);
 const addFingerprint = (picture: number, numbers = fingerprint(0)) =>
   db.query("insert into fingerprints_models_1 (picture_id, numbers) values ($1, $2)", [picture, numbers]);
-const addKnown = async (model: string) => {
-  const look = await addLook("Acme", model);
+const addKnown = async (model: string, maker = "Acme") => {
+  const look = await addLook(maker, model);
   await addPrice(await addVersion(look));
   await addFingerprint(await addPicture(look));
   await db.query("insert into name_fingerprints_models_1 values ($1, $2, $3)", [look, model, fingerprint(1)]);
@@ -364,9 +364,7 @@ describe("a check covers exactly what was checked", () => {
 
   it.each([["Acme-", "X5", "Acme-", "X-5"], ["Acme", "Pro X", "Acme Pro", "X"], ["Acme", "910-005620", "Acme", "910005620"], ["ACME", "Café 2", "acme", "Cafe (2)"]])("warns too when the twin %j %j is saved as %j %j", async (maker, model, savedMaker, savedModel) => {
     await addOutsideTwin(look, maker, model);
-    const saved = await addLook(savedMaker, savedModel);
-    await addPrice(await addVersion(saved));
-    await addFingerprint(await addPicture(saved));
+    await addKnown(savedModel, savedMaker);
     await db.query("update looks set twins_checked_at = now()");
     expect((await known())[savedModel]).toBe("present");
   });
