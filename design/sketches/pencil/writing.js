@@ -36,7 +36,7 @@
     };
 
     /** A price, stroke after stroke. Returns its size. */
-    p.price = (text, x, y, high, room, { at, long, seed = 1, thick = 0.158 } = {}) => {
+    p.price = (text, x, y, high, room, { at, long, seed = 1, thick = 0.15 } = {}) => {
       const l = lettering(text, x - 0.05 * high, y, high, room + 0.08 * high, seed);
       const total = l.lines.reduce((sum, line) => sum + lengthOf(line), 0);
       let done = 0;
@@ -44,7 +44,7 @@
         const part = lengthOf(points) / total;
         // The hand needs a moment to go from one stroke to the next.
         p.line(points, 100 * l.k * thick, {
-          at: at === undefined ? undefined : at + done * long, long: part * long * 0.94, press: 1.26, seed: seed + i * 3, wobble: 0.012 * high,
+          at: at === undefined ? undefined : at + done * long, long: part * long * 0.94, press: 1.2, seed: seed + i * 3, wobble: 0.012 * high,
         });
         done += part;
       });
@@ -94,7 +94,7 @@
       const [low, high] = thing.price.split(" to ");
       p.face = { x: 0, y: high ? 41 : 46, k: 1.05 };
       if (high) {
-        p.word(thing.name, X, 92, 20, { weight: 600, tag: "h2" });
+        p.word(thing.name, X, 92, 20, { weight: 600, tag: "h2", at: fast ? 0.08 : 0.2, long: 0.1 });
         const long = fast ? 0.35 : 0.5;
         const a = p.price(low, X, 106, 74, 200, { at, long: long * 0.5, seed });
         p.price(high, X, 190, 74, 200, { at: at + long * 0.54, long: long * 0.46, seed: seed + 20 });
@@ -115,7 +115,7 @@
           });
         }
       } else {
-        p.word(thing.name, X, 104, 21, { weight: 600, tag: "h2" });
+        p.word(thing.name, X, 104, 21, { weight: 600, tag: "h2", at: fast ? 0.08 : 0.2, long: 0.1 });
         const long = 0.33;
         const l = p.price(low, X, 122, 118, ROOM, { at, long, seed });
         p.say.push(["p", thing.price]);
@@ -135,7 +135,7 @@
       p.word(thing.name, X, 58, 21, { weight: 600, tag: "h2" });
       let y = 76;
       for (const row of thing.details) {
-        const l = p.price(row.price, X, y, 50, 204, { seed: seedOf(), thick: 0.15 });
+        const l = p.price(row.price, X, y, 50, 192, { seed: seedOf(), thick: 0.15 });
         const right = y + l.high;
         p.word(row.kind, X + l.wide + 10, right - 3, 20, { tag: null });
         p.say.push(["p", `${row.price} ${row.kind}`]);
@@ -176,8 +176,8 @@
     },
     strip(p, text, { size = 22.5, act } = {}) {
       const wide = Math.min(262, p.measure(text, size, 600));
-      p.word(text, -wide / 2, 40, size, { weight: 600, room: 262, at: 0.02, long: 0.22, tag: act ? null : "p", tone: act ? 1 : 0 });
-      if (act) p.line(under(-wide / 2, 49, wide, 4), 3.2, { at: 0.24, long: 0.1, tone: 1, press: 0.95, seed: 9, follow: false });
+      p.word(text, -wide / 2, 40, size, { weight: 600, room: 262, at: 0.24, long: 0.22, tag: act ? null : "p", tone: act ? 1 : 0 });
+      if (act) p.line(under(-wide / 2, 49, wide, 4), 3.2, { at: 0.46, long: 0.1, tone: 1, press: 0.95, seed: 9, follow: false });
     },
 
     /** A small tag on the line, in its own colours. */

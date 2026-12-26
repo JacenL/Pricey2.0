@@ -123,7 +123,7 @@
           float cover = smoothstep(g.r * 0.62 - 0.08, g.r * 0.62 + 0.22, press) * uFill;
           c = mix(c, uAccent * (0.97 + 0.12 * (lead - 0.5)), cover);
         }
-        c = light > 0.0 ? mix(c, vec3(1.0), min(0.35, light * 0.55)) : mix(c, uShade, min(0.78, -light * 0.92));
+        c = light > 0.0 ? mix(c, vec3(1.0), min(0.35, light * 0.55)) : mix(c, uShade, min(0.78, -light * 0.78));
         // Where a corner lifts, it keeps the light off the sheet beside it.
         if (abs(uCurl.x) > 0.02) {
           float s = dot(vP + uShift - uCurl.zw, vec2(${CURL_X}, ${CURL_Y})) + uCurl.y;
@@ -172,7 +172,7 @@
       in vec4 vRun; in vec4 vHow; in vec2 vP; in float vLight;
       uniform sampler2D uGrain;
       uniform vec3 uPencil, uAccent;
-      uniform float uWrite, uWear, uAlpha, uSoft, uPress;
+      uniform float uWrite, uWear, uAlpha, uSoft, uPress, uWorn;
       out vec4 color;
       void main() {
         if (vHow.x > uWrite) discard;
@@ -199,6 +199,8 @@
         a *= uAlpha;
         vec3 c = mix(uPencil, uAccent, vHow.w);
         c *= 1.0 + clamp(vLight, -0.5, 0.2) * 0.8;
+        float strand = texture(uGrain, vec2(vRun.x / 700.0 + seed, vRun.y / 21.0 + seed * 3.1)).g;
+        a *= 1.0 - uWorn * clamp(0.22 * (tooth - 0.35) + 0.40 * (strand - 0.44) + 0.05 * edge, 0.0, 0.20);
         color = vec4(c * a, a);
       }`],
 
@@ -285,14 +287,12 @@
       in vec2 vP;
       uniform vec2 uView;
       uniform sampler2D uGrain;
-      uniform vec3 uColor, uShade;
+      uniform vec3 uColor, uShade, uPrint;
       uniform float uRub, uPlain, uAlpha, uEdge;
       out vec4 color;
       void main() {
         if (uPlain > 0.5) {
-          // Darker towards the lower edge of the picture, so the edge itself is never seen.
-          float a = mix(uAlpha, 1.0, smoothstep(uEdge - 190.0, uEdge - 6.0, vP.y) * min(1.0, uAlpha * 2.0));
-          color = vec4(uColor * a, a);
+          color = vec4(uColor * uAlpha, uAlpha);
           return;
         }
         vec4 g = texture(uGrain, vP / 256.0);
@@ -302,6 +302,14 @@
         float lamp = length((vP - uView * vec2(0.22, 0.10)) / uView.y);
         c = mix(c, uShade, clamp(lamp * 0.34 - 0.06, 0.0, 0.4));
         float a = 1.0;
+        if (uEdge > 0.0) {
+          // The stopped picture is a print. It ends in a strip of its own paper, and lies on the wall.
+          float d = vP.y - uEdge + (g.r - 0.5) * 1.3 + (far.g - 0.5) * 3.0;
+          float under = max(0.0, d - 8.0);
+          c = mix(c, uShade, 0.62 * exp(-under / 5.0) + 0.24 * exp(-under / 26.0));
+          c = mix(uPrint * (0.985 + (g.b - 0.5) * 0.08), c, smoothstep(7.6, 8.4, d));
+          a = smoothstep(-0.5, 0.5, d);
+        }
         if (uRub > 0.0) {
           // Broad strokes of an eraser, back and forth, from the bottom up.
           vec2 h = vec2(dot(vP, vec2(0.90, -0.436)), dot(vP, vec2(0.436, 0.90)));
@@ -705,14 +713,15 @@
       gl.bindTexture(gl.TEXTURE_2D, texture);
     }
 
-    function wall(theme, rub, alpha = 1) {
-      use("wall", { uColor: theme.wall, uShade: theme.shade, uRub: rub, uPlain: 0, uAlpha: alpha });
+    /** The wall. With an edge, only the part of it below the picture. */
+    function wall(theme, rub, edge = 0) {
+      use("wall", { uColor: theme.wall, uShade: theme.shade, uPrint: theme.print, uRub: rub, uPlain: 0, uAlpha: 1, uEdge: edge });
       draw(plain);
     }
 
     const cut = mesh([2], null, null, gl.DYNAMIC_DRAW);
     /** Darkens the picture, except inside the shapes. A shape is { points, flat: [scale, x, y] }. */
-    function veil(theme, alpha, shapes, edge) {
+    function veil(theme, alpha, shapes) {
       gl.enable(gl.STENCIL_TEST);
       gl.colorMask(false, false, false, false);
       shapes.forEach(({ points, flat }, k) => {
@@ -730,14 +739,14 @@
       gl.colorMask(true, true, true, true);
       gl.stencilFunc(gl.EQUAL, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      use("wall", { uColor: theme.veil, uPlain: 1, uAlpha: alpha, uRub: 0, uEdge: edge });
+      use("wall", { uColor: theme.veil, uPlain: 1, uAlpha: alpha, uRub: 0 });
       draw(plain);
       gl.disable(gl.STENCIL_TEST);
     }
 
     /** A line on the picture: white pencil, with a soft dark one under it so it also shows on white. */
     function onPicture(m, flat, theme, { color = theme.mark, write = 9, wear = 0, wide = 1, under = 0.55, press = 1, alpha = 1 } = {}) {
-      use("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color });
+      use("line", { uOnPaper: 0, uFlat: flat, uWrite: write, uAccent: color, uWorn: 0.4 });
       if (under) {
         set({ uPencil: theme.markShade, uWide: wide * 2.5, uSoft: 1, uAlpha: under, uWear: Math.min(1, wear * 1.3), uPress: 1 });
         draw(m);
@@ -760,6 +769,7 @@
       const blur = 6 + lift * 0.85;
       use("paper", {
         ...bodyOf(pose),
+        uCurl: [0, 1, 0, 0],
         uPose: [pose.x, pose.y, pose.s, 1],
         uRect: [-half - blur, top - blur, half + blur, low + blur],
         uDrop: [lift * 0.55 * pose.s, lift * 0.95 * pose.s],
@@ -788,7 +798,7 @@
     }
 
     /** What is written on a sheet. side is 1 for the front and -1 for the back. */
-    function ink(pose, side, theme, writing, { write = 99, wear = 0, alpha = 1, ghost = false, pencil = theme.pencil } = {}) {
+    function ink(pose, side, theme, writing, { write = 99, wear = 0, alpha = 1, ghost = false, pencil = theme.pencil, worn = 1 } = {}) {
       if (!ghost) gl.enable(gl.DEPTH_TEST);
       gl.depthMask(false);
       const values = { ...bodyOf(pose), uPose: [pose.x, pose.y, pose.s, side], uPencil: pencil, uAccent: theme.accent, uWrite: write, uWear: wear, uAlpha: alpha };
@@ -799,7 +809,7 @@
         draw(writing.words);
       }
       if (writing.lines) {
-        use("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1 });
+        use("line", { ...values, uOnPaper: 1, uWide: 1, uSoft: 0, uPress: 1, uWorn: worn });
         draw(writing.lines);
       }
       gl.depthMask(true);

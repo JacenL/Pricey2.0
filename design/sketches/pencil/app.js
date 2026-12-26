@@ -87,8 +87,8 @@
   }
   function aim(c, now_ = false, free = false) {
     const inside = keepInside(c);
-    // A stopped picture may be lifted off its lower edge. Below it is the dark.
-    const to = free ? { ...inside, y: Math.max(c.y, inside.y) } : inside;
+    // A stopped picture is a print: it may be lifted off its lower edge, but never off its upper one.
+    const to = free ? { ...inside, y: Math.max(c.y, view.H / 2 / c.k) } : inside;
     for (const key of ["x", "y", "k"]) {
       cam[key].to = to[key];
       if (now_) Object.assign(cam[key], { v: to[key], go: 0 });
@@ -196,14 +196,14 @@
   const minis = Object.keys(Themes.all).map((name) => {
     const t = new Tag({ heavy: 0.16 });
     t.size = spring(0.165, 14, 0.7);
-    return { name, tag: t, x: spring(900, 11, 0.74), ink: null };
+    return { name, tag: t, x: spring(900, 7.5, 0.95), ink: null };
   });
   let minisOut = true;
   const tagX = spring(340, 11, 0.76); // where on the line the tag hangs
   let tied = { kind: "top" }; // what the tag hangs from: the top, the line, or a point of the photo
   let longTo = 60;
   let stub = { on: true, tear: spring(0, 24, 0.7), side: 1 };
-  const face = { x: spring(0, 12, 0.8), y: spring(48, 12, 0.8), k: spring(1, 12, 0.8) };
+  const face = { x: spring(0, 24, 0.85), y: spring(48, 24, 0.85), k: spring(1, 24, 0.85) };
   const eyes = { x: spring(0, 15, 0.8), y: spring(0, 15, 0.8), wide: spring(0, 14, 0.7), smile: spring(0.4, 12, 0.7), round: spring(0, 15, 0.8), blink: 2.2 };
   const rub = { at: null }; // when the wall is rubbed away
   const veil = spring(0, 12, 1);
@@ -249,7 +249,7 @@
       return { s, y: y - 24 - 388 * s, yaw: 0.04, curl: -0.5 };
     }
     const s = Math.min(0.94, (W - 64) / 300, (y * 0.55) / 420);
-    return { s, y: y - 26 - 388 * s, yaw: -0.07, curl: name === "price" && canTurn() ? 0.95 : 0.35 };
+    return { s, y: y - 26 - 388 * s, yaw: -0.07, curl: name === "price" && canTurn() ? 1.3 : 0.4 };
   }
   const canTurn = () => Boolean(found && !found.corrected && ["price", "details", "fix"].includes(moment));
 
@@ -259,17 +259,10 @@
     const floor = place.y - 50 * place.s - 30;
     const roof = 46 + view.safe * 0.4;
     const o = outlines.get(t.id);
-    const [l, u, r, d] = o.box;
-    const k = clamp(Math.min((view.W - 60) / (r - l), (floor - roof) / (d - u)), view.least, view.least * 2.5);
-    let c;
-    if ((d - u) * k <= floor - roof + 2) {
-      c = { k, x: (l + r) / 2, y: (u + d) / 2 + (view.H / 2 - (roof + floor) / 2) / k };
-    } else {
-      // Too big to show whole: show its lower side, where the string is tied.
-      const near = o.points.filter((p) => Math.abs(p[0] - (l + r) / 2) < (r - l) * 0.16);
-      const low = near.reduce((a, p) => (p[1] > a[1] ? p : a), near[0]);
-      c = { k, x: low[0], y: low[1] + (view.H / 2 - floor) / k };
-    }
+    const l = Math.max(0, o.box[0]), u = Math.max(0, o.box[1]), r = Math.min(window.Photo.w, o.box[2]), d = o.box[3];
+    const high = u > 0 ? roof : 0; // What runs off the picture may run off the screen.
+    const k = clamp(Math.min((view.W - 48) / (r - l), (floor - high) / (d - u)), (view.W + 20) / window.Photo.w, view.least * 2.5);
+    const c = { k, x: (l + r) / 2, y: (u + d) / 2 + (view.H / 2 - (high + floor) / 2) / k };
     aim(c, false, true);
     const f = [cam.k.to, view.W / 2 - cam.x.to * cam.k.to, view.H / 2 - cam.y.to * cam.k.to];
     let best = -Infinity, knot = o.points[0];
@@ -319,7 +312,7 @@
     tag.rest.pitch = -0.03;
     tag.curl.to = spec.curl || 0;
     tag.curlLong = found && found.versions ? 50 : 78;
-    tag.lead(spec.x, spec.y, { speed: 21, time: 0.28, roll: chance * 0.10, ...options });
+    tag.lead(spec.x, spec.y, { speed: 22, time: 0.44, roll: chance * 0.10, ...options });
   }
 
   // -------------------------------------------------------------- the moments
@@ -370,12 +363,13 @@
       if (fresh) {
         retie();
         // The harder the pull, the wilder the swing. It is never the same pull twice.
-        settle(name, spec, { roll: clamp((tag.hole.x - spec.x) * 0.0006, -0.14, 0.14) + (Math.random() - 0.5) * 0.14 });
+        const side = Math.sign(tag.hole.x - spec.x) * (Math.random() < 0.8 ? 1 : -1);
+        settle(name, spec, { roll: side * (0.09 + Math.random() * 0.11) });
         tag.yaw.go += (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
         tag.pitch.go += 2 + Math.random() * 3;
         put(back, null);
       } else {
-        settle(name, spec, { speed: 15, time: 0.34 });
+        settle(name, spec, { speed: 15, time: 0.5 });
       }
       veil.to = 0.5;
       hint("Keep looking", "look");
@@ -393,7 +387,7 @@
     if (name === "details" || name === "fix") {
       put(back, compose(name, thing));
       odd(from);
-      settle(name, frame(thing, name), { speed: 14, time: 0.4 });
+      settle(name, frame(thing, name), { speed: 14, time: 0.55 });
       hint("Keep looking", "look");
       showMinis(name === "details");
     }
@@ -436,7 +430,7 @@
     minisOut = on;
     minis.forEach((m, i) => {
       const first = moment === "first";
-      m.x.to = on ? (first ? view.W / 2 + (i - 1) * 88 : view.W - 32 - (2 - i) * 56) : view.W + 60 + i * 56;
+      m.x.to = on ? (first ? view.W / 2 + (i - 1) * 88 : view.W - 37 - (2 - i) * 55) : view.W + 60 + i * 56;
     });
   }
 
@@ -504,8 +498,8 @@
     } else if (what === "version") {
       const i = Number(which);
       const v = thing.versions[i];
-      found = { ...thing, price: v.price, note: `Used, ${v.label}, checked December 20` };
-      put(front, compose("price", found, { fast: true, chosen: i }));
+      found = { ...thing, price: v.price, note: "Used, checked December 20" };
+      put(front, compose("price", found, { fast: false, chosen: i }));
       tell(top(front));
       buildTargets();
     } else if (what === "theme") dress(which, at);
@@ -848,8 +842,7 @@
     // The string is pulled in as the tag comes near, and never pushes it.
     if (tag.long > longTo || tag.guide) {
       const [ax, ay] = anchorPoint();
-      const k = tag.rope[tag.rope.length - 1];
-      const far = Math.hypot(k.x - ax, k.y - ay);
+      const far = Math.hypot(tag.hole.x - ax, tag.hole.y - ay) - tag.loop;
       tag.long = tag.guide ? Math.max(longTo, far + 2) : Math.max(longTo, tag.long - dt * 900);
     } else tag.long += Math.min(longTo - tag.long, dt * 900);
     for (let i = 0; i < 9; i++) {
@@ -1018,13 +1011,13 @@
       if (w >= 1) continue;
       const how = { write: written(ink), wear: w };
       if (side === seen) paint.ink(pose, side, colors, ink.page, how);
-      else paint.ink(pose, side, colors, ink.page, { ...how, alpha: 0.045 * (1 - w), ghost: true }); // It shows through a little.
+      else paint.ink(pose, side, colors, ink.page, { ...how, alpha: 0.028 * (1 - w), ghost: true }); // It shows through a little.
     }
   }
 
   function drawFace(pose, colors, where, mine) {
     if (Math.cos(pose.yaw) < 0.05) return;
-    paint.ink(pose, 1, colors, { lines: paint.quickLines(drawnFace(where, mine)) });
+    paint.ink(pose, 1, colors, { lines: paint.quickLines(drawnFace(where, mine)) }, { worn: 0.35 });
   }
 
   function draw() {
@@ -1052,8 +1045,10 @@
       const shapes = [{ points: chosen.points, flat: f }];
       if (r > 2) shapes.push({ points: ring(0, 0, 2, 2).slice(0, 60).map((_, i) => [Math.cos(i * 0.1047) * r, Math.sin(i * 0.1047) * r]), flat: [1, glass.x.v, glass.y.v] });
       // Overlapping shapes would cancel out, so each has a bit of its own.
-      paint.veil(colors, veil.v, shapes, f[2] + window.Photo.h * f[0]);
+      paint.veil(colors, veil.v, shapes);
     }
+    const edge = f[2] + window.Photo.h * f[0];
+    if (edge < view.H && moment !== "first") paint.wall(colors, 0, edge);
     if (chosen && pull_ < 1) {
       const k = calm.matches ? 1 : clamp((now - chosen.at) / 0.26, 0, 1);
       paint.onPicture(chosen.mesh, f, colors, { write: 1 - (1 - k) ** 2, wear: pull_, under: 0.6 });
@@ -1255,6 +1250,7 @@
 
   const MOMENTS = {
     first: [],
+    tear: ["start"],
     look: ["start", 2.6],
     price: ["start", 2.6, `thing:${(Things.find((t) => !t.unsure) || Things[0]).id}`],
     closer: ["start", 2.6, `thing:${(Things.find((t) => t.unsure) || Things[0]).id}`],
@@ -1303,7 +1299,7 @@
       draw();
       placeTargets();
     } else requestAnimationFrame(tick);
-    window.pricey = { run, draw, act, state: () => ({ moment, now, tag: tag.pose() }), finish: () => paint.gl.finish() };
+    window.pricey = { run, draw, act, state: () => ({ moment, now, tag: tag.pose() }), finish: () => paint.gl.readPixels(0, 0, 1, 1, paint.gl.RGBA, paint.gl.UNSIGNED_BYTE, new Uint8Array(4)) };
     document.documentElement.dataset.ready = "yes";
   }
 

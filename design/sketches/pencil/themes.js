@@ -11,6 +11,7 @@
       pencil: "#17294A", // everything written
       accent: "#2257A8", // links, choices, the coloured-in stub
       onAccent: "#FFFFFF",
+      print: "#F4F7FB", // the paper the picture is printed on
       wall: "#B9CEE6",
       wallPencil: "#456894",
       mark: "#FFFFFF", // the pencil on the photo
@@ -30,7 +31,8 @@
       pencil: "#F3F4F6",
       accent: "#C9D3E0",
       onAccent: "#17191D",
-      wall: "#131417",
+      print: "#8D929B",
+      wall: "#1A1C20",
       wallPencil: "#7C828C",
       mark: "#FFFFFF",
       markShade: "#050607",
@@ -49,6 +51,7 @@
       pencil: "#1B273A",
       accent: "#17385F",
       onAccent: "#FFF6E8",
+      print: "#F1E4CF",
       wall: "#6F5540",
       wallPencil: "#D9C3A0",
       mark: "#FFF9EF",

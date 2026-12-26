@@ -176,13 +176,13 @@
       for (const p of this.rope) drift(p, dt, lean * GRAVITY, GRAVITY, 5);
       // Paper is light: the faster it goes, the more the air holds it.
       const fast = Math.hypot(l.x - l.px, l.y - l.py) / dt;
-      const air = 1.1 + Math.min(5, fast * 0.0035);
+      const air = 1.7 + Math.min(5, fast * 0.0035);
       drift(h, dt, lean * GRAVITY, GRAVITY, air);
       drift(l, dt, lean * GRAVITY, GRAVITY, air);
 
       if (this.guide) {
         const g = this.guide;
-        const k = Math.min(1, (g.left / g.time) * 2.2);
+        const k = Math.min(1, (g.left / g.time) * 4);
         const steer = (p, x, y, w) => {
           const vx = (p.x - p.px) / dt, vy = (p.y - p.py) / dt;
           const ax = w * w * (x - p.x) - 1.9 * w * vx;
@@ -191,7 +191,7 @@
           p.y += ay * k * dt * dt;
         };
         steer(h, g.x, g.y, g.speed);
-        steer(l, h.x - Math.sin(g.roll) * this.weight, h.y + Math.cos(g.roll) * this.weight, g.speed * 0.8);
+        steer(l, g.x - Math.sin(g.roll) * this.weight, g.y + Math.cos(g.roll) * this.weight, g.speed * 0.86);
         g.left -= dt;
         if (g.left <= 0) this.guide = null;
       }
