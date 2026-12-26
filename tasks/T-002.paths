@@ -4,3 +4,4 @@ src/app/phone-check/
 scripts/get-models.mjs
 tests/vision
 tests/phone-check
+tests/covering/measure.mjs
