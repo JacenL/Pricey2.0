@@ -18,6 +18,8 @@ type Track = {
   /** The same, between the last two times it was seen. Unknown after one time. */
   step?: Point;
   missed: number;
+  /** Not when it is only known from a tap: it gets a box once a look is sure enough of it. */
+  boxed: boolean;
   picked: boolean;
 };
 
@@ -34,6 +36,7 @@ function smooth(from: Box, to: Box): Box {
   return { x: between(from.x, to.x), y: between(from.y, to.y), w: between(from.w, to.w), h: between(from.h, to.h) };
 }
 
+const isThing = ({ kind, doubt }: Seen) => !isNever(kind) && !doubt;
 const inView = ({ shown }: Track) => holds(WHOLE, middle(shown));
 
 /** Keeps numbers on things from picture to picture. */
@@ -56,6 +59,26 @@ export function startFollowing() {
     return share && same ? 2 + share : share;
   }
 
+  /** Which thing is which track. Looks and taps both decide it here, so they give one thing the same number. */
+  function match(things: Seen[]): Map<Seen, Track> {
+    const pairs = tracks.flatMap((track) => things.map((thing) => ({ track, thing, fit: fit(track, thing) })))
+      .filter((pair) => pair.fit > 0).sort((a, b) => b.fit - a.fit);
+    const matched = new Map<Seen, Track>();
+    const used = new Set<Track>();
+    for (const { track, thing } of pairs) {
+      if (used.has(track) || matched.has(thing)) continue;
+      used.add(track);
+      matched.set(thing, track);
+    }
+    return matched;
+  }
+
+  function add({ kind, sure, box }: Seen, boxed: boolean): Track {
+    const track = { id: next++, kind, sure, last: box, shown: box, pace: { x: 0, y: 0 }, missed: 0, boxed, picked: false };
+    tracks.push(track);
+    return track;
+  }
+
   function take(track: Track, seen: Seen) {
     const [from, to] = [middle(track.last), middle(seen.box)];
     const steps = track.missed + 1;
@@ -71,43 +94,39 @@ export function startFollowing() {
     track.last = seen.box;
     track.shown = smooth(track.shown, seen.box);
     track.missed = 0;
+    track.boxed ||= isShown(seen);
   }
 
   return {
     /** What is in the next picture, at most six things. Something that is missing for a moment moves on as it did. */
     follow(seen: Seen[]): Thing[] {
-      const things = seen.filter(({ kind, doubt }) => !isNever(kind) && !doubt);
-      const never = seen.filter(({ kind, doubt }) => isNever(kind) || doubt);
-      const pairs = tracks.flatMap((track) => things.map((thing) => ({ track, thing, fit: fit(track, thing) })))
-        .filter((pair) => pair.fit > 0).sort((a, b) => b.fit - a.fit);
-      const matched = new Set<Track | Seen>();
-      for (const { track, thing } of pairs) {
-        if (matched.has(track) || matched.has(thing)) continue;
-        matched.add(track).add(thing);
-        take(track, thing);
-      }
+      const things = seen.filter(isThing);
+      const never = seen.filter((one) => !isThing(one));
+      const matched = match(things);
+      for (const [thing, track] of matched) take(track, thing);
+      const found = new Set(matched.values());
       tracks = tracks.filter((track) => {
-        if (matched.has(track)) return true;
+        if (found.has(track)) return true;
         track.missed += 1;
         track.shown = moved(track.shown, track.pace);
         // It turned out to be a person, an animal or a paper: the box goes at once.
         return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => samePlace(other, { kind: track.kind, box })));
       });
-      for (const thing of things) {
-        if (matched.has(thing) || !isShown(thing)) continue;
-        tracks.push({ id: next++, kind: thing.kind, sure: thing.sure, last: thing.box, shown: thing.box, pace: { x: 0, y: 0 }, missed: 0, picked: false });
-      }
+      for (const thing of things) if (!matched.has(thing) && isShown(thing)) add(thing, true);
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
       const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
-      const picked = new Set(tracks.filter(inView).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
+      const picked = new Set(tracks.filter((track) => track.boxed && inView(track)).sort((a, b) => rank(b) - rank(a)).slice(0, MOST));
       for (const track of tracks) track.picked = picked.has(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },
-    /** The number of the thing at this place, or a new one. */
-    idAt(box: Box): number {
-      const best = tracks.map((track) => ({ id: track.id, share: overlap(track.last, box) })).sort((a, b) => b.share - a.share)[0];
-      return best && best.share >= 0.5 ? best.id : next++;
+    /** The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its new number. */
+    idOf(tapped: Seen, seen: Seen[] = []): number {
+      const things = seen.filter(isThing);
+      // A closer look may have given it a slightly different box.
+      const same = things.filter((one) => samePlace(one, tapped)).sort((a, b) => overlap(b.box, tapped.box) - overlap(a.box, tapped.box))[0];
+      const track = match(same ? things : [...things, tapped]).get(same ?? tapped);
+      return (track ?? add(same ?? tapped, false)).id;
     },
     /** Another picture altogether, such as a chosen photo. Numbers are never used twice. */
     forget() {

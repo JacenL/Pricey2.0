@@ -100,7 +100,7 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
   return kept.sort(inOrder);
 }
 
-const isClear = ({ sure }: Seen) => sure >= SEEN;
+export const isClear = ({ sure }: Seen) => sure >= SEEN;
 /** Sure enough to get a box of its own. */
 export const isShown = ({ sure, doubt }: Seen) => sure >= SHOW && !doubt;
 /** Whether the finger is on a person, an animal or a paper. A faint one counts only when nothing there is surer. */

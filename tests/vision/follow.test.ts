@@ -159,10 +159,10 @@ describe("following", () => {
   const clipRight = (x: number) => ({ x: x - 0.1, y: 0.4, w: Math.min(0.2, 1.1 - x), h: 0.2 });
 
   it("knows the number of what is tapped, and never uses one twice", () => {
-    const { follow, idAt, forget } = startFollowing();
+    const { follow, idOf, forget } = startFollowing();
     const [cup] = follow([seen("Cup", boxAt(0.5, 0.5))]);
-    expect(idAt(boxAt(0.51, 0.5))).toBe(cup!.id);
-    const other = idAt(boxAt(0.1, 0.1));
+    expect(idOf(seen("Cup", boxAt(0.51, 0.5)))).toBe(cup!.id);
+    const other = idOf(seen("Cup", boxAt(0.1, 0.1)));
     expect(other).not.toBe(cup!.id);
     forget();
     const [again] = follow([seen("Cup", boxAt(0.5, 0.5))]);
