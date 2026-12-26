@@ -1,0 +1,7 @@
+/* Fingers need at least 44 points (SPEC.md, "Limits"). Safari zooms in on a field with letters smaller than 16 pixels. */
+button,
+input {
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+}
