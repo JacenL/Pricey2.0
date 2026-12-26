@@ -23,7 +23,7 @@ type ExistingPrice = {
 type ExistingPicture = { id: number; look_id: number; url: string; credit: string | null; sha256: string; width: number; height: number; has_fp: boolean };
 type SavedState = {
   hash: string;
-  shas: string[];
+  state: unknown[];
   exact?: ExistingLook;
   similar: { look_id: number; maker: string; model: string }[];
   versionsByKey: Map<string, ExistingVersion>;
@@ -33,7 +33,12 @@ type SavedState = {
   outsideTwins: Map<string, string>;
 };
 
-const LOCK_ID = 7003003;
+/**
+ * The one lock every save takes, so the guard below stays true until the transaction ends.
+ * Only this tool writes these tables today. Any other code that writes to them later must
+ * take the same lock: `select pg_advisory_xact_lock(CATALOGUE_LOCK)` first in its transaction.
+ */
+export const CATALOGUE_LOCK = 7003003;
 const STALE_MSG = "Something else changed this item meanwhile. Run the file again.";
 const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unchanged: [], removed: [], refused: [] });
 const normName = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -57,18 +62,24 @@ const STATE_SQL = `
     'outside_twins', coalesce((select jsonb_agg(jsonb_build_array(o.maker_key, o.model_key, o.source_url) order by o.maker_key, o.model_key)
       from outside_twins o join looks l on l.id = o.look_id where l.maker_key = name_key($1) and l.model_key = name_key($2)), '[]'::jsonb),
     'sha_owners', coalesce((select jsonb_agg(jsonb_build_array(r.sha256, r.look_id, r.url, r.credit, r.width, r.height, exists(select from fingerprints_models_1 f where f.picture_id = r.id)) order by r.sha256)
-      from reference_pictures r where r.sha256 = any($3::text[])), '[]'::jsonb)
+      from reference_pictures r where r.sha256 = any($3::text[])), '[]'::jsonb),
+    'twin_looks', coalesce((select jsonb_agg(l.id order by l.id)
+      from jsonb_to_recordset($4::text::jsonb) as t(maker text, model text)
+      join looks l on l.maker_key = name_key(t.maker) and l.model_key = name_key(t.model)), '[]'::jsonb)
   )::text) as hash
 `;
 
 const isStaleError = (error: unknown) =>
   (error as { code?: string })?.code === "22012" || (error instanceof Error && /division by zero/i.test(error.message));
 
-async function runGuarded(db: WritingDb, maker: string, model: string, shas: string[], hash: string, steps: Step[]) {
+const stateParams = (maker: string, model: string, shas: string[], twins: ParsedTwin[]) => [maker, model, shas, JSON.stringify(twins)];
+
+/** Runs the steps only if nothing the decisions rest on has changed since \`hash\` was read. */
+async function runGuarded(db: WritingDb, state: unknown[], hash: string, steps: Step[]) {
   try {
     await db.together([
-      ["select pg_advisory_xact_lock($1)", [LOCK_ID]],
-      [`select 1 / count(*) as ok from (${STATE_SQL}) s where s.hash = $4`, [maker, model, shas, hash]],
+      ["select pg_advisory_xact_lock($1)", [CATALOGUE_LOCK]],
+      [`select 1 / count(*) as ok from (${STATE_SQL}) s where s.hash = $5`, [...state, hash]],
       ...steps,
     ]);
   } catch (error) {
@@ -203,8 +214,9 @@ function readItem(raw: unknown, index: number, today: string): { ok: true; item:
 }
 
 /** Loads the snapshot hash first, then everything currently saved for a look. */
-async function loadSaved(db: WritingDb, look: LookInput, shas: string[]): Promise<SavedState> {
-  const [snap] = await db.query<{ hash: string }>(STATE_SQL, [look.maker, look.model, shas]);
+async function loadSaved(db: WritingDb, look: LookInput, shas: string[], twins: ParsedTwin[]): Promise<SavedState> {
+  const state = stateParams(look.maker, look.model, shas, twins);
+  const [snap] = await db.query<{ hash: string }>(STATE_SQL, state);
   const hash = snap!.hash;
   const candidates = await db.query<ExistingLook & { look_id: number; exact: boolean }>(
     `select s.look_id, l.id, l.category, l.maker, l.model, l.checked_at, l.twins_checked_at,
@@ -215,7 +227,7 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[]): Promis
   const exact = candidates.find((c) => c.exact);
   const similar = candidates.filter((c) => !c.exact).map(({ look_id, maker, model }) => ({ look_id, maker, model }));
   if (!exact) {
-    return { hash, shas, similar, versionsByKey: new Map(), pricesByKey: new Map(), picturesBySha: new Map(), lookTwinIds: new Set(), outsideTwins: new Map() };
+    return { hash, state, similar, versionsByKey: new Map(), pricesByKey: new Map(), picturesBySha: new Map(), lookTwinIds: new Set(), outsideTwins: new Map() };
   }
   const versions = await db.query<ExistingVersion>("select id, details_key, checked_at from versions where look_id = $1", [exact.id]);
   const prices = versions.length
@@ -238,7 +250,7 @@ async function loadSaved(db: WritingDb, look: LookInput, shas: string[]): Promis
     [exact.id],
   );
   return {
-    hash, shas, exact, similar,
+    hash, state, exact, similar,
     versionsByKey: new Map(versions.map((v) => [v.details_key, v])),
     pricesByKey: new Map(prices.map((p) => [`${p.version_id}:${p.condition}`, p])),
     picturesBySha: new Map(pics.map((p) => [p.sha256, p])),
@@ -253,6 +265,25 @@ const versionKeyOf = async (db: WritingDb, json: string) =>
   (await db.query<{ key: string }>("select version_key($1::text::jsonb) as key", [json]))[0]!.key;
 const nameKeysOf = async (db: WritingDb, maker: string, model: string) =>
   (await db.query<{ maker_key: string; model_key: string }>("select name_key($1) as maker_key, name_key($2) as model_key", [maker, model]))[0]!;
+
+/** Refuses a twin that stands twice in one item, however it is spelled. The list is then not checked. */
+async function dropRepeatedTwins(db: WritingDb, item: ParsedItem, report: Report) {
+  if (!item.twins) return;
+  const seen = new Set<string>();
+  const once: ParsedTwin[] = [];
+  for (const twin of item.twins) {
+    const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
+    const key = `${maker_key}\0${model_key}`;
+    if (seen.has(key)) {
+      item.twinsValid = false;
+      report.refused.push(`${item.label}, twin ${lookLabel(twin.maker, twin.model)}: Appears twice in this item.`);
+      continue;
+    }
+    seen.add(key);
+    once.push(twin);
+  }
+  item.twins = once;
+}
 
 /** Shared loop for addItems and checkItems: validates each item, loads saved state, isolates failures. */
 async function forEachItem(
@@ -272,7 +303,8 @@ async function forEachItem(
     report.refused.push(...read.refused);
     try {
       const shas = read.item.pictures.map((p) => p.sha256);
-      const saved = await loadSaved(db, read.item.look, shas);
+      await dropRepeatedTwins(db, read.item, report);
+      const saved = await loadSaved(db, read.item.look, shas, read.item.twins ?? []);
       if (saved.exact && saved.exact.category !== read.item.look.category) {
         report.refused.push(`${read.item.label}: Saved under category ${saved.exact.category}, not ${read.item.look.category}.`);
         continue;
@@ -291,7 +323,8 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
     for (const twin of entry.twins) {
       const tLabel = `${entry.label}, twin ${lookLabel(twin.maker, twin.model)}`;
       try {
-        const [snap] = await db.query<{ hash: string }>(STATE_SQL, [entry.look.maker, entry.look.model, []]);
+        const state = stateParams(entry.look.maker, entry.look.model, [], [twin]);
+        const [snap] = await db.query<{ hash: string }>(STATE_SQL, state);
         const savedLook = await findLook(db, entry.look.maker, entry.look.model);
         if (!savedLook) { report.refused.push(`${tLabel}: Item is not saved.`); continue; }
         const savedTwin = await findLook(db, twin.maker, twin.model);
@@ -308,7 +341,7 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
               ["update looks set twins_checked_at = null where id in ($1, $2)", [low, high]],
             );
           }
-          await runGuarded(db, entry.look.maker, entry.look.model, [], snap!.hash, steps);
+          await runGuarded(db, state, snap!.hash, steps);
           if (exists) report.unchanged.push(tLabel);
           else report.added.push(tLabel);
         } else {
@@ -319,10 +352,11 @@ async function saveTwins(db: WritingDb, pending: { look: LookInput; label: strin
             [savedLook.id, maker_key, model_key],
           );
           if (existing) {
+            await runGuarded(db, state, snap!.hash, []);
             if (existing.source_url === twin.sourceUrl) report.unchanged.push(tLabel);
             else report.refused.push(`${tLabel}: Saved outside twin has a different source link.`);
           } else {
-            await runGuarded(db, entry.look.maker, entry.look.model, [], snap!.hash, [
+            await runGuarded(db, state, snap!.hash, [
               ["insert into outside_twins (look_id, maker, model, source_url) values ($1, $2, $3, $4)", [savedLook.id, twin.maker, twin.model, twin.sourceUrl]],
               ["update looks set twins_checked_at = null where id = $1", [savedLook.id]],
             ]);
@@ -342,7 +376,7 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
   const report = await forEachItem(db, input, today, async (item, saved, report) => {
     if (item.wrongPictures.length > 0) report.refused.push(`${item.label}, wrongPictures: Only used with check.`);
     const allowed = new Set(item.different.map(normName));
-    const unlisted = saved.similar.filter((c) => !allowed.has(normName(`${c.maker} ${c.model}`)));
+    const unlisted = saved.exact ? [] : saved.similar.filter((c) => !allowed.has(normName(`${c.maker} ${c.model}`)));
     if (unlisted.length > 0) {
       report.refused.push(`${item.label}: Similar items already exist: ${unlisted.map((c) => `${c.maker} ${c.model}`).join(", ")}.`);
       return;
@@ -442,7 +476,7 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
     if (touchedPicture) {
       steps.push(["update looks set checked_at = null, twins_checked_at = null where id = (select id from looks where maker_key = name_key($1) and model_key = name_key($2))", [item.look.maker, item.look.model]]);
     }
-    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, item.look.maker, item.look.model, saved.shas, saved.hash, steps);
+    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
     report.added.push(...pending.added);
     report.refreshed.push(...pending.refreshed);
     report.unchanged.push(...pending.unchanged);
@@ -469,6 +503,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
         picturesValid = false;
         report.refused.push(`${pLabel}: Listed in both pictures and wrongPictures.`);
       } else if (!saved.picturesBySha.has(sha)) {
+        picturesValid = false;
         report.refused.push(`${pLabel}: Is not saved for this item.`);
       } else {
         toDelete.add(sha);
@@ -515,25 +550,28 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       if (!item.twinsValid) report.refused.push(`${tLabel}: Some twin entries are invalid.`);
       else {
         const wantedLookIds = new Set<number>();
-        const wantedOutside = new Map<string, string | undefined>();
+        const wantedOutside = new Map<string, string>();
+        const unlinked: string[] = [];
         for (const twin of item.twins) {
           const found = await findLook(db, twin.maker, twin.model);
           if (found) wantedLookIds.add(found.id);
           else {
             const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
-            wantedOutside.set(`${maker_key}\0${model_key}`, twin.sourceUrl);
+            if (twin.sourceUrl) wantedOutside.set(`${maker_key}\0${model_key}`, twin.sourceUrl);
+            else unlinked.push(lookLabel(twin.maker, twin.model));
           }
         }
         const lookMatch = saved.lookTwinIds.size === wantedLookIds.size && [...saved.lookTwinIds].every((id) => wantedLookIds.has(id));
         const outsideMatch = saved.outsideTwins.size === wantedOutside.size &&
-          [...saved.outsideTwins.entries()].every(([key, url]) => wantedOutside.has(key) && (wantedOutside.get(key) === undefined || wantedOutside.get(key) === url));
-        if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
+          [...saved.outsideTwins.entries()].every(([key, url]) => wantedOutside.get(key) === url);
+        if (unlinked.length > 0) report.refused.push(...unlinked.map((name) => `${tLabel}: The link of ${name} is missing.`));
+        else if (!lookMatch || !outsideMatch) report.refused.push(`${tLabel}: Twins in file do not match the twins saved in the database.`);
         else if (saved.exact.twins_checked_at) pending.unchanged.push(tLabel);
         else { steps.push(["update looks set twins_checked_at = now() where id = $1", [saved.exact.id]]); pending.checked.push(tLabel); }
       }
     }
 
-    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, item.look.maker, item.look.model, saved.shas, saved.hash, steps);
+    if (steps.length > 0 || pending.unchanged.length > 0) await runGuarded(db, saved.state, saved.hash, steps);
     report.checked.push(...pending.checked);
     report.unchanged.push(...pending.unchanged);
     report.removed.push(...pending.removed);
