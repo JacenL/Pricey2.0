@@ -814,7 +814,8 @@ describe("the number of a small thing", () => {
       const start = { x: random.between(0.15, 0.85), y: random.between(0.15, 0.85) };
       const seenFirst = random.whole(1, 3);
       const missing = random.whole(1, GAP);
-      const boxes = Array.from({ length: seenFirst + missing + 2 }, (_, i) => boxAt(start.x + by.x * i, start.y + by.y * i, w, h));
+      const still = random.chance(0.5) ? seenFirst - 1 : 0; // it may start to move just when it is missed
+      const boxes = Array.from({ length: seenFirst + missing + 2 }, (_, i) => boxAt(start.x + by.x * Math.max(0, i - still), start.y + by.y * Math.max(0, i - still), w, h));
       if (!boxes.every(fits)) return undefined;
       const name = thingKind(random);
       const scene = { whole: [] as Row[], closer: [] as Row[] };
@@ -868,6 +869,25 @@ describe("what people see and what they tap", () => {
       scene.whole = [row("Person", box, 0.9)];
       const left = await eyes.look(camera);
       return left.length ? `${name} in a hand ${larger.toFixed(2)} times as large: its outline stays on the person` : "";
+    });
+  });
+});
+
+describe("the six outlines", () => {
+  it("go to what is seen now before what is only missing (S2.1, S2.2)", async () => {
+    await always(20, async (random) => {
+      const cells = random.shuffled(Array.from({ length: 12 }, (_, i) => ({ x: 0.125 + 0.25 * (i % 4), y: 0.2 + 0.3 * Math.floor(i / 4) })));
+      const all = cells.map((at) => ({ at, name: thingKind(random), sure: random.between(SHOW, 0.98) }));
+      const before = random.whole(1, 8);
+      const now = all.slice(before, before + random.whole(1, 4));
+      const rows = (some: typeof all) => some.map(({ at, name, sure }) => row(name, boxAt(at.x, at.y, 0.12, 0.12), sure));
+      const scene = { whole: rows(all.slice(0, before)), closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      for (let i = random.whole(1, 3); i > 0; i--) await eyes.look(camera);
+      scene.whole = rows(now);
+      const outlines = await eyes.look(camera);
+      const without = now.filter(({ at }) => !outlines.some(({ box }) => holds(box, at)));
+      return without.length ? `${before} before, ${now.length} now: no outline on ${without.map(({ name }) => name).join(", ")}` : "";
     });
   });
 });
