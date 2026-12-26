@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { neonDb, withoutAddress } from "./client";
+import { neonDb, parsers, withoutAddress } from "./client";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -61,4 +61,11 @@ describe("never repeats a good address either", () => {
     vi.stubGlobal("fetch", answer({ message: "duplicate key value violates unique constraint", code: "23505" }));
     await expect(neonDb(url).query("select 1")).rejects.toMatchObject({ message: expect.stringContaining("duplicate key"), code: "23505" });
   });
+});
+
+it("reads bytes as the database sends them by default, and refuses the older form instead of losing them", () => {
+  const read = parsers[17]!;
+  expect(read("\\x414243")).toEqual(new Uint8Array([65, 66, 67]));
+  expect(read("\\x")).toEqual(new Uint8Array());
+  expect(() => read("ABC")).toThrow("bytes in a form");
 });

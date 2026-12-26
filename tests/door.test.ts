@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { SignJWT } from "jose";
 import { unstable_doesMiddlewareMatch as proxyRuns } from "next/experimental/testing/server";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { POST } from "@/app/api/password/route";
 import { config, proxy } from "@/proxy";
@@ -242,6 +242,18 @@ describe("tries (S6.2)", () => {
       return max;
     };
 
+    // The database reads a clock that only this test moves. With its own clock, the seconds that pass on a slow machine
+    // would shift the limits away from those of the model.
+    await db.query("create schema test_clock");
+    await db.query("create table test_clock.moment as select pg_catalog.clock_timestamp() as now");
+    await db.query("create function test_clock.clock_timestamp() returns timestamptz language sql as 'select now from test_clock.moment'");
+    const timed = ["begin_password_try(text)", "finish_password_try(bigint, boolean, uuid)"];
+    for (const name of timed) await db.query(`alter function ${name} set search_path = test_clock, public, pg_catalog`);
+    onTestFinished(async () => {
+      for (const name of timed) await db.query(`alter function ${name} reset search_path`);
+      await db.query("drop schema test_clock cascade");
+    });
+
     const addrs = ["a", "b"] as const;
     let now = 0;
     const pending: { id: string; addr: string; startedAt: number; abandoned: boolean }[] = [];
@@ -291,7 +303,7 @@ describe("tries (S6.2)", () => {
         const edge = recentWrongs.length === 9 && rand() < 0.5;
         const jump = edge ? Math.max(1, recentWrongs[0]! + 900 - now - pick([1, 2, 3] as const)) : rand() < 0.06 ? pick([200, 450, 880] as const) : pick([1, 2, 3, 5, 10] as const);
         now += jump;
-        await db.query("update password_tries set tried_at = tried_at - make_interval(secs => $1::int)", [jump]);
+        await db.query("update test_clock.moment set now = now + make_interval(secs => $1::int)", [jump]);
       }
     }
 

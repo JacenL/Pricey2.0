@@ -6,3 +6,4 @@ src/db/client.test.ts
 tests/test-db.ts
 tsconfig.json
 src/catalogue/types.ts
+scripts/fingerprint-names.py

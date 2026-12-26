@@ -34,6 +34,40 @@ describe("following", () => {
     }
   });
 
+  it("keeps the number of a thing that slowed down or stopped while it was missing", () => {
+    for (const gap of [1, 2, 3]) {
+      for (let back = 0; back <= gap + 1; back++) {
+        const { follow } = startFollowing();
+        const watch = (x: number) => [seen("Watch", boxAt(x, 0.5, 0.1))];
+        const [first] = follow(watch(0.2));
+        follow(watch(0.3));
+        for (let i = 0; i < gap; i++) follow([]);
+        expect(follow(watch(0.3 + 0.1 * back)).map(({ id }) => id)).toContain(first!.id);
+      }
+    }
+  });
+
+  it.each([1, 2])("keeps the number of a watch that a dog hides for %i pictures, and shows no box over the dog", (hidden) => {
+    const { follow } = startFollowing();
+    const [watch, dog] = [seen("Watch", boxAt(0.5, 0.5, 0.2)), seen("Dog", boxAt(0.5, 0.5, 0.5))];
+    const before = follow([watch]).map(({ id }) => id);
+    expect(before).toHaveLength(1);
+    for (let i = 0; i < hidden; i++) expect(follow([dog])).toEqual([]);
+    expect(follow([watch]).map(({ id }) => id)).toEqual(before);
+  });
+
+  it("keeps the number of a thing in somebody's hand that was tapped before the first look", () => {
+    const [phone, person] = [seen("Cell Phone", boxAt(0.5, 0.5, 0.3)), seen("Person", boxAt(0.5, 0.5, 0.32))];
+    for (const tapped of [false, true]) {
+      const { follow, idOf } = startFollowing();
+      const first = tapped ? idOf(phone, [phone, person]) : undefined;
+      const numbers = [[phone, person], [person], [phone, person]].map((picture) => follow(picture).map(({ id }) => id));
+      expect(numbers).toEqual([numbers[0], numbers[0], numbers[0]]);
+      expect(numbers[0]).toHaveLength(1);
+      if (tapped) expect(numbers[0]).toEqual([first]);
+    }
+  });
+
   it.each([["Cup", "Cup"], ["Cup", "Cell Phone"]] as const)("does not mix up a %s and a %s that cross", (one, two) => {
     const { follow } = startFollowing();
     const at = (step: number) => [0.1 + step * 0.05, 0.9 - step * 0.05] as const;
@@ -332,5 +366,118 @@ describe("following", () => {
     const { follow: inHand } = startFollowing();
     expect(inHand([seen("Cell Phone", boxAt(0.5, 0.5, 0.2), 0.9)])).toHaveLength(1);
     expect(inHand([seen("Person", boxAt(0.5, 0.5, 0.6), 0.99)])).toHaveLength(1);
+  });
+
+  it("keeps one number and one box for a thing that was tapped before it had a box, also when it then moves a little", () => {
+    for (const step of [0, 0.001, -0.001, 0.02, 0.08]) {
+      const { follow, idOf } = startFollowing();
+      const watch = (x: number) => seen("Watch", boxAt(x, 0.5, 0.1), 0.9);
+      follow([]);
+      const id = idOf(watch(0.5));
+      expect(ids(follow([watch(0.5 + step)])), `step ${step}`).toEqual([id]);
+      expect(ids(follow([watch(0.5)]))).toEqual([id]);
+      expect(ids(follow([watch(0.5 + step)]))).toEqual([id]);
+    }
+  });
+
+  it("gives two things that were tapped one after the other a number each, and keeps both", () => {
+    const { follow, idOf } = startFollowing();
+    const pair = (shift: number) => [seen("Watch", boxAt(0.3 + shift, 0.5, 0.1)), seen("Watch", boxAt(0.6 + shift, 0.5, 0.1))];
+    follow([]);
+    const numbers = pair(0).map((one) => idOf(one));
+    expect(new Set(numbers).size).toBe(2);
+    expect(ids(follow(pair(0.01)))).toEqual(numbers);
+  });
+
+  it("gives one thing one number in every tap on the same photo, and its neighbour another", () => {
+    const { follow, idOf } = startFollowing();
+    follow([]);
+    const id = idOf(seen("Watch", boxAt(0.4, 0.5, 0.1), 0.9));
+    expect(idOf(seen("Watch", boxAt(0.4, 0.5, 0.1), 0.89))).toBe(id);
+    expect(idOf(seen("Watch", boxAt(0.41, 0.5, 0.11), 0.7))).toBe(id);
+    const beside = idOf(seen("Watch", boxAt(0.5, 0.5, 0.1), 0.9));
+    expect(beside).not.toBe(id);
+    expect(idOf(seen("Watch", boxAt(0.5, 0.501, 0.1), 0.8))).toBe(beside);
+  });
+
+  it("stays fast in a crowded picture, and still follows what matters most", () => {
+    const side = 17; // 289 things. The model has 300 rows
+    const crowd = (step: number) => Array.from({ length: side * side }, (_, i) =>
+      seen("Chair", boxAt(((i % side) + 0.5 + 0.02 * step * Math.sin(i)) / side, (Math.floor(i / side) + 0.5 + 0.02 * step * Math.cos(i)) / side, 0.8 / side), 0.95));
+    const phone = (step: number) => seen("Cell Phone", boxAt(0.5 + 0.01 * step, 0.5, 0.2), 0.45);
+    const { follow } = startFollowing();
+    const start = performance.now();
+    const phones = [0, 1, 2, 3].map((step) => follow([...crowd(step), phone(step)]).find(({ box }) => box.w > 0.15)?.id);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(new Set(phones).size).toBe(1);
+    expect(phones[0]).toBeDefined();
+  });
+
+  it("keeps the numbers of two things of one kind that cross, also when they stand exactly where the other was", () => {
+    for (const sorted of [true, false]) { // the engine gives things that are equally sure from left to right
+      const { follow } = startFollowing();
+      const cups = (step: number) => [seen("Cup", boxAt(0.0625 + 0.125 * step, 0.5, 0.125)), seen("Cup", boxAt(0.9375 - 0.125 * step, 0.5, 0.125))];
+      const at = (step: number, x: number) => follow(sorted ? cups(step).sort((a, b) => a.box.x - b.box.x) : cups(step)).sort((a, b) => Math.abs(a.box.x + a.box.w / 2 - x) - Math.abs(b.box.x + b.box.w / 2 - x))[0]!.id;
+      const first = at(0, 0.0625);
+      for (let step = 1; step < 7; step++) at(step, 0);
+      expect(at(7, 0.9375)).toBe(first);
+    }
+  });
+
+  it("gives a tap on the last picture the number the look just gave, also when two things of one kind are about to cross", () => {
+    for (const steps of [3, 4, 5]) {
+      const { follow, idOf } = startFollowing();
+      const cups = (step: number) => [seen("Cup", boxAt(0.0625 + 0.125 * step, 0.5, 0.125)), seen("Cup", boxAt(0.9375 - 0.125 * step, 0.5, 0.125))];
+      let things = follow(cups(0));
+      for (let step = 1; step <= steps; step++) things = follow(cups(step));
+      for (const cup of cups(steps)) {
+        const near = [...things].sort((a, b) => Math.abs(middle(a.box).x - middle(cup.box).x) - Math.abs(middle(b.box).x - middle(cup.box).x))[0]!;
+        expect(idOf(cup, cups(steps))).toBe(near.id);
+      }
+    }
+  });
+
+  it("keeps every number when a picture comes twice after the camera moved", () => {
+    for (const pace of [0, 0.005, 0.01, 0.02]) {
+      const { follow } = startFollowing();
+      const row = (step: number) => [0.2, 0.32, 0.44, 0.56].map((x) => seen("Cup", boxAt(x + pace * step, 0.5, 0.1)));
+      for (const step of [0, 1, 2]) follow(row(step));
+      const before = follow(row(3));
+      const again = follow(row(3));
+      expect(ids(again)).toEqual(ids(before));
+      again.forEach(({ box }, i) => expect(Math.abs(box.x - before[i]!.box.x)).toBeLessThan(0.06));
+    }
+  });
+
+  it("keeps a hidden pet track hidden through following empty pictures", () => {
+    const { follow } = startFollowing();
+    const place = boxAt(0.5, 0.5, 0.2);
+    const numbers = [
+      [seen("Stuffed Toy", place)],
+      [seen("Dog", place)],
+      [],
+      [],
+      [],
+    ].map((picture) => ids(follow(picture)));
+    expect(numbers).toEqual([[1], [], [], [], []]);
+  });
+
+  it("keeps the numbers of two watches when one moves to where the other stopped", () => {
+    const { follow } = startFollowing();
+    const pair = (a: number, b: number) => [seen("Watch", boxAt(a, 0.5, 0.1)), seen("Watch", boxAt(b, 0.5, 0.1))];
+    const byX = (things: { id: number; box: { x: number } }[]) => [...things].sort((a, b) => a.box.x - b.box.x).map(({ id }) => id);
+    expect(byX(follow(pair(0.2, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.3, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.4, 0.5)))).toEqual([1, 2]);
+    expect(byX(follow(pair(0.4, 0.501)))).toEqual([1, 2]);
+  });
+
+  it("forgets a track made by a tap after more than GAP empty looks", () => {
+    const { follow, idOf } = startFollowing();
+    const watch = seen("Watch", boxAt(0.5, 0.5, 0.1));
+    const tapped = idOf(watch);
+    for (let i = 0; i < 4; i++) expect(follow([])).toEqual([]);
+    const [later] = follow([watch]);
+    expect(later!.id).not.toBe(tapped);
   });
 });

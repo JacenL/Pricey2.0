@@ -205,6 +205,13 @@ describe("looking and tapping", () => {
     expect((await eyes.look(camera))[0]!.id).not.toBe(before!.id);
   });
 
+  it("places the finger in the pixels the closer look really got, so the edge of a pet counts", async () => {
+    const square = { width: 1000, height: 1000 };
+    const eyes = eyesOn([row("Refrigerator", boxAt(0.5, 0.5, 0.9))], [row("Cat", { x: 0.5004, y: 0.3, w: 0.4, h: 0.4 })]);
+    expect(await eyes.tap(square, { x: 0.5009, y: 0.5 })).toEqual({ result: "nothing" });
+    expect(eyes.asked).toEqual(["whole", "part"]);
+  });
+
   it("makes no fingerprint when the finger is between two things", async () => {
     const two = [row("Cup", boxAt(0.4375, 0.5, 0.25)), row("Bottle", boxAt(0.5625, 0.5, 0.25))];
     for (const [whole, closer] of [[two, []], [[], two], [two, two], [two.toReversed(), two]]) {

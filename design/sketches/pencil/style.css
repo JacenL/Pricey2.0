@@ -1,0 +1,128 @@
+@font-face {
+  font-family: "Klee";
+  src: url("fonts/klee-one-400.woff2") format("woff2");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Klee";
+  src: url("fonts/klee-one-600.woff2") format("woff2");
+  font-weight: 600;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
+  background: var(--ground);
+}
+
+#stage {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
+  font-family: "Klee", sans-serif;
+  color: var(--ring-under);
+  touch-action: none;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* On a computer: the size of an iPhone 17, or as high as the window when that is lower. */
+@media (min-width: 600px) and (min-height: 500px), (min-width: 600px) and (pointer: fine) {
+  #stage {
+    width: 402px;
+    height: min(874px, 100dvh);
+    margin: 0 auto;
+    top: max(0px, calc(50dvh - 437px));
+  }
+}
+
+#photo,
+#lens img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2600px;
+  height: 1733px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Without the photo there is a plain dark ground, and everything still works. */
+.no-photo #photo,
+.no-photo #lens img {
+  visibility: hidden;
+}
+
+#lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
+  visibility: hidden;
+}
+
+#paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The drawing shows what can be tapped. These are the real buttons and links, on top of it. */
+#targets > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: transparent;
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+
+#targets > :focus {
+  outline: none;
+}
+
+#targets > :focus-visible {
+  outline: 3px dashed var(--ring);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--ring-under);
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  overflow: clip; /* cannot be scrolled by accident */
+  clip-path: inset(50%);
+  outline: none;
+}
+
+#inset {
+  position: fixed;
+  bottom: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  visibility: hidden;
+}
