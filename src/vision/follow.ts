@@ -42,8 +42,8 @@ type Track = {
   covered: boolean;
   /** Another category was about as sure when it was last seen. */
   unsure: boolean;
-  /** Whether a clear person already stood in the same place when this thing was seen. */
-  withPerson: boolean;
+  /** How large the clear person was who had this thing in front of them when it was last seen. Without anybody: Infinity. */
+  holder: number;
   /** Whether a whole look has seen this track since it was made. */
   inWhole: boolean;
   /** Whether a tap on it saw something else beside it. */
@@ -294,9 +294,9 @@ export function startFollowing() {
   }
 
   /** A new number. `fresh` when a tap made it, and no look has seen it yet. */
-  function add(one: Seen, fresh: boolean, withPerson = false): Track {
+  function add(one: Seen, fresh: boolean, holder = Infinity): Track {
     const { kind, sure, box } = one;
-    const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), withPerson, inWhole: !fresh, crowded: false };
+    const track: Track = { id: next++, kind, sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
     tracks.push(track);
     return track;
   }
@@ -328,7 +328,7 @@ export function startFollowing() {
       const things = followed(seen);
       const never = seen.filter((one) => !isThing(one));
       const people = never.filter((other) => other.kind === PERSON && isClear(other));
-      const hasPerson = (box: Box) => people.some((other) => cover(other.box, box) >= 0.65);
+      const holderOf = (box: Box) => Math.min(Infinity, ...people.filter((other) => cover(other.box, box) >= 0.65).map((other) => area(other.box)));
       const matched = match(things, true);
       // What was tapped since the last picture gets what is left. It may have moved a little since the tap.
       const known = new Set(matched.values());
@@ -343,7 +343,7 @@ export function startFollowing() {
       }
       for (const [thing, track] of matched) {
         take(track, thing);
-        track.withPerson = hasPerson(thing.box);
+        track.holder = holderOf(thing.box);
       }
       const found = new Set(matched.values());
       taps = [];
@@ -353,8 +353,8 @@ export function startFollowing() {
         track.missed += 1;
         track.gone += 1;
         track.shown = moved(track.shown, track.pace);
-        // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly larger person holds (or one seen in their hand).
-        const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (track.withPerson || area(other.box) > area(box) * 1.5);
+        // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly larger person holds. A hand may be no larger than the phone in it, but then it was no larger before.
+        const held = (other: Seen, box: Box) => other.kind === PERSON && canBeHeld(track.kind) && (area(other.box) > area(box) * 1.5 || area(other.box) * 1.5 > track.holder);
         const taken = (other: Seen, box: Box) => samePlace(other, { kind: track.kind, box }) ||
           (isNever(other.kind) && isClear(other) && !held(other, box) && cover(other.box, box) >= 0.65);
         track.hidden ||= never.some((other) => [track.shown, track.last].some((box) => taken(other, box)));
@@ -362,7 +362,7 @@ export function startFollowing() {
       });
       // Something new gets a number, unless it is in one place with something that has one.
       for (const thing of [...things].sort(inOrder)) {
-        if (!matched.has(thing) && isShown(thing) && ![...matched.keys()].some((other) => samePlace(other, thing))) matched.set(thing, add(thing, false, hasPerson(thing.box)));
+        if (!matched.has(thing) && isShown(thing) && ![...matched.keys()].some((other) => samePlace(other, thing))) matched.set(thing, add(thing, false, holderOf(thing.box)));
       }
       latest = things.map((thing) => ({ thing, track: matched.get(thing) }));
       // Whatever has a box already keeps it, unless something is clearly surer.
