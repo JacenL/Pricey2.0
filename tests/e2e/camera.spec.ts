@@ -453,6 +453,7 @@ test.describe("other ways to use it", () => {
 
   test("works with only a keyboard, from the welcome to the source of a price", async ({ page, open }) => {
     await open(desk, { welcomed: false });
+    await at(page, "welcome");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Open the camera" })).toBeFocused();
     await page.keyboard.press("Enter");

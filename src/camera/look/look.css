@@ -59,7 +59,7 @@
 .stage button:focus-visible { outline: 3px solid var(--chalk); box-shadow: 0 0 0 7px var(--pen); }
 
 /* Paper: a page for the whole screen, a sheet from below, and a strip for one line */
-.page, .sheet, .strip { position: absolute; inset-inline: 0; bottom: 0; background: var(--paper); }
+.page, .sheet, .strip { position: absolute; z-index: 1; inset-inline: 0; bottom: 0; background: var(--paper); }
 .page {
   top: 0;
   overflow-y: auto;

@@ -29,8 +29,9 @@ export default function Camera() {
   const name = screenOf(state);
   return (
     <main className="camera" data-screen={name}>
-      <Stage screen={screen} state={state} stage={stage} video={video} still={still} />
+      {/* The words come first: when a paper is put away, the next Tab goes on to the things in the picture. */}
       <Look screen={name} state={state} send={screen.send} />
+      <Stage screen={screen} state={state} stage={stage} video={video} still={still} />
     </main>
   );
 }
