@@ -2791,3 +2791,41 @@ describe("random files", () => {
     expect(tried).toBeGreaterThan(60);
   }, 60_000);
 });
+
+describe("what is saved counts too", () => {
+  const exec = promisify(execFile);
+  it("reads a new version together with the saved spelling of the name (S5.5)", async () => {
+    const code = (model: string, versions: unknown[]) => [{ category: "other", maker: "Acme", model, twins: null, versions }];
+    expect((await addItems(db, code("Code", []), TODAY)).refused).toEqual([]);
+    const { refused } = await addItems(db, code("Co de", [{ details: { edition: "5678" }, prices: [] }]), TODAY);
+    expect(refused).toHaveLength(2);
+    expect(refused[1]).toMatch(/Saved as "Acme Code", maker, model and version together/);
+  });
+
+  it("refuses another size for a saved picture that has no fingerprint yet, and adds the fingerprint when the size is right", async () => {
+    await addItems(db, [goodItem()], TODAY);
+    await db.query("delete from fingerprints_models_1");
+    for (const wrong of [{ width: 801 }, { height: 601 }]) {
+      const { refused } = await addItems(db, [goodItem({ pictures: [goodPicture(0, wrong)] })], TODAY);
+      expect(refused[1]).toContain("Different size or fingerprint for the same picture.");
+    }
+    expect((await addItems(db, [goodItem()], TODAY)).refused).toEqual([]);
+    expect(await db.query("select count(*)::int as n from fingerprints_models_1")).toEqual([{ n: 1 }]);
+  });
+
+  it("names every malformed entry when it makes name fingerprints", async () => {
+    const wrong = [[], {}, null, 5, "car park"].map((category) => ({ maker: "Acme", model: "Wave", category }));
+    const script = [
+      "import importlib.util, json, sys",
+      "sys.dont_write_bytecode = True",
+      "spec = importlib.util.spec_from_file_location('fp', 'scripts/fingerprint-names.py')",
+      "fp = importlib.util.module_from_spec(spec)",
+      "spec.loader.exec_module(fp)",
+      "for item in json.loads(sys.argv[1]):",
+      "    try: fp.words_of(item); print('accepted')",
+      "    except fp.Refused as why: print(why)",
+    ].join("\n");
+    const { stdout } = await exec("/bin/sh", ["-c", `python3 -c "$1" "$2"`, "--", script, JSON.stringify(wrong)]);
+    expect(stdout.trim().split("\n")).toEqual(Array(5).fill("needs words, or a maker, a model and a known category"));
+  });
+});

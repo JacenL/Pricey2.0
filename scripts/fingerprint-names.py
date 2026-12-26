@@ -44,7 +44,7 @@ def words_of(item):
             raise Refused("words must be a line of text")
         return words
     maker, model, category = item.get("maker"), item.get("model"), item.get("category")
-    if not isinstance(maker, str) or not isinstance(model, str) or category not in CATEGORIES:
+    if not all(isinstance(value, str) for value in (maker, model, category)) or category not in CATEGORIES:
         raise Refused("needs words, or a maker, a model and a known category")
     return f"{maker} {model}, {CATEGORIES[category]}"
 

@@ -125,7 +125,7 @@ function readName({ maker, model }: Record<string, unknown>): { name?: Name; iss
 /** Version fields with a fixed format stay out (docs/decisions/0005): two side by side can look like a phone number, and "2020 TRD Off-Road" like an address. */
 const FIXED_FIELDS = ["mileage", "size", "storage", "memory", "year"];
 /** Half a phone number in the model and half in the version is still a phone number. */
-function togetherProblem({ maker, model }: Name, details: VersionDetails): string | undefined {
+function togetherProblem({ maker, model }: Pick<Name, "maker" | "model">, details: VersionDetails): string | undefined {
   const free = Object.entries(details).filter(([field]) => !FIXED_FIELDS.includes(field)).map(([, value]) => value);
   return problemWith(maker, model, ...free);
 }
@@ -393,6 +393,9 @@ async function saveItem(db: Db, entry: Entry, report: Report): Promise<string[]>
   const id = look?.id ?? await insert(db, "looks", { category: entry.category, maker, model }, "id");
 
   for (const version of entry.versions) {
+    // The name that is saved stays, also when the file spells it differently, so that is the one the version goes with.
+    const problem = look && togetherProblem(look, version.details);
+    if (problem) { refused.push(`${version.label}: Saved as "${nameOf(look)}", maker, model and version together ${problem}.`); continue; }
     const old = saved.versions.find(({ details_key }) => details_key === version.key);
     (old ? report.unchanged : report.added).push(version.label);
     const versionId = old?.id ?? await insert(db, "versions", { look_id: id, details: version.details }, "id");
@@ -412,7 +415,7 @@ async function saveItem(db: Db, entry: Entry, report: Report): Promise<string[]>
     const part = `${label}, ${pictureName(sha256)}`;
     const old = saved.pictures.find((other) => other.sha256 === sha256);
     if (old && old.look_id !== id) { refused.push(`${part}: This picture is already used by another item.`); continue; }
-    if (old?.numbers && (old.width !== width || old.height !== height || printsDiffer(old.numbers, vector))) {
+    if (old && (old.width !== width || old.height !== height || (old.numbers && printsDiffer(old.numbers, vector)))) {
       refused.push(`${part}: Different size or fingerprint for the same picture. Name it in wrongPictures with check first, then add it again.`);
       continue;
     }
