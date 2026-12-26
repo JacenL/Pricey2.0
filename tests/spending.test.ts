@@ -424,6 +424,17 @@ describe("when a call goes wrong", () => {
     expect(console.error).toHaveBeenCalledTimes(2);
   });
 
+  it.each([null, undefined, "", "5", true, [], [3], {}, -1, NaN, Infinity])("never takes %j for a cost: the whole reservation stays, and the lead can still fill it in", async (cost) => {
+    await limits(100, 100);
+    run.mockResolvedValueOnce({ answer: "One", cost: cost as number });
+    expect(await ask()).toEqual({ state: "finished", answer: "One" });
+    expect(await spent()).toEqual({ total: 100, today: 100 });
+    expect((await ask()).state).toBe("paused");
+    expect(await db.query("select cost from spending")).toEqual([{ cost: null }]);
+    await db.query("select finish_paid_call(id, 40) from spending");
+    expect(await spent()).toEqual({ total: 40, today: 40 });
+  });
+
   it("counts a finite cost too large for bigint as unknown, keeps the reservation, and saves the answer", async () => {
     const request = randomUUID();
     run.mockResolvedValueOnce({ answer: "Huge", cost: 1e20 });
