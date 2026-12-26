@@ -1,5 +1,5 @@
 import { alike, categoryOf, isBig, isNever } from "./kinds";
-import { believed, clip, grow, holds, isShown, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
+import { believed, clip, grow, holds, inOrder, isShown, middle, overlap, samePlace, WHOLE, type Box, type Point, type Seen, type Thing } from "./things";
 
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
@@ -43,6 +43,8 @@ const inView = ({ shown }: Track) => holds(WHOLE, middle(shown));
 export function startFollowing() {
   let tracks: Track[] = [];
   let next = 1;
+  /** The things in the last picture, and which track each of them is. */
+  let latest: { thing: Seen; track?: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
   function fit(track: Track, seen: Seen): number {
@@ -59,9 +61,19 @@ export function startFollowing() {
     return share && same ? 2 + share : share;
   }
 
-  /** Which thing is which track. Looks and taps both decide it here, so they give one thing the same number. */
+  /**
+   * Which thing is which track. Looks and taps both decide it here, so they give one thing the same number. In the
+   * very same picture as last time nothing has moved, so there the answer stays.
+   */
   function match(things: Seen[]): Map<Seen, Track> {
-    const pairs = tracks.flatMap((track) => things.map((thing) => ({ track, thing, fit: fit(track, thing) })))
+    if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
+      return new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
+    }
+    return matchBest(things, tracks);
+  }
+
+  function matchBest(things: Seen[], among: Track[]): Map<Seen, Track> {
+    const pairs = among.flatMap((track) => things.map((thing) => ({ track, thing, fit: fit(track, thing) })))
       .filter((pair) => pair.fit > 0).sort((a, b) => b.fit - a.fit);
     const matched = new Map<Seen, Track>();
     const used = new Set<Track>();
@@ -112,7 +124,7 @@ export function startFollowing() {
         // It turned out to be a person, an animal or a paper: the box goes at once.
         return track.missed <= GAP && !never.some((other) => [track.shown, track.last].some((box) => samePlace(other, { kind: track.kind, box })));
       });
-      for (const thing of things) if (!matched.has(thing) && isShown(thing)) add(thing, true);
+      latest = things.map((thing) => ({ thing, track: matched.get(thing) ?? (isShown(thing) ? add(thing, true) : undefined) }));
       // What we have a category for comes first, furniture last. Whatever has a box already keeps it, unless something is clearly surer.
       const rank = ({ kind, sure, picked }: Track) => sure + (picked ? 0.2 : 0) + (isBig(kind) ? -1 : (categoryOf(kind) ?? "other") === "other" ? 0 : 1);
       // What seems to have left the picture has no box, but it keeps its number for a moment: it may have stopped at the edge.
@@ -125,12 +137,21 @@ export function startFollowing() {
       const things = seen.filter(isThing);
       // A closer look may have given it a slightly different box.
       const same = things.filter((one) => samePlace(one, tapped)).sort((a, b) => overlap(b.box, tapped.box) - overlap(a.box, tapped.box))[0];
-      const track = match(same ? things : [...things, tapped]).get(same ?? tapped);
-      return (track ?? add(same ?? tapped, false)).id;
+      const matched = match(things);
+      const known = same && matched.get(same);
+      if (known) return known.id;
+      // Something new, or something that only the closer look found: it may be a track that nothing else here is.
+      const one = same ?? tapped;
+      const taken = new Set(matched.values());
+      const track = matchBest([one], tracks.filter((other) => !taken.has(other))).get(one) ?? add(one, false);
+      const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
+      if (place) place.track ??= track;
+      return track.id;
     },
     /** Another picture altogether, such as a chosen photo. Numbers are never used twice. */
     forget() {
       tracks = [];
+      latest = [];
     },
   };
 }

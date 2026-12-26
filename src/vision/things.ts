@@ -72,12 +72,12 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
 const share = (score: number) => 1 / (1 + Math.exp(-score));
 
 /** Surest first. Things that are equally sure get a fixed order too, so the order of the model's answers never matters. */
-const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
+export const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
 
 /**
  * Everything in the picture that is at least `least` sure, surest first. People, animals and papers are collected
  * from every row first, also where they are only the second guess, and nothing hides them: not something surer in
- * almost the same place, and not each other. Only exact copies go. All other things are kept once each.
+ * almost the same place, and not each other. Only exact copies go. All other things are kept once each, and doubted there.
  */
 export function settle(rows: Row[], least = SEEN): Seen[] {
   const never: Seen[] = [];
@@ -93,9 +93,9 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
   const kept = never.sort(inOrder).filter((one, i, all) => all.findIndex((other) => inOrder({ ...other, sure: one.sure }, one) === 0) === i);
   for (const next of rest.sort(inOrder)) {
     const twins = kept.filter((other) => samePlace(other, next));
-    // A faint person, animal or paper counts only when nothing surer is there.
-    if (twins.some((twin) => !isNever(twin.kind) || isNever(next.kind) || inOrder(twin, next) < 0)) continue;
-    kept.push(twins.length ? { ...next, doubt: true } : next);
+    if (twins.some((twin) => !isNever(twin.kind))) continue;
+    // It stays next to a person, an animal or a paper, but it may be the same thing.
+    kept.push(twins.length && !isNever(next.kind) ? { ...next, doubt: true } : next);
   }
   return kept.sort(inOrder);
 }
