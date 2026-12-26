@@ -38,20 +38,27 @@ language sql immutable strict parallel safe as $$
   select coalesce(jsonb_object_agg(d.key, public.name_key(d.value))::text, '{}') from jsonb_each_text(details) as d
 $$;
 
+-- Every detail has a name and a value with a letter or digit. A version that is not known has no details at all.
+create function public.has_plain_details(details jsonb) returns boolean
+language sql immutable strict parallel safe as $$
+  select coalesce(bool_and(d.key ~ '^[a-zA-Z]+$' and public.is_plain(public.name_key(d.value))), true) from jsonb_each_text(details) as d
+$$;
+
 -- Email and web addresses never belong in a name (S5.5). A second net: the app refuses more (0005-database.md).
 create function public.has_contact(words text) returns boolean
 language sql immutable parallel safe as $$ select coalesce(normalize(words, NFKC) ~* '@|://|www\.', false) $$;
 
--- https only, with a normal host name: no sign-in part, port or bare number address. Plain letters only, as the app writes them.
+-- https only, with a normal host name: no sign-in part, port or bare number address, and no name in other letters ("xn--").
 create function public.is_web_link(url text) returns boolean
 language sql immutable parallel safe as $$
-  select coalesce(length(url) <= 2000 and url ~ '^[!-~]+$' and strpos(url, '\') = 0 and length(split_part(url, '/', 3)) <= 253
+  select coalesce(length(url) <= 2000 and url ~ '^[!-~]+$' and strpos(url, '\') = 0 and url !~* '^https://([^/]*\.)?xn--' and length(split_part(url, '/', 3)) <= 253
     and url ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](/\S*)?$', false)
 $$;
 
 create function public.are_web_links(urls text[]) returns boolean
 language sql immutable parallel safe as $$
-  select coalesce(bool_and(public.is_web_link(u.url)), true) from unnest(urls) as u(url)
+  -- One plain list that starts at 1, because PostgreSQL also has lists in lists and lists that start elsewhere.
+  select coalesce(bool_and(public.is_web_link(u.url)), true) and (cardinality(urls) = 0 or (array_ndims(urls) = 1 and array_lower(urls, 1) = 1)) from unnest(urls) as u(url)
 $$;
 
 -- Inspect every source, not its display name, path, or a substring of another host.
@@ -105,8 +112,8 @@ create table versions (
   -- For example {"storage": "256 GB"}. Empty means the version is not known.
   details jsonb not null default '{}'
     check (jsonb_typeof(details) = 'object' and not jsonb_path_exists(details, 'strict $.* ? (@.type() != "string")'))
-    check (not public.has_contact(details::text)),
-  details_key text not null generated always as (public.version_key(details)) stored check (details_key ~ '^[ -~]*$'),
+    check (not public.has_contact(details::text)) check (public.has_plain_details(details)),
+  details_key text not null generated always as (public.version_key(details)) stored,
   created_at timestamptz not null default now(),
   checked_at timestamptz,
   unique (look_id, details_key)
