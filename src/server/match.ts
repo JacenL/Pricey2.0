@@ -4,7 +4,7 @@ import { decide, leastChoice, type Candidate } from "@/match/rule";
 import type { MatchAnswer } from "@/match/types";
 
 // One trip to the database: is the phone signed in, which looks are nearest, and what do they cost?
-// The two best looks say whether one is clearly ahead. The choices are the best three whose photos are alike enough, and those can stand further back.
+// The two best by score and the two best by photo say whether one is clearly ahead. The choices are the best three whose photos are alike enough, and those can stand further back.
 const nearest = `
 with door_open as materialized (select check_session($1::uuid) as yes),
 photos as (
@@ -19,6 +19,7 @@ ranked as materialized (
 ),
 best as (
   (select * from ranked order by score desc, look_id limit 2)
+  union (select * from ranked order by photo desc, look_id limit 2)
   union (select * from ranked where photo >= $3 order by score desc, look_id limit 3)
 )
 select (select yes from door_open) as signed_in, coalesce((

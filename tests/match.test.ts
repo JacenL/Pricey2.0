@@ -87,7 +87,22 @@ describe("match (S3.1)", () => {
   it("lets the name reorder looks whose photos are equally good", async () => {
     await addLook("Wrong name", [0.9], 0.05);
     await addLook("Right name", [0.9], 0.35);
-    expect(names(await match(db, version, tap))).toBe("Right name");
+    expect(names(await match(db, version, tap))).toEqual(["Right name", "Wrong name"]);
+  });
+
+  it("never lets a fitting name beat a look with a much better photo", async () => {
+    await addLook("Name fit", [0.78], 0.35);
+    await addLook("Photo fit", [0.95], 0.05);
+    expect(names(await match(db, version, tap))).toEqual(["Name fit", "Photo fit"]);
+  });
+
+  it("checks the best photo even when three or more choices stand before it by score", async () => {
+    await addLook("Best score", [0.8], 0.4);
+    await addLook("Two", [0.7], 0.35);
+    await addLook("Three", [0.7], 0.34);
+    await addLook("Four", [0.7], 0.33);
+    await addLook("Best photo", [0.95], 0.01);
+    expect(names(await match(db, version, tap))).toEqual(["Best score", "Two", "Three"]);
   });
 
   it("gives choices, not an answer, for near twins and looks nobody checked for twins", async () => {
@@ -114,10 +129,10 @@ describe("match (S3.1)", () => {
   });
 
   it("counts a value that is exactly on a limit, although the database keeps fewer digits", async () => {
-    const { photo, choice, lead } = limits;
+    const { photo, choice, lead, ahead } = limits;
     await addLook("On the limit", [photo]);
     expect(names(await match(db, version, tap))).toBe("On the limit");
-    await addLook("Just enough behind", [photo], 0.2 - lead);
+    await addLook("Just enough behind", [photo - ahead], 0.2 + ahead - lead);
     expect(names(await match(db, version, tap))).toBe("On the limit");
     await db.query("truncate looks cascade");
     await addLook("Just a choice", [choice]);
