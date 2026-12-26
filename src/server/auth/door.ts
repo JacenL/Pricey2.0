@@ -6,30 +6,46 @@ import { cookieName, readSession, type Session } from "./session";
 
 export type TryResult = { result: "ok"; version: string } | { result: "wrong" } | { result: "blocked"; seconds: number };
 
-type Reserved = { try_id: string | null; password_hash: string | null; version: string | null; blocked_seconds: number | null; tries_everywhere: number | null };
+type Reserved = { try_id: string | null; password_hash: string | null; version: string | null; blocked_seconds: number | null; tries_everywhere: number | null; must_wait: boolean };
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const retryWaits = [250, 500, 1_000, 2_000];
 
 /** Many wrong tries from many addresses slow every try down, up to 5 seconds. Signed-in phones never come here. */
 export const delayFor = (triesEverywhere: number) => Math.min(5_000, Math.max(0, triesEverywhere - 50) * 100);
 
 export async function tryPassword(db: Db, address: string, password: string, wait = sleep): Promise<TryResult> {
-  const [row] = await db.query<Reserved>("select try_id::text, password_hash, version, blocked_seconds, tries_everywhere from begin_password_try($1)", [address]);
-  if (!row) throw new Error("The database did not answer the password try");
+  let row: Reserved | undefined;
+  for (let attempt = 0; ; attempt++) {
+    [row] = await db.query<Reserved>("select try_id::text, password_hash, version, blocked_seconds, tries_everywhere, must_wait from begin_password_try($1)", [address]);
+    if (!row) throw new Error("The database did not answer the password try");
+    if (!row.must_wait) break;
+    const pause = retryWaits[attempt];
+    if (pause === undefined) throw new Error("Too many password checks are running right now");
+    await wait(pause);
+  }
   if (row.blocked_seconds !== null) return { result: "blocked", seconds: row.blocked_seconds };
-  if (!row.password_hash || !row.version) throw new Error("No password has been set");
-  await wait(delayFor(row.tries_everywhere ?? 0));
-  if (!(await isPassword(password, row.password_hash))) return { result: "wrong" };
-  await db.query("delete from password_tries where id = $1", [row.try_id]);
-  return { result: "ok", version: row.version };
+  if (!row.password_hash || !row.version || !row.try_id) throw new Error("No password has been set");
+  let wrong = false;
+  let compared = false;
+  try {
+    await wait(delayFor(row.tries_everywhere ?? 0));
+    wrong = !(await isPassword(password, row.password_hash));
+    compared = true;
+  } finally {
+    // Only a password that was compared and wrong counts; the visitor learns nothing unless finish succeeds.
+    const [done] = await db.query<{ finished: boolean }>("select finish_password_try($1, $2, $3) as finished", [row.try_id, compared && wrong, row.version]);
+    if (!done?.finished) throw new Error("The password try could not be finished");
+  }
+  return wrong ? { result: "wrong" } : { result: "ok", version: row.version };
 }
 
 /** The signed-in phone behind a request, or null. Asks the database, so a changed password works at once. */
 export async function currentSession(request: NextRequest, db: () => Db = appDb): Promise<Session | null> {
   const session = await readSession(request.cookies.get(cookieName)?.value);
   if (!session) return null;
-  const rows = await db().query("select 1 from door where version = $1", [session.version]);
-  return rows.length === 1 ? session : null;
+  const [row] = await db().query<{ valid: boolean }>("select check_session($1) as valid", [session.version]);
+  return row?.valid ? session : null;
 }
 
 export const refused = () => NextResponse.json({ error: "signed out" }, { status: 401 });

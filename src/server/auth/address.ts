@@ -7,10 +7,16 @@ import { isIPv4, isIPv6 } from "node:net";
 export function addressOf(headers: Headers, env: Record<string, string | undefined> = process.env): string {
   if (!env.VERCEL) return "local";
   const address = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const mapped = /^::ffff:([\d.]+)$/i.exec(address)?.[1] ?? address;
-  if (isIPv4(mapped)) return mapped;
+  if (isIPv4(address)) return address;
   if (!isIPv6(address)) return "unknown";
-  const [head = "", tail] = address.toLowerCase().split("%")[0]!.split("::");
+  const canonical = new URL(`http://[${address.split("%")[0]!}]`).hostname.slice(1, -1);
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+  if (mapped) {
+    const hi = Number.parseInt(mapped[1]!, 16);
+    const lo = Number.parseInt(mapped[2]!, 16);
+    return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  }
+  const [head = "", tail] = canonical.split("::");
   const groups = (part: string | undefined) => (part ? part.split(":") : []);
   const before = groups(head);
   const missing = tail === undefined ? 0 : 8 - before.length - groups(tail).length;
