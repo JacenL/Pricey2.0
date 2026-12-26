@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { Client, Pool } from "pg";
-import type { Db } from "@/db/client";
+import { parsers, reading, type Db } from "@/db/client";
 import { applyMigrations, readMigrations } from "@/db/migrate";
 
 export const migrations = readMigrations("db/migrations");
@@ -14,7 +14,7 @@ export const migrations = readMigrations("db/migrations");
 export async function emptyDb(): Promise<Db> {
   const server = process.env.TEST_DATABASE_URL;
   if (!server) {
-    const pg = await PGlite.create({ extensions: { vector } });
+    const pg = await PGlite.create({ extensions: { vector }, parsers });
     return { query: async <Row>(text: string, params: unknown[] = []) => (await pg.query<Row>(text, params)).rows };
   }
   const url = new URL(server);
@@ -25,7 +25,7 @@ export async function emptyDb(): Promise<Db> {
   await admin.query(`create database ${name}`);
   await admin.end();
   url.pathname = `/${name}`;
-  const pool = new Pool({ connectionString: url.href, max: 20, allowExitOnIdle: true });
+  const pool = new Pool({ connectionString: url.href, max: 20, allowExitOnIdle: true, ...reading });
   return { query: async <Row>(text: string, params: unknown[] = []) => (await pool.query(text, params)).rows as Row[] };
 }
 
