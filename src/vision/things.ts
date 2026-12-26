@@ -8,11 +8,14 @@ export type Point = { x: number; y: number };
 /** `category` is null when the kind is not known. */
 export type Thing = { id: number; category: Category | null; box: Box };
 
-/** One answer of the box model, with its best thing and its best person, animal or paper. Scores above 0 mean more than 50% sure. */
-export type Row = { box: ModelBox; thing: Guess; never: Guess };
+/** One answer of the box model, with its best thing, its best thing of another category than that, and its best person, animal or paper. Scores above 0 mean more than 50% sure. */
+export type Row = { box: ModelBox; thing: Guess; rival?: Guess; never: Guess };
 type Guess = { kind: number; score: number };
-/** Something in the picture. `doubt` means it may as well be a person, an animal or a paper. */
-export type Seen = { kind: number; sure: number; box: Box; doubt: boolean };
+/**
+ * Something in the picture. `doubt` means it may as well be a person, an animal or a paper. Merging never forgets:
+ * `also` has the other answers for the same thing, and `rival` is how sure the surest answer of another category in its place is.
+ */
+export type Seen = { kind: number; sure: number; box: Box; doubt: boolean; also?: Seen[]; rival?: number };
 
 /** Below this, the model may be seeing things. In 0002 a box counted as found from here. */
 export const SEEN = 0.3;
@@ -64,11 +67,22 @@ const hasScreen = (kind: number) => {
 /** Whether it goes with a person of this size, who holds it or is on its screen. */
 const fitsPerson = ({ kind, box }: Seen, person: Box) => area(box) <= area(person) * 2 || (hasScreen(kind) && cover(box, person) >= 0.65);
 
-/** One thing seen twice. A phone can fill the hand that holds it, so a person and what they hold are two things in one place. */
+/**
+ * Two answers with this much overlap are one thing. Below it they are two, and a finger as near to both means neither.
+ * Nothing divides them cleanly. On 1,700 photos from the web, 60% of the doubles of one thing overlapped more than this, and
+ * 65% of the neighbours less.
+ */
+export const ONE = 0.7;
+/** Another category that is this sure, compared with the best one, is about as sure. Then the kind is not known. */
+export const ABOUT = 0.7;
+const isHolding = (a: Pick<Seen, "kind">, b: Pick<Seen, "kind">) => (a.kind === PERSON && canBeHeld(b.kind)) || (b.kind === PERSON && canBeHeld(a.kind));
+
+/** One thing seen twice, or two things so close that they get one box. A phone can fill the hand that holds it, so a person and what they hold are two things in one place. */
 export function samePlace(a: Pick<Seen, "kind" | "box">, b: Pick<Seen, "kind" | "box">): boolean {
-  const held = (a.kind === PERSON && canBeHeld(b.kind)) || (b.kind === PERSON && canBeHeld(a.kind));
-  return !held && overlap(a.box, b.box) >= (alike(a.kind, b.kind) ? 0.5 : 0.65);
+  return !isHolding(a, b) && overlap(a.box, b.box) >= (alike(a.kind, b.kind) ? 0.5 : 0.65);
 }
+
+const share = (score: number) => 1 / (1 + Math.exp(-score));
 
 /** The model's numbers, one row for each possible box, surest first. */
 export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, rows: number, kinds: number): Row[] {
@@ -83,13 +97,16 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
       if (score > best.score) [best.kind, best.score] = [kind, score];
       else if (Number.isNaN(score)) broken = true;
     }
+    // Mostly the model says two kinds in one answer, not in two.
+    const rival = { kind: 0, score: -Infinity };
+    if (share(thing.score) >= SEEN) {
+      for (let kind = 0; kind < kinds; kind++) if (scores[row * kinds + kind]! > rival.score && !isNever(kind) && categoryOf(kind) !== categoryOf(thing.kind)) [rival.kind, rival.score] = [kind, scores[row * kinds + kind]!];
+    }
     const at = row * 4;
-    found.push({ thing, never, box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
+    found.push({ thing, rival, never, box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
   }
   return found.sort((a, b) => b.box[0] - a.box[0]);
 }
-
-const share = (score: number) => 1 / (1 + Math.exp(-score));
 
 /** Surest first. Things that are equally sure get a fixed order too, so the order of the model's answers never matters. */
 export const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind || a.box.x - b.box.x || a.box.y - b.box.y || a.box.w - b.box.w || a.box.h - b.box.h || Number(a.doubt) - Number(b.doubt);
@@ -97,7 +114,8 @@ export const inOrder = (a: Seen, b: Seen) => b.sure - a.sure || a.kind - b.kind 
 /**
  * Everything in the picture that is at least `least` sure, surest first. People, animals and papers are collected
  * from every row first, also where they are only the second guess, and nothing hides them: not something surer in
- * almost the same place, and not each other. Only exact copies go. All other things are kept once each, and doubted there.
+ * almost the same place, and not each other. Only exact copies go. All other things are kept once each, with what else was
+ * said about them, and doubted there.
  * The same goes for those that are almost clear, but they are no reason to doubt anything.
  */
 export function settle(rows: Row[], least = SEEN): Seen[] {
@@ -109,15 +127,22 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
     const [thing, other] = [share(row.thing.score), share(row.never.score)];
     const counts = other >= Math.min(SEEN, Math.max(least, ALMOST));
     if (counts) never.push({ kind: row.never.kind, sure: other, box, doubt: false });
-    const next: Seen = row.never.score >= row.thing.score ? { kind: row.never.kind, sure: other, box, doubt: false } : { kind: row.thing.kind, sure: thing, box, doubt: other >= SEEN };
+    const next: Seen = row.never.score >= row.thing.score ? { kind: row.never.kind, sure: other, box, doubt: false } : { kind: row.thing.kind, sure: thing, box, doubt: other >= SEEN, rival: row.rival ? share(row.rival.score) : 0 };
     if (next.sure >= least && !(isNever(next.kind) && counts)) rest.push(next);
   }
   const kept = never.sort(inOrder).filter((one, i, all) => all.findIndex((other) => inOrder({ ...other, sure: one.sure }, one) === 0) === i);
   for (const next of rest.sort(inOrder)) {
     const twins = kept.filter((other) => samePlace(other, next));
-    if (twins.some((twin) => !isNever(twin.kind))) continue;
+    if (isNever(next.kind)) {
+      if (twins.every(({ kind }) => isNever(kind))) kept.push(next);
+      continue;
+    }
+    const others = rest.filter((other) => !isNever(other.kind) && categoryOf(other.kind) !== categoryOf(next.kind) && samePlace(other, next));
     // It stays next to a person, an animal or a paper, but it may be the same thing.
-    kept.push(twins.some(isClear) && !isNever(next.kind) ? { ...next, doubt: true } : next);
+    const one: Seen = { ...next, doubt: next.doubt || twins.some((twin) => isNever(twin.kind) && isClear(twin)), rival: Math.max(next.rival ?? 0, ...others.map(({ sure }) => sure)) };
+    const same = twins.filter((twin) => !isNever(twin.kind) && overlap(twin.box, one.box) >= ONE).sort((a, b) => overlap(b.box, one.box) - overlap(a.box, one.box))[0];
+    if (same) (same.also ??= []).push(one);
+    else kept.push(one);
   }
   return kept.sort(inOrder);
 }
@@ -230,7 +255,9 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
       .sort((a, b) => overlap(b.one.box, sight.one.box) - overlap(a.one.box, sight.one.box))[0];
     if (!twin) { sights.push(sight); continue; }
     both.add(twin);
-    if (sight.one.sure > twin.one.sure) twin.one = sight.one;
+    const [best, other] = sight.one.sure > twin.one.sure ? [sight.one, twin.one] : [twin.one, sight.one];
+    const rival = Math.max(best.rival ?? 0, categoryOf(best.kind) === categoryOf(other.kind) ? other.rival ?? 0 : other.sure);
+    twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
     twin.strong ||= sight.strong;
   }
   // Where the closer look sees a person, an animal or a paper, nothing wins that it does not see too.
@@ -290,16 +317,23 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || overlap(one.box, best.one.box) > 0.99));
   const loses = itself || (faint.length > 0 && !beats(best, faint));
   // Between two animals the whole picture alone gives nothing, so something found there while one of them is faint is not sent.
-  const living = look ? pick(seen.filter((one) => isNever(one.kind) && one.sure >= ALMOST).map(ofWhole), at) : [];
-  if (loses || (living.length > 1 && living.every(({ one }) => one.kind !== PERSON))) {
+  // Each may be the last one that counts: somebody still fainter does not make the two any clearer.
+  const living = look ? seen.filter((one) => isNever(one.kind) && one.sure >= ALMOST) : [];
+  const between = living.some(({ sure }) => {
+    const two = pick(living.filter((one) => one.sure >= Math.min(sure, SEEN)).map(ofWhole), at);
+    return two.length > 1 && two.every(({ one }) => one.kind !== PERSON);
+  });
+  if (loses || between) {
     return clear.some(({ one }) => !isNever(one.kind) && one.sure >= SHOW && reaches(one)) || hints ? "closer" : "nothing";
   }
   // Something small may be on the big thing, but we cannot tell what. The big thing is not sent without asking.
   return best.one === big && hints ? { ...big, doubt: true } : best.one;
 }
 
+/** Whether another category is about as sure. */
+export const isUnsure = ({ sure, rival = 0 }: Omit<Seen, "box">) => rival > 0 && rival >= sure * ABOUT;
 /** The category of something, if we believe it. */
-export const believed = ({ kind, sure, doubt }: Omit<Seen, "box">): Category | null => (sure >= KNOWN && !doubt ? categoryOf(kind) : null);
+export const believed = (one: Omit<Seen, "box">): Category | null => (one.sure >= KNOWN && !one.doubt && !isUnsure(one) ? categoryOf(one.kind) : null);
 
 /** A little room around the box, so nothing at its edge is lost. */
 export const withRoom = (box: Box) => clip(grow(box, 0.1));

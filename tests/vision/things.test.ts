@@ -47,6 +47,20 @@ describe("readRows", () => {
   });
 });
 
+describe("the second guess of one answer", () => {
+  it("is the best thing of another category, and makes the kind unknown when it is about as sure", () => {
+    const [cup, bottle, phone] = [kindOf("Cup"), kindOf("Bottle"), kindOf("Cell Phone")];
+    const answer = (second: number) => {
+      const scores = new Float32Array(366).fill(-9);
+      [scores[phone], scores[cup], scores[bottle]] = [1, second, second - 1];
+      return readRows(scores, [0.5, 0.5, 0.2, 0.2], 1, 366);
+    };
+    expect(answer(0.5)[0]).toMatchObject({ thing: { kind: phone, score: 1 }, rival: { kind: cup, score: 0.5 } });
+    expect(believed(settle(answer(0.5))[0]!)).toBeNull();
+    expect(believed(settle(answer(-2))[0]!)).toBe("phone");
+  });
+});
+
 describe("a broken answer", () => {
   it("shows in the row, even when only one score is missing", () => {
     const scores = new Float32Array(366).fill(-9);
