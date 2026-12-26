@@ -1,6 +1,8 @@
 # 0008. Covering faces and plates on the phone
 
-**Stop automatic sending under [S1.8](../../SPEC.md#1-proof-on-a-real-phone).** We marked 43 clean crops, well above the limit of nine. We also missed ten faces in whole photos and five plates in crops. Keep pictures on the phone. If the owner wants to continue, show the exact covered JPEG before each send and offer cancel, recrop or typing the name. A failed check must still block sending.
+**Decided by the owner on 25 December 2026:** cover on the phone, and ask only when something was covered. When the tools cover anything, the app shows the exact covered JPEG before it is sent, and the person can send it, try another angle or type the name. When nothing is covered, the picture goes without asking, except where [S2.3](../../SPEC.md) asks anyway. A failed check still blocks sending.
+
+Two rounds of tuning met both 95% goals but marked 43 of 192 clean crops, well above the old limit of nine, so [S1.8](../../SPEC.md#1-proof-on-a-real-phone) sent the choice to the owner. The builder advised asking before every send. The price of the owner's choice: when the tools miss a face and cover nothing else, that picture goes without anyone seeing it first.
 
 ## Round 2 tuning on the Mac
 
