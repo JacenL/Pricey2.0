@@ -49,7 +49,7 @@ const unitSizes: Record<string, [base: string, factor: number]> = {
 /** From this many on, the larger unit is written, if that is exact with two decimals. */
 const largerUnits: Record<string, [from: number, unit: string, factor: number]> = { mm: [100, "cm", 10], ml: [1000, "L", 1000], g: [1000, "kg", 1000] };
 /** "55-inch" is "55 in", and "1000 ml" is "1 L". Counted in hundredths, so nothing is rounded: "1000.1 ml" stays. */
-const size = text(24).transform((value, context) => {
+const size = text(40).transform((value, context) => {
   if (/^(?:XXS|XS|S|M|L|XL|XXL|XXXL)$/.test(value)) return value;
   const refuse = (message: string) => {
     context.addIssue({ code: "custom", message });
@@ -93,7 +93,7 @@ export const webLink = z.string().trim().transform((value, context) => {
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
   // those before normalising Unicode hosts, spaces in paths and a missing slash.
   const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
-  const unrepaired = !!authority && !/[@:]/.test(authority) && !/[\p{C}\\]/u.test(value);
+  const unrepaired = !!authority && !/[@:]/.test(authority) && !/[\p{C}\p{Default_Ignorable_Code_Point}\\]/u.test(value);
   const link = unrepaired && URL.canParse(value) ? new URL(value).href : "";
   if (link.length <= 2000 && linkRule.test(link)) return link;
   context.addIssue({ code: "custom", message: "must be an https link to a website" });
