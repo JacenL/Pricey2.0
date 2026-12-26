@@ -93,7 +93,13 @@ const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr
 const softStreet = /^(?:court|drive|way|place|circle)$/;
 /** Places in the names of toys, watches and games ("Pop 549 Jurassic Park", "Sport Loop"). They need the start of an address. */
 const placeName = /^(?:park|square|loop|trail|pike|walk|close|plaza|alley|mews|cres|crescent|heights)$/;
-const addressLead = /(?:^|[,([]|\b(?:home|at|to|live|lives|living|address)) *$/;
+/** Rarer street endings, from the list of the US Postal Service. Many are ordinary words, so they need the start and the end of an address. */
+const rareStreet = /^(?:bayou|bend|bluffs?|brook|bypass|byway|causeway|commons?|corners?|coves?|creek|crest|crossing|dale|esplanade|estates?|expressway|expy|falls|fields?|freeway|fwy|gardens?|gateway|glen|grange|grove|harbou?r|haven|hills?|hollow|island|isle|junction|knolls?|lakes?|landing|manor|meadows?|mill|orchard|oval|overlook|pass|passage|path|pines?|pointe?|promenade|quay|ranch|ridge|rise|route|row|run|shores?|skyway|springs?|terr|trace|turnpike|tpke|valley|view|village|wharf|woods|wynd)$/;
+/** After a rarer ending: a mark such as a comma, or a state and a ZIP code. Nothing more is enough for a plain house number only. */
+const addressEnd = /^ *[,.;!?)\]]|\b[a-z]{2} \d{5}\b/;
+/** Sizes: "22 oz Autumn Woods" is a candle. */
+const size = /^(?:oz|ml|l|g|kg|lbs?|wick|pack|pc|pcs|pieces?|count|ct|in|inch|mm|cm|ft|gb|tb|years?|yr|person)$/;
+const addressLead = /(?:^|[,([:]|\b(?:home|at|to|live|lives|living|address)) *$/;
 /** Words that make a "drive" a part of a computer, a car or a tool. */
 const driveKind = /^(?:wheel|hard|state|flash|thumb|usb|disk|optical|pen|impact|external|portable|desktop)$/;
 /** Words that make "road", "street", "court" or "lane" part of a product name. */
@@ -125,7 +131,8 @@ function hasAddress(name: string, words: string): boolean {
     // "4 Wheel Drive", "Air Jordan 1 Centre Court" and "Air Jordan 13 Retro Court Purple".
     return tokens.slice(i + 2, i + 5).some((match, offset) => {
       const suffix = match[0];
-      if (!street.test(suffix)) return false;
+      const rare = rareStreet.test(suffix);
+      if (!street.test(suffix) && !rare) return false;
       if (!tokens.slice(i + 1, i + 2 + offset).every((part) => /\p{L}/u.test(part[0]))) return false;
       const prev = tokens[i + 1 + offset]?.[0];
       const next = tokens[i + 3 + offset]?.[0] ?? "";
@@ -134,6 +141,12 @@ function hasAddress(name: string, words: string): boolean {
       if (suffix === "drive" && (driveKind.test(prev ?? "") || /^(?:tb|gb)$/.test(tokens[i + 1]?.[0] ?? ""))) return false;
       if (suffix === "court" && (tokens[i + 1]?.[0] === "centre" ? i > 0 && house.length === 1 : next === "purple")) return false;
       const lead = addressLead.test(name.slice(0, token.index));
+      if (rare) {
+        const rest = name.slice(match.index + suffix.length);
+        // "2024 Bronco Big Bend" and LEGO's "21325 Medieval Village" look the same, so a year or a long number needs more.
+        const plain = !isYear && house.replace(/\D/g, "").length <= 4;
+        return lead && !size.test(tokens[i + 1]?.[0] ?? "") && (addressEnd.test(rest) || (plain && !rest.trim()));
+      }
       if (placeName.test(suffix) && !lead) return false;
       if (softStreet.test(suffix) && !lead && !/^\d\d/.test(house)) return false;
       return true;

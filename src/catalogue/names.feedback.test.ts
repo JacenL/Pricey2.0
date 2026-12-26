@@ -955,3 +955,19 @@ describe("round 8: real products, shop credits, spoken emails", () => {
     });
   });
 });
+
+describe("round 9: rarer street endings", () => {
+  const endings = ["Ridge", "Cove", "Point", "Bend", "Creek", "Hollow", "Landing", "Run", "Glen", "Hill", "Manor", "Meadow", "Orchard", "Path", "Trace", "Row", "View", "Village", "Valley", "Grove", "Crossing", "Estates", "Harbor", "Gardens", "Springs", "Turnpike", "Bluff", "Knoll", "Pass", "Lake", "Commons"];
+  it.each(endings)("refuses a full address that ends in %s", (ending) => {
+    for (const address of [`42 Imaginary ${ending}`, `9 North Example ${ending}, Apt 2`, `271 Sample ${ending}, Testville, ZZ 00000`, `88 Sample ${ending} Testville ZZ 00000`,
+      `21325 Sample ${ending}, Testville`, `Lives at 14 Sample ${ending}`, `Ship to 1205 Example ${ending}`, `Home: 14 Sample ${ending}`]) {
+      expect(label(200, 40).safeParse(address).success, address).toBe(false);
+    }
+  });
+
+  it.each([["Ford", "2024 Bronco Big Bend"], ["LEGO", "21325 Medieval Village"], ["Yankee Candle", "22 oz Autumn Woods"], ["Bath & Body Works", "3 Wick Mountain Lake"],
+    ["Columbia", "Newton Ridge Plus II"], ["Konami", "Silent Hill 2"], ["Stardew Valley", "Collector's Edition"], ["Doritos", "Cool Ranch 9 oz"], ["Highland Park", "18 Year"]])("accepts %s %s", (maker, model) => {
+    expect(lookInput.safeParse({ category: "other", maker, model }).success).toBe(true);
+    expect(problemWith(maker, model)).toBeFalsy();
+  });
+});

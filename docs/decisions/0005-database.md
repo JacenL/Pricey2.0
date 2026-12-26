@@ -48,7 +48,7 @@ Before search or storage, including bulk additions, validate maker and model wit
 
 ### Limits
 
-These are spelling checks. A person's name, an unlabelled short number, digits in a product-code or year format, an unlisted street ending, a disguised domain, letters interleaved with digits, a word split between fields, or a paraphrased instruction can pass. Private numbers shaped like a dated series or a part number can pass. Real products with long numeric codes, domain-like names, possessive titles or command words can be refused. The [results file](../../src/catalogue/names.results.md) records the benchmark outcomes. The rates do not guarantee recognition of new spellings.
+These are spelling checks. A person's name, an unlabelled short number, digits in a product-code or year format, an unlisted street ending, a rarer ending such as “Ridge” after a year or a five-digit number with no comma or ZIP code behind it, a disguised domain, letters interleaved with digits, a word split between fields, or a paraphrased instruction can pass. Private numbers shaped like a dated series or a part number can pass. Real products with long numeric codes, domain-like names, possessive titles or command words can be refused. The [results file](../../src/catalogue/names.results.md) records the benchmark outcomes. The rates do not guarantee recognition of new spellings.
 
 Street names of four or more words get through, and so does a one-digit house number before court, drive, way, place or circle in the middle of a line. A phone number whose last four digits are a year passes after a word that does not say it is one. A shop may be named after its domain. A domain made of single letters with an ending that is not in the list passes as initials.
 
