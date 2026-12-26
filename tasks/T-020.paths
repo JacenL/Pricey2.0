@@ -1,0 +1,7 @@
+db/migrations/0002_door.sql
+src/server/auth/door.ts
+src/app/api/password/route.ts
+src/proxy.ts
+tests/door.test.ts
+docs/decisions/0004-door-and-secrets.md
+src/server/auth/address.ts

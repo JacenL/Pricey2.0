@@ -14,7 +14,8 @@ const each = (read: (text: string) => unknown) => function inside(value: unknown
 const listOf = (read: (text: string) => unknown) => (text: string) => each(read)(types.getTypeParser(1009)(text));
 /** How some values come back, by the number of their type. The tests' database uses these too, so both give the same: an ID or a count is a number, and a day ("2026-12-25") or an exact decimal ("0.50") is text, also in a list. */
 export const parsers: Record<number, (text: string) => unknown> = { 20: wholeNumber, 1016: listOf(wholeNumber), 1082: String, 1182: listOf(String), 1700: String, 1231: listOf(String) };
-const reading = { types: { getTypeParser: (id: number, format?: "text" | "binary") => parsers[id] ?? types.getTypeParser(id, format) } };
+/** The same parsers as an option for the Neon and pg packages. */
+export const reading = { types: { getTypeParser: (id: number, format?: "text" | "binary") => parsers[id] ?? types.getTypeParser(id, format) } };
 
 /** The address holds the password, so it never goes into a message or a log. */
 export const withoutAddress = (message: string) => message.replace(/postgres(ql)?:\/\/\S+/gi, "(database address)");
