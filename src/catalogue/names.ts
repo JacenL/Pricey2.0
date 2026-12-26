@@ -88,12 +88,12 @@ function hasNumber(name: string): boolean {
   return false;
 }
 
-const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|park|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk)$/;
+const street = /^(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|circle|cir|terrace|ter|way|highway|hwy|parkway|pkwy|park|square|sq|alley|trail|trl|crescent|cres|mews|close|plaza|loop|pike|walk|heights)$/;
 /** Products use these too, so they need two digits before them or the start of an address. */
 const softStreet = /^(?:court|drive|way|place|circle)$/;
 /** Places in the names of toys, watches and games ("Pop 549 Jurassic Park", "Sport Loop"). They need the start of an address. */
-const placeName = /^(?:park|square|loop|trail|pike|walk|close|plaza|alley|mews|cres|crescent)$/;
-const addressLead = /(?:^|[,([]|\b(?:home|at|live|lives|living|address)) *$/;
+const placeName = /^(?:park|square|loop|trail|pike|walk|close|plaza|alley|mews|cres|crescent|heights)$/;
+const addressLead = /(?:^|[,([]|\b(?:home|at|to|live|lives|living|address)) *$/;
 /** Words that make a "drive" a part of a computer, a car or a tool. */
 const driveKind = /^(?:wheel|hard|state|flash|thumb|usb|disk|optical|pen|impact|external|portable|desktop)$/;
 /** Words that make "road", "street", "court" or "lane" part of a product name. */

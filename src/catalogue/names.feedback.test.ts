@@ -598,6 +598,9 @@ describe("round 7: scoped masking, addresses, commands, greetings", () => {
       "12 Example Loop",
       "At 7 Example Trail",
       "Home 12 Example Plaza",
+      "Deliver to 999 Example Heights",
+      "Mail to 4 Example Walk",
+      "Send to 12 Example Walk",
     ])("refuses %s", (line) => {
       expect(photo.safeParse(line).success).toBe(false);
     });
