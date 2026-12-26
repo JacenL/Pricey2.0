@@ -1644,6 +1644,54 @@ describe("one wrong part refuses the whole item", () => {
     expect(saved.added).toEqual([]);
   });
 
+  it("clears a check of the twins that another run gave between saving an item and saving its twins", async () => {
+    const [phone, other, third] = [goodItem({ twins: [] }), goodItem({ maker: "Google", model: "Pixel 9", pictures: [goodPicture(1)], twins: [] }), goodItem({ maker: "Sony", model: "Xperia 1", pictures: [goodPicture(2)] })];
+    await addItems(db, [phone, other, third], TODAY);
+    await checkItems(db, [phone, other], TODAY);
+    let saves = 0;
+    const between: WritingDb = {
+      query: db.query,
+      together: (async (steps: Parameters<WritingDb["together"]>[0]) => {
+        const result = await db.together(steps);
+        if (++saves === 1) await checkItems(db, [phone], TODAY);
+        return result;
+      }) as WritingDb["together"],
+    };
+    // The picture of the new twin belongs to another item, so the twin is refused, and with it the pair.
+    const report = await addItems(between, [{ ...phone, twins: [{ maker: "Nokia", model: "G42", sourceUrl: "https://example.com/g42" }, { maker: "Nokia", model: "3310" }] },
+      goodItem({ maker: "Nokia", model: "3310", pictures: [goodPicture(2)] })], TODAY);
+    expect(report.refused.join(" ")).toContain("None of its twins were saved");
+    expect(await db.query("select twins_checked_at from looks where model = 'iPhone 15 Pro'")).toEqual([{ twins_checked_at: null }]);
+  });
+
+  it("refuses whoever names a twin with one wrong entry, in every order of the file", async () => {
+    const twin = { maker: "Google", model: "Pixel 9" };
+    const [a, b] = [goodItem({ twins: [twin] }), goodItem({ ...twin, pictures: [goodPicture(1)] })];
+    for (const file of [[a, b, { ...b, extra: 1 }], [a, { ...b, extra: 1 }, b], [{ ...b, extra: 1 }, a, b]]) {
+      await db.query("truncate looks restart identity cascade");
+      const report = await addItems(db, file, TODAY);
+      expect(report.added.some((line) => line.startsWith("Apple"))).toBe(false);
+      expect(report.refused).toContain("Apple iPhone 15 Pro, twin Google Pixel 9: Its entry in this file is refused, so it cannot be saved.");
+    }
+  });
+
+  it("checks nothing of an item whose twin has a wrong entry in the same file", async () => {
+    const twin = { maker: "Google", model: "Pixel 9" };
+    const [a, b] = [goodItem({ twins: [twin] }), goodItem({ ...twin, pictures: [goodPicture(1)], twins: [{ maker: "Apple", model: "iPhone 15 Pro" }] })];
+    await addItems(db, [a, b], TODAY);
+    const report = await checkItems(db, [a, { ...b, extra: 1 }], TODAY);
+    expect(report.checked).toEqual([]);
+    expect(await db.query("select count(*)::int as n from looks where checked_at is not null or twins_checked_at is not null")).toEqual([{ n: 0 }]);
+    expect((await checkItems(db, [a, b], TODAY)).refused).toEqual([]);
+  });
+
+  it("lists what can be read as wrong without a known category", async () => {
+    const { refused } = await addItems(db, [goodItem({ category: "house", versions: [null, { details: null, prices: [goodPrice({ currency: "EUR" })] }] })], TODAY);
+    expect(refused.some((line) => line.includes("version 1 of the file"))).toBe(true);
+    expect(refused.some((line) => line.includes("version 2 of the file") && line.includes("details"))).toBe(true);
+    expect(refused.some((line) => line.includes("currency"))).toBe(true);
+  });
+
   it("lists what stands twice also in an item with an unknown field", async () => {
     const version = { details: { storage: "256 GB" }, prices: [goodPrice()] };
     const { refused } = await addItems(db, [{ ...goodItem({ versions: [version, version], twins: [{ maker: "apple", model: "iphone 15 pro" }] }), extra: 1 }], TODAY);

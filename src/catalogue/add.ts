@@ -217,7 +217,7 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
   };
   const lookRes = lookInput.safeParse({ category: data.category, maker: data.maker, model: data.model });
   const known = lookInput.shape.category.safeParse(data.category);
-  // Without a known category its versions and prices have no rules to be read by. Everything else is still looked at.
+  // Without a known category there are no rules for the details and for how much it may cost. Everything else is still looked at.
   const category = known.success ? known.data : "other";
   const label = lookRes.success ? lookLabel(lookRes.data.maker, lookRes.data.model) : fallback;
   const whole = shape.success ? undefined : `${label}: ${issues(shape.error)}.`;
@@ -225,7 +225,7 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
   const parsePrice = priceInput(category, today);
 
   const versions: ParsedVersion[] = [];
-  for (const [index, rawVersion] of (known.success ? data.versions : []).entries()) {
+  for (const [index, rawVersion] of data.versions.entries()) {
     const vShape = versionShape.safeParse(rawVersion);
     if (!vShape.success) refused.push(`${label}, version ${index + 1} of the file: ${issues(vShape.error)}.`);
     const vObj = typeof rawVersion === "object" && rawVersion !== null && !Array.isArray(rawVersion)
@@ -234,7 +234,7 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
       ? vShape.data.details
       : vObj && typeof vObj.details === "object" && vObj.details !== null && !Array.isArray(vObj.details)
         ? vObj.details : undefined;
-    const detailsRes = rawDetails !== undefined ? parseVersion.safeParse(rawDetails) : undefined;
+    const detailsRes = rawDetails !== undefined && known.success ? parseVersion.safeParse(rawDetails) : undefined;
     if (detailsRes?.success === false) refused.push(`${label}, version ${index + 1} of the file: ${issues(detailsRes.error)}.`);
     const details: VersionDetails = detailsRes?.success ? detailsRes.data : {};
     const parts = Object.values(details);
@@ -244,7 +244,11 @@ function readItem(raw: unknown, index: number, today: string): { item?: ParsedIt
     const rawPrices = vObj?.prices; // also of a version that is wrong itself
     for (const rawPrice of Array.isArray(rawPrices) ? rawPrices : []) {
       const pRes = parsePrice.safeParse(rawPrice);
-      if (!pRes.success) { refused.push(`${vLabel}, price: ${issues(pRes.error)}.`); continue; }
+      if (!pRes.success) {
+        const wrong = known.success ? pRes.error : new z.ZodError(pRes.error.issues.filter(({ code }) => code !== "custom" && code !== "too_big" && code !== "too_small"));
+        if (wrong.issues.length > 0) refused.push(`${vLabel}, price: ${issues(wrong)}.`);
+        continue;
+      }
       if (seen.has(pRes.data.condition)) { refused.push(`${vLabel}, ${pRes.data.condition} price: Appears twice in this item.`); continue; }
       seen.add(pRes.data.condition);
       prices.push(pRes.data);
@@ -526,6 +530,7 @@ async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
       if (refused.length > 0) {
         own.whole.push(`${label}: None of its twins were saved. Correct what is listed here and run the file again.`);
         append(own.report.refused, refused);
+        await forgetTwinsCheck(db, look, twins);
         continue;
       }
       await runGuarded(db, state, snap!.hash, steps);
@@ -533,7 +538,15 @@ async function saveTwins(db: WritingDb, pending: PendingTwins[]) {
       append(own.report.unchanged, unchanged!);
     } catch (error) {
       own.whole.push(`${label}, twins: ${errorText(error)}${error instanceof Error && error.message === STALE_MSG ? "" : "."}`);
+      await forgetTwinsCheck(db, look, twins).catch(() => {}); // the database may be gone, and the step before cleared it already
     }
+  }
+}
+
+/** Twins that are not saved leave a gap. So neither side counts as "looks like nothing else", whoever checked it meanwhile. */
+async function forgetTwinsCheck(db: WritingDb, look: LookInput, twins: ParsedTwin[]) {
+  for (const { maker, model } of [look, ...twins]) {
+    await db.query("update looks set twins_checked_at = null where maker_key = name_key($1) and model_key = name_key($2) and twins_checked_at is not null", [maker, model]);
   }
 }
 
@@ -566,19 +579,20 @@ const nameKeyOf = async (db: WritingDb, maker: string, model: string) => Object.
  * The names in a file, and those whose entry the file itself shows to be wrong, before anything is saved. Whoever names
  * a wrong entry as a twin is wrong too, and so on through the whole file. The reasons come later, item by item.
  */
-async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof readItem>[]): Promise<FileNames> {
+async function readNames(db: WritingDb, input: unknown, reads: ReturnType<typeof readItem>[], checking = false): Promise<FileNames> {
   const file: FileNames = { all: new Set(), bad: new Set() };
   const needs: { key: string; twins: { key: string; open: boolean }[] }[] = [];
   async function readName({ maker, model }: LookInput, { item, whole, refused }: ReturnType<typeof readItem>) {
     const key = await nameKeyOf(db, maker, model);
+    const wrongBefore = file.bad.has(key); // another entry of the same name
     file.all.add(key);
     file.bad.add(key); // until everything about it is known to be right
-    if (!item || whole || refused.length > 0 || item.wrongPictures.length > 0) return;
+    if (!item || whole || refused.length > 0 || (item.wrongPictures.length > 0 && !checking)) return;
     if ((await repeats(db, item)).length > 0) return;
     const twins = [];
-    // Without a link and not saved yet, a twin needs an entry in this file.
-    for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !sourceUrl && !(await findLook(db, maker, model)) });
-    file.bad.delete(key);
+    // Without a link and not saved yet, a twin needs an entry in this file. A check says itself what is not saved.
+    for (const { maker, model, sourceUrl } of item.twins ?? []) twins.push({ key: await nameKeyOf(db, maker, model), open: !checking && !sourceUrl && !(await findLook(db, maker, model)) });
+    if (!wrongBefore) file.bad.delete(key);
     needs.push({ key, twins });
   }
   for (const [index, read] of reads.entries()) {
@@ -771,6 +785,8 @@ export async function addItems(db: WritingDb, input: unknown, today: string): Pr
 
 /** Marks items, versions, prices and twins as checked when the file matches what is saved. Adds nothing. */
 export async function checkItems(db: WritingDb, input: unknown, today: string): Promise<Report> {
+  const reads = Array.isArray(input) ? input.map((raw, index) => readItem(raw, index, today)) : [];
+  const file = await readNames(db, input, reads, true);
   const items = await forEachItem(db, input, today, async (item, saved, own) => {
     const { report, whole } = own;
     if (!saved.exact) { whole.push(`${item.label}: Not found in the database.`); return; }
@@ -857,6 +873,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
       for (const twin of item.twins) {
         const found = await findLook(db, twin.maker, twin.model);
         const { maker_key, model_key } = await nameKeysOf(db, twin.maker, twin.model);
+        if (file.bad.has(`${maker_key}\0${model_key}`)) report.refused.push(`${tLabel}: The entry of ${lookLabel(twin.maker, twin.model)} in this file is refused.`);
         const stored = found ?? saved.outsideTwins.get(`${maker_key}\0${model_key}`);
         if (stored && (stored.maker !== twin.maker || stored.model !== twin.model)) respelled.push(lookLabel(stored.maker, stored.model));
         if (found) wantedLookIds.add(found.id);
@@ -877,7 +894,7 @@ export async function checkItems(db: WritingDb, input: unknown, today: string): 
 
     if (await change(db, saved, steps, pending, own)) append(report.refused, leftOut);
     if (saved.savedWords === undefined) report.recognition.push(`${item.label}: The app cannot recognise it yet: no name fingerprint.`);
-  });
+  }, reads);
   return combine(items);
 }
 
