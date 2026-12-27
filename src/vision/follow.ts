@@ -476,13 +476,15 @@ export function startFollowing() {
       const known = same && ((itself?.id ? itself : undefined) ?? samest([...matched].map(([thing, track]) => ({ thing, track })).filter((other) => other.track.id && !apart(other)))?.track);
       const before = samest(taps.filter((other) => !apart(other)))?.track;
       const taken = new Set([...matched.values(), ...taps.map(({ track }) => track)]);
-      const [free] = tracks.flatMap((track) => {
-        const far = !track.id || taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
+      const all = tracks.flatMap((track) => {
+        const far = taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
         return far === undefined ? [] : [{ track, far, same: Number(alike(track.kind, one.kind)) }];
-      }).sort((a, b) => b.same - a.same || a.far - b.far);
+      }).sort((a, b) => b.same - a.same || a.far - b.far).map(({ track }) => track);
+      // What was only seen faintly comes last, and then the tap gives it its number.
+      const [free, faint] = [all.find(({ id }) => id), all.find(({ id }) => !id)];
       // The outline of something that is missing for a moment is still there. A faint answer in its place has none of its own, so the tap means that outline.
       const drawn = isShown(one) ? undefined : tracks.find((other) => other.picked && other.missed > 0 && !taken.has(other) && holds(other.shown, at) && samePlace({ kind: other.kind, box: other.shown }, one));
-      const track = known ?? before ?? free?.track ?? drawn ?? itself ?? add(one, true);
+      const track = known ?? before ?? free ?? drawn ?? itself ?? faint ?? add(one, true);
       track.id ||= next++;
       track.gone = 0;
       track.crowded ||= [...seen, ...closer].some((other) => isThing(other) && !samePlace(other, one) && overlapGrown(other.box, one.box) > 0);
