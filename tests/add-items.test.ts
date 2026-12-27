@@ -3029,6 +3029,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
   it("refuses a birthday and a long street address in a name and a credit", () => {
     for (const text of ["May 12, 1995 Birthday", "Born on 05.12.99", "Birthday: 12 May", "born 1995", "12th of May 1995 is my birthday", "DOB 1995-05-12", "Birthday May 12th", "born May twelve 1995", "5/12/95 birthday", "Born on Friday, May 12, 1995", "Birthday: Fri 12 May", "Born at noon in Springfield on May 12, 1995", "Friday, May 12, 1995, the day I was born",
       ...["St", "St.", "Ave", "Rd", "Ln", "Dr", "Ct", "Cir", "Trail", "Ter", "Pl", "Sq", "Blvd"].map((ending) => `123 Long Meadow Blue Hill ${ending}`), "123-4 Long Meadow Blue Hill St", "9 Upper 5th Meadow Blue Hill St", "123 Long Meadow Blue Hill St Apt 4",
+      "Born on May the 12th of 1995", "Birthday the 12th of May in 1995", "Phone 202 five fifty five 0142", "Tel: two oh two 555 01 42", "123 Example Ridge Apt B", "9 Elm Hollow Unit 12", "77 Oak Hill, Suite 300", "5 Birch Ct #3",
       "123 Long Meadow Blue Hill Road", "7 The Old Mill Race Hill Lane", "4500 Big Red Barn Hollow Creek Pkwy", "12 Long Meadow Blue Hill Drive", "123 Long Meadow Blue Hill Road, Springfield", "88 Upper Long Meadow Blue Way"]) {
       expect(problemWith("Sample", text), text).toBeTruthy();
       expect(credit(200).safeParse(text).success, text).toBe(false);

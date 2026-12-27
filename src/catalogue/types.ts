@@ -90,7 +90,7 @@ const shortLabel = /(?<!\p{L})(?!(?:mr|mrs|dr|st|vs|tv|pc|ps|nba|nfl|nhl|mlb)(?!
 /** A label with its ":", arrow, slash with spaces, or right after it a dash with spaces. */
 const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +[\\p{Pd}/] |\\s*(?:->|=>))|(?:${moreLabels})(?![a-z])(?:\\s*:(?!\\d)| +\\p{Pd} |\\s*(?:->|=>)))`, "iu");
 const month = "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*";
-const anyDate = `(?:\\d{1,4}[-/._ ]+\\d{1,2}[-/._ ]+\\d{1,4}|\\d{6,8}|(?:\\d{1,4}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?)?${month}[-/._, ]*\\d{1,4}(?:st|nd|rd|th)?(?:[-/._, ]+\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?${month})(?![a-z\\d])`;
+const anyDate = `(?:\\d{1,4}[-/._ ]+\\d{1,2}[-/._ ]+\\d{1,4}|\\d{6,8}|(?:\\d{1,4}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?)?${month}[-/._, ]*(?:the[-_ ]+)?\\d{1,4}(?:st|nd|rd|th)?(?:[-/._, ]+(?:(?:of|in)[-_ ]+)?(?:the[-_ ]+year[-_ ]+)?\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?${month})(?![a-z\\d])`;
 const birthWord = "(?:birth[-_. ]?(?:day|date)s?|b-?day|d[-_. ]?o[-_. ]?b|date[-_. ]of[-_. ]birth)";
 const smallWord = "(?:(?:is|was|on|the|in|at|my|his|her|our|their|your|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)[^a-z\\d]+)*";
 /** A day beside a word for a birthday. A day in the folders of a link before it belongs to an article ("/2024/05/10/birthday-gifts"). */
@@ -100,12 +100,17 @@ const birthNear = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z]).*?(?<![a-
 /** In a name or a credit the year alone says it too. */
 const birthYear = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z])[^a-z\\d]*${smallWord}(?:19|20)\\d\\d(?!\\d)`, "i");
 /** A house number, four to eight words and the ending of a street. `names.ts` reads streets of up to three words. */
-const longStreet = new RegExp("(?<![\\p{L}\\p{N}.])\\d{1,5}(?:[a-z]|[-/]\\d{1,4})?(?: (?:[\\p{L}'’.-]+|\\d+(?:st|nd|rd|th))){4,8} "
-  + "(?:(?:street|st|avenue|ave?|road|rd|boulevard|blvd|lane|ln|parkway|pkwy|highway|hwy|freeway|expressway|terrace|terr?|crescent|cres|court|ct|circle|cir|alley|aly|trail|trl|mews|heights|hts|plaza|plz|turnpike|tpke|causeway|gardens|grove|close|square|sq|ridge|row)"
-  + "|(?<!(?:hard|flash|thumb|disk|state|usb|portable|external|backup|optical|test|wheel|ssd|front|rear|all) )(?:drive|dr)|(?<=\\d\\d.*)(?:way|place|pl|loop|walk|pike|park))\\.?(?![\\p{L}\\p{N}])"
+const streetEnd = "(?:street|st|avenue|ave?|road|rd|boulevard|blvd|lane|ln|parkway|pkwy|highway|hwy|freeway|expressway|terrace|terr?|crescent|cres|court|ct|circle|cir|alley|aly|trail|trl|mews|heights|hts|plaza|plz|turnpike|tpke|causeway|gardens|grove|close|square|sq|ridge|row)";
+const softEnd = "(?:drive|dr|way|place|pl|loop|walk|pike|park|hill|hollow|creek|run|bend|view|point|crossing|path|pass|glen|valley|manor|meadows?)";
+const house = "(?<![\\p{L}\\p{N}.])\\d{1,5}(?:[a-z]|[-/]\\d{1,4})?";
+const nameWords = "(?: (?:[\\p{L}'’.-]+|\\d+(?:st|nd|rd|th)))";
+const longStreet = new RegExp(`${house}${nameWords}{4,8} `
+  + `(?:${streetEnd}|(?<!(?:hard|flash|thumb|disk|state|usb|portable|external|backup|optical|test|wheel|ssd|front|rear|all) )(?:drive|dr)|(?<=\\d\\d .*)(?:way|place|pl|loop|walk|pike|park))\\.?(?![\\p{L}\\p{N}])`
   + "(?! (?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)(?!\\p{L}))", "iu");
+/** A house number, any ending of a street and the number or letter of a home. */
+const streetAndUnit = new RegExp(`${house}${nameWords}{1,8} (?:${streetEnd}|${softEnd})\\.? (?:apt|apartment|unit|suite|ste|flat|floor|fl|room|rm|no|#)\\.? ?#?[\\p{L}\\p{N}-]{1,5}(?![\\p{L}\\p{N}])`, "iu");
 const PERSONAL = "looks like a personal detail";
-const isPersonal = (text: string) => { const plain = text.normalize("NFKC"), digits = asDigits(plain); return birthDate.test(digits) || birthNear.test(digits) || birthYear.test(digits) || longStreet.test(plain.replace(/[\s,]+/g, " ")); };
+const isPersonal = (text: string) => { const plain = text.normalize("NFKC"), digits = asDigits(plain); return birthDate.test(digits) || birthNear.test(digits) || birthYear.test(digits) || [longStreet, streetAndUnit].some((address) => address.test(plain.replace(/[\s,]+/g, " "))) || phoneLabel.test(digits); };
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
   if (hasSecret(...parts) || pinWord.test(all) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
