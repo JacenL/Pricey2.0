@@ -400,10 +400,11 @@ export function startFollowing() {
       for (const track of tracks) track.picked = picked.includes(track);
       return tracks.filter((track) => track.picked).map((track) => ({ id: track.id, category: track.unsure ? null : believed({ ...track, doubt: false }), box: clip(track.shown) }));
     },
-    /** Whether the last look gave it a box, or gave one to another answer for the same thing. */
-    hasBox(one: Seen, seen: Seen[]): boolean {
+    /** Whether it is one of the things with these numbers, or another answer for the same thing. */
+    isOneOf(ids: ReadonlySet<number>, one: Seen, seen: Seen[]): boolean {
       const matched = match(followed(seen));
-      return !!matched.get(one)?.picked || [...matched].some(([thing, track]) => track.picked && overlap(thing.box, one.box) >= ONE);
+      const itself = matched.get(one);
+      return (!!itself && ids.has(itself.id)) || [...matched].some(([thing, track]) => ids.has(track.id) && overlap(thing.box, one.box) >= ONE);
     },
     /**
      * The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its

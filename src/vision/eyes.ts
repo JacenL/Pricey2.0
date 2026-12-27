@@ -1,6 +1,6 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
-import { around, believed, decide, FAINT, inWhole, isClear, needsCloserLook, objects, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
+import { around, believed, decide, FAINT, holds, inWhole, isClear, needsCloserLook, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 
 /** What the models do with one part of a picture, given as shares of it. */
 export type Models<Picture> = {
@@ -25,6 +25,8 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
   let size = "";
   /** Whether the last boxes are those of a chosen photo. */
   let chosen = false;
+  /** The boxes people saw last. */
+  let boxes: Thing[] = [];
 
   async function everything(picture: Picture): Promise<Seen[]> {
     const rows = await models.find(picture, WHOLE);
@@ -38,7 +40,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
   async function look(picture: Picture): Promise<Thing[]> {
     if (chosen) following.forget();
     chosen = false;
-    return following.follow((await everything(picture)).filter(isClear));
+    return (boxes = following.follow((await everything(picture)).filter(isClear)));
   }
 
   return {
@@ -57,12 +59,14 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const seen = await everything(picture);
       let tapped = decide(seen, at);
       let closer: Seen[] = [];
-      const settled = !needsCloserLook(seen, at);
-      // Something without a box was not pointed out to people yet, so it gets a second look, however sure the first one is.
-      if (!settled || (typeof tapped !== "string" && !following.hasBox(tapped, seen.filter(isClear)))) {
-        const look = onPixels(around(at, picture.width, picture.height), picture);
-        const found = settle(await models.find(picture, look), FAINT);
-        if (!settled || objects(found, at, look)) {
+      const settled = needsCloserLook(seen, at) ? undefined : tapped;
+      // Something that was not in a box under the finger was not pointed out to people yet, so all of it gets a second look, however sure the first one is.
+      const inBox = new Set(boxes.filter(({ box }) => holds(box, at)).map(({ id }) => id));
+      if (!settled || (typeof settled !== "string" && !following.isOneOf(inBox, settled, seen.filter(isClear)))) {
+        const look = onPixels(around(at, picture.width, picture.height, typeof settled === "object" ? settled.box : undefined), picture);
+        // A look at the whole picture again would only say the same.
+        if (!settled || look.w < 1 || look.h < 1) {
+          const found = settle(await models.find(picture, look), FAINT);
           tapped = decide(seen, at, look, found);
           closer = found.filter(isClear).map((one) => inWhole(one, look));
         }
