@@ -23,6 +23,7 @@ function overlapGrown(a: Box, b: Box): number {
 }
 
 type Track = {
+  /** 0 for something that was only seen faintly. It has no number and no box yet, but it is known to be another thing than the ones beside it. */
   id: number;
   kind: number;
   sure: number;
@@ -113,7 +114,7 @@ export function startFollowing() {
     if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
     const same = alike(track.kind, seen.kind);
     // One odd answer for the same thing gives a kind that was not here before. What has a number itself did not turn into something else, also when it was missing just now.
-    if (!same && tracks.some((other) => !other.fresh && alike(other.kind, seen.kind))) return { score: 0, share: 0 };
+    if (!same && tracks.some((other) => other.id && !other.fresh && alike(other.kind, seen.kind))) return { score: 0, share: 0 };
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
     const compare = (box: Box) => {
       const shifted = shift.x === 0 && shift.y === 0 ? box : moved(box, shift);
@@ -153,7 +154,7 @@ export function startFollowing() {
     const matched = matchAll(things, next);
     // Something of another kind stood in front of a thing and had its number. When they part, the thing gets it back.
     for (const [thing, track] of [...matched]) {
-      const back = things.filter((one) => !matched.has(one) && !samePlace(one, thing) && isBack(track, one, things)).sort((a, b) => overlap(b.box, track.was!.box) - overlap(a.box, track.was!.box))[0];
+      const back = things.filter((one) => !matched.get(one)?.id && !samePlace(one, thing) && isBack(track, one, things)).sort((a, b) => overlap(b.box, track.was!.box) - overlap(a.box, track.was!.box))[0];
       if (!back) continue;
       matched.delete(thing);
       matched.set(back, track);
@@ -335,10 +336,10 @@ export function startFollowing() {
     return { matched, value };
   }
 
-  /** A new number. `fresh` when a tap made it, and no look has seen it yet. */
-  function add(one: Seen, fresh: boolean, holder?: Box): Track {
+  /** A new thing, with a number unless it is only `faint`. `fresh` when a tap made it, and no look has seen it yet. */
+  function add(one: Seen, fresh: boolean, holder?: Box, faint = false): Track {
     const { kind, sure, box } = one;
-    const track: Track = { id: next++, kind, sure, now: sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
+    const track: Track = { id: faint ? 0 : next++, kind, sure, now: sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh && !faint, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
     tracks.push(track);
     return track;
   }
@@ -362,7 +363,7 @@ export function startFollowing() {
     track.missed = track.gone = 0;
     track.hidden = false;
     track.inWhole = true;
-    track.boxed ||= isShown(seen);
+    track.boxed ||= !!track.id && isShown(seen);
   }
 
   return {
@@ -378,8 +379,8 @@ export function startFollowing() {
       for (const [thing, track] of matchBest(things.filter((one) => !matched.has(one)), tracks.filter((one) => one.fresh && !known.has(one)))) matched.set(thing, track);
       // The surest answer speaks for a thing, unless it is a thing with a number of its own.
       for (const thing of [...things].sort(inOrder)) {
-        if (matched.has(thing)) continue;
-        const [less] = [...matched].filter(([other]) => inOrder(other, thing) > 0 && samePlace(other, thing)).sort(([a], [b]) => overlap(b.box, thing.box) - overlap(a.box, thing.box));
+        if (matched.get(thing)?.id) continue;
+        const [less] = [...matched].filter(([other, { id }]) => id && inOrder(other, thing) > 0 && samePlace(other, thing)).sort(([a], [b]) => overlap(b.box, thing.box) - overlap(a.box, thing.box));
         if (!less) continue;
         matched.delete(less[0]);
         matched.set(thing, less[1]);
@@ -417,8 +418,19 @@ export function startFollowing() {
       });
       // Something new gets a number, unless it is in one place with something that has one.
       for (const thing of [...things].sort(inOrder)) {
-        if (!matched.has(thing) && isShown(thing) && ![...matched.keys()].some((other) => samePlace(other, thing))) matched.set(thing, add(thing, false, holderOf(thing.box)));
+        const track = matched.get(thing);
+        if (track?.id) continue;
+        if ([...matched].some(([other, { id }]) => id && samePlace(other, thing))) matched.delete(thing);
+        else if (isShown(thing)) {
+          if (track) [track.id, track.boxed] = [next++, true];
+          else matched.set(thing, add(thing, false, holderOf(thing.box)));
+        } else if (!track && !tracks.some((other) => other.id && other.missed && alike(other.kind, thing.kind))) {
+          // Too faint for a box. It is another thing than the ones like it, unless one of those is missing and may be this.
+          matched.set(thing, add(thing, false, holderOf(thing.box), true));
+        }
       }
+      const kept = new Set(matched.values());
+      tracks = tracks.filter((track) => track.id || track.missed || kept.has(track));
       latest = things.map((thing) => ({ thing, track: matched.get(thing) }));
       // Whatever has a box already keeps it, unless something is clearly surer.
       const rank = (track: Track) => rankOf(track) + (track.picked ? 0.2 : track.covered ? 0.1 : 0);
@@ -460,16 +472,20 @@ export function startFollowing() {
       // What has no number of its own, but is in one place with something that has one, is that.
       // But two answers of this very picture that the tap keeps apart are two things, each with its own number.
       const apart = ({ thing }: { thing: Seen }) => !!same && overlap(thing.box, same.box) < ONE && things.some((other) => inOrder(other, thing) === 0);
-      const known = same && (matched.get(same) ?? samest([...matched].map(([thing, track]) => ({ thing, track })).filter((other) => !apart(other)))?.track);
+      const itself = same && matched.get(same);
+      const known = same && ((itself?.id ? itself : undefined) ?? samest([...matched].map(([thing, track]) => ({ thing, track })).filter((other) => other.track.id && !apart(other)))?.track);
       const before = samest(taps.filter((other) => !apart(other)))?.track;
       const taken = new Set([...matched.values(), ...taps.map(({ track }) => track)]);
-      const [free] = tracks.flatMap((track) => {
+      const all = tracks.flatMap((track) => {
         const far = taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
         return far === undefined ? [] : [{ track, far, same: Number(alike(track.kind, one.kind)) }];
-      }).sort((a, b) => b.same - a.same || a.far - b.far);
+      }).sort((a, b) => b.same - a.same || a.far - b.far).map(({ track }) => track);
+      // What was only seen faintly comes last, and then the tap gives it its number.
+      const [free, faint] = [all.find(({ id }) => id), all.find(({ id }) => !id)];
       // The outline of something that is missing for a moment is still there. A faint answer in its place has none of its own, so the tap means that outline.
       const drawn = isShown(one) ? undefined : tracks.find((other) => other.picked && other.missed > 0 && !taken.has(other) && holds(other.shown, at) && samePlace({ kind: other.kind, box: other.shown }, one));
-      const track = known ?? before ?? free?.track ?? drawn ?? add(one, true);
+      const track = known ?? before ?? free ?? drawn ?? itself ?? faint ?? add(one, true);
+      track.id ||= next++;
       track.gone = 0;
       track.crowded ||= [...seen, ...closer].some((other) => isThing(other) && !samePlace(other, one) && overlapGrown(other.box, one.box) > 0);
       if (!known && !before) taps.push({ thing: one, track });
