@@ -516,6 +516,32 @@ describe("scripts/add-items.mjs", () => {
     expect((noFile as { stderr: string }).stderr.trim().length).toBeGreaterThan(5);
   });
 
+  it.each(["add", "check"])("refuses to %s a file whose letters would be saved wrong", async (command) => {
+    const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
+    const good = JSON.stringify([{ credit: "Photo: René Studio" }]);
+    const files: [Buffer, RegExp][] = [
+      [Buffer.from(good, "latin1"), /not in UTF-8/],
+      [Buffer.from(`\uFEFF${good}`, "utf16le"), /not in UTF-8/],
+      [Buffer.from(good.replace("é", "\uFFFD")), /was lost before/],
+      [Buffer.from(good.replace("é", "\\ufffd")), /was lost before/],
+      [Buffer.from(good.replace("é", "\\ud800")), /was lost before/],
+      // The right letters pass: the next thing that is wrong is the name of the copy.
+      [Buffer.from(good), /^Name the database copy to change: dev$/],
+      [Buffer.from(good.replace("é", "\\u00e9")), /^Name the database copy to change: dev$/],
+    ];
+    try {
+      await Promise.all(files.map(async ([bytes, sentence], i) => {
+        const file = join(dir, `${i}.json`);
+        writeFileSync(file, bytes);
+        const res = await run(process.execPath, ["scripts/add-items.mjs", command, "nosuchcopy", file]).catch((e: { code: number; stderr: string }) => e);
+        expect((res as { code: number }).code, String(sentence)).toBe(1);
+        expect((res as { stderr: string }).stderr.trim()).toMatch(sentence);
+      }));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it("writes the whole report (>200,000 bytes) through a pipe before exiting with code 1", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
     const itemsFile = join(dir, "big.json");

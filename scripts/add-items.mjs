@@ -25,18 +25,37 @@ function readArguments([command, copy, file, ...rest]) {
   return { command, copy, file };
 }
 
+const notUtf8 = "The items file is not in UTF-8, so letters in it would be saved wrong. Save it again as UTF-8.";
+const brokenText = "The items file has a letter in it that was lost before (the sign U+FFFD, or half a character). Correct it first.";
+
+/** A file in another encoding would be read without an error, and its letters saved wrong over the right ones. */
 function readItems(file) {
-  let text;
+  let bytes;
   try {
-    text = readFileSync(file, "utf8");
+    bytes = readFileSync(file);
   } catch {
     throw new Error("The items file cannot be read.");
   }
+  let text;
   try {
-    return JSON.parse(text);
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(notUtf8);
+  }
+  let items;
+  let broken = text.includes("\uFFFD");
+  try {
+    items = JSON.parse(text);
+    // "\ufffd" and "\ud800" are plain letters in the file and only become such a sign here.
+    JSON.parse(text, (key, value) => {
+      if ([key, value].some((part) => typeof part === "string" && (!part.isWellFormed() || part.includes("\uFFFD")))) broken = true;
+      return value;
+    });
   } catch {
     throw new Error("The items file is not valid JSON.");
   }
+  if (broken) throw new Error(brokenText);
+  return items;
 }
 
 try {
