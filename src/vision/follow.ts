@@ -52,6 +52,8 @@ type Track = {
   crowded: boolean;
   /** A person, an animal or a paper is there now. No box, but the number stays for a moment, as for anything missing. */
   hidden?: boolean;
+  /** What it was before a surer answer of another kind took its place, where that was last seen, and how many pictures ago. */
+  was?: { kind: number; box: Box; ago: number };
 };
 
 const moved = (box: Box, by: Point, times = 1): Box => ({ ...box, x: box.x + by.x * times, y: box.y + by.y * times });
@@ -142,6 +144,21 @@ export function startFollowing() {
    * never moves anything on. The next look may be a new picture that only seems the same.
    */
   function match(things: Seen[], next = false): Map<Seen, Track> {
+    const matched = matchAll(things, next);
+    // Something of another kind stood in front of a thing and had its number. When they part, the thing gets it back.
+    for (const [thing, track] of [...matched]) {
+      const back = things.filter((one) => !matched.has(one) && !samePlace(one, thing) && isBack(track, one, things)).sort((a, b) => overlap(b.box, track.was!.box) - overlap(a.box, track.was!.box))[0];
+      if (!back) continue;
+      matched.delete(thing);
+      matched.set(back, track);
+    }
+    return matched;
+  }
+  /** Whether this is what the track was before, now apart from what took its place. */
+  const isBack = ({ kind, was }: Track, one: Seen, things: Seen[]) => !!was && was.ago <= GAP && alike(was.kind, one.kind) && !alike(kind, one.kind) &&
+    overlapGrown(was.box, one.box) >= 0.25 && things.some((other) => alike(other.kind, kind) && !samePlace(other, one));
+
+  function matchAll(things: Seen[], next: boolean): Map<Seen, Track> {
     if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
       const swapped = next && crossed(things);
       if (swapped) return swapped;
@@ -357,7 +374,15 @@ export function startFollowing() {
         matched.set(thing, less[1]);
       }
       for (const [thing, track] of matched) {
+        if (isBack(track, thing, things)) [track.kind, track.sure, track.was] = [thing.kind, thing.sure, undefined];
+        const [kind, box] = [track.kind, track.last];
         take(track, thing);
+        if (track.was) track.was.ago += 1;
+        else if (!alike(kind, track.kind)) track.was = { kind, box, ago: 1 };
+        // It is again what it was, or that is gone for too long.
+        if (track.was && (track.was.ago > GAP || alike(track.was.kind, track.kind))) track.was = undefined;
+        const still = track.was && things.find((one) => alike(one.kind, track.was!.kind) && samePlace(one, { kind: one.kind, box: track.was!.box }));
+        if (still) [track.was!.box, track.was!.ago] = [still.box, 0];
         track.holder = holderOf(thing.box);
       }
       const found = new Set(matched.values());

@@ -1155,6 +1155,40 @@ describe("a row of the same things that moves on steadily", () => {
   });
 });
 
+describe("something of another kind that passes in front of a thing", () => {
+  it("does not leave with its number, also when only one of them is seen for a moment (S2.2)", async () => {
+    await always(31, async (random) => {
+      const [still, passing] = [thingKind(random), thingKind(random)];
+      if (alike(kindOf(still), kindOf(passing))) return undefined;
+      const size = random.between(0.12, 0.25);
+      const at = { x: random.between(0.35, 0.65), y: random.between(0.35, 0.65) };
+      const place = boxAt(at.x, at.y, size);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      const look = async (rows: Row[]) => {
+        scene.whole = random.shuffled(rows);
+        const outlines = await eyes.look(square);
+        story.push(`[${rows.map((one) => `${kinds[kindOfRow(one)]} ${sureOf(one).toFixed(2)} at ${middle(placeOf(one)).x.toFixed(3)}`).join(", ")}] gives ${outlines.map(({ id, box }) => `${id} at ${middle(box).x.toFixed(3)}`).join(", ")}`);
+        return outlines;
+      };
+      const itself = () => row(still, place, random.between(0.75, 0.9));
+      let first: number | undefined;
+      for (let i = random.whole(1, 3); i > 0; i--) first = (await look([itself()]))[0]?.id;
+      // The other one is nearly in the same place, for up to five pictures. The first may be behind it for up to three of them.
+      const hidden = random.chance(0.5);
+      for (let i = random.whole(1, hidden ? GAP : 5); i > 0; i--) {
+        const other = row(passing, boxAt(at.x + random.between(-0.2, 0.2) * size, at.y, size), random.between(0.75, 0.98));
+        await look(hidden ? [other] : [itself(), other]);
+      }
+      const away = random.one([1, -1]) * random.between(1.1, 1.3) * size;
+      const outlines = await look([itself(), row(passing, boxAt(at.x + away, at.y, size), random.between(0.75, 0.98))]);
+      const after = outlines.find(({ box }) => overlap(box, place) > 0.6);
+      return first !== undefined && after?.id === first ? "" : `${size.toFixed(3)} wide, away ${away.toFixed(3)}: ${story.join("; ")}: it was ${first}, is ${after?.id}`;
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {
