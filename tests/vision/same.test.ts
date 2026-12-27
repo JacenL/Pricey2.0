@@ -1189,6 +1189,59 @@ describe("something of another kind that passes in front of a thing", () => {
   });
 });
 
+describe("what stands in for something else", () => {
+  const kindsApart = (random: Random) => {
+    const [one, other] = [thingKind(random), thingKind(random)];
+    return alike(kindOf(one), kindOf(other)) ? undefined : [one, other] as const;
+  };
+
+  it("is the one outline there for a tap in the middle of it (S2.3)", async () => {
+    await always(33, async (random) => {
+      const names = kindsApart(random);
+      if (!names) return undefined;
+      const size = random.between(0.12, 0.25);
+      const box = boxAt(random.between(0.3, 0.7), 0.5, size);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      if (random.chance(0.5)) {
+        // Two answers of one kind for one thing.
+        const [w, h] = [random.between(0.5, 1) * size, random.between(0.5, 1) * size];
+        scene.whole = [row(names[0], box, random.between(0.7, 0.95)), row(names[0], { x: box.x + random.between(0, size - w), y: box.y + random.between(0, size - h), w, h }, random.between(0.4, 0.95))];
+      } else {
+        // It is missing just now, and has a faint answer of a kind that is also elsewhere.
+        const elsewhere = row(names[1], { ...box, y: 0.05, w: 0.15, h: 0.15 }, 0.9);
+        scene.whole = [row(names[0], box, 0.9), elsewhere];
+        await eyes.look(square);
+        scene.whole = [elsewhere, row(names[1], { ...box, x: box.x + random.between(-0.1, 0.1) * size }, random.between(SEEN, SHOW - 0.01))];
+      }
+      const there = (await eyes.look(square)).filter((one) => overlap(one.box, box) > 0.1);
+      if (there.length !== 1) return undefined;
+      const answer = await eyes.tap(square, middle(there[0]!.box));
+      if (!("thing" in answer) || answer.thing.id === there[0]!.id) return "";
+      return `${names.join(", ")} ${JSON.stringify(scene.whole.map((one) => [kinds[kindOfRow(one)], sureOf(one).toFixed(2), placeOf(one)]))}: outline ${there[0]!.id}, tap ${answer.thing.id}`;
+    });
+  });
+
+  it("makes the kind uncertain when each look sees something else there (S2.3)", async () => {
+    await always(34, async (random) => {
+      const names = kindsApart(random);
+      if (!names || names.some((name) => isBig(kindOf(name)))) return undefined;
+      const size = random.between(0.12, 0.2);
+      const at = { x: random.between(0.4, 0.6), y: random.between(0.4, 0.6) };
+      const box = boxAt(at.x, at.y, size);
+      const other = { ...box, x: box.x + random.between(-0.33, 0.33) * size, y: box.y + random.between(-0.1, 0.1) * size };
+      const look = lookOf({ at, picture: square });
+      if (overlap(box, other) < 0.5 || !holds(other, at) || !insideLook(box, look) || !insideLook(other, look)) return undefined;
+      const [sure, surer] = [random.between(SHOW, 0.95), random.between(SHOW, 0.95)].sort((a, b) => a - b) as [number, number];
+      if (sure < surer * 0.75) return undefined;
+      const [first, second] = random.shuffled([sure, surer]) as [number, number];
+      const scene: Scene = { whole: [row(names[0], box, first)], closer: [...inLook(row(names[1], other, second), look)], at, picture: square };
+      const answer = await tap(scene);
+      return answer.result === "item" ? `${show(scene)}: ${told(answer)}` : "";
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {
