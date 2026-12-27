@@ -129,7 +129,9 @@ export function startFollowing() {
       back = Math.max(back, compare(moved(track.last, { x: to.x - from.x, y: to.y - from.y }, left)));
     }
     const best = Math.max(ahead, back);
-    const share = best >= least ? best : 0;
+    // Where it was heading counts for half. When one of a moving row is missed, the others stand exactly where their
+    // neighbours were, as if the row had stopped, and only the way they moved tells them apart.
+    const share = best >= least ? (ahead + best) / 2 : 0;
     const ranked = ahead >= least ? 1 + ahead : share;
     return { score: ranked && same ? 2 + ranked : ranked, share };
   }
