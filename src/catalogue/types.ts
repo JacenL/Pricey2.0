@@ -92,15 +92,20 @@ const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\
 const month = "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*";
 const anyDate = `(?:\\d{1,4}[-/._ ]+\\d{1,2}[-/._ ]+\\d{1,4}|\\d{6,8}|(?:\\d{1,4}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?)?${month}[-/._, ]*\\d{1,4}(?:st|nd|rd|th)?(?:[-/._, ]+\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?${month})(?![a-z\\d])`;
 const birthWord = "(?:birth[-_. ]?(?:day|date)s?|b-?day|d[-_. ]?o[-_. ]?b|date[-_. ]of[-_. ]birth)";
-const smallWord = "(?:(?:is|was|on|the|in|my|his|her|our|their|your)[^a-z\\d]+)*";
+const smallWord = "(?:(?:is|was|on|the|in|at|my|his|her|our|their|your|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)[^a-z\\d]+)*";
 /** A day beside a word for a birthday. A day in the folders of a link before it belongs to an article ("/2024/05/10/birthday-gifts"). */
 const birthDate = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z])[^a-z\\d]*${smallWord}${anyDate}|(?<![a-z\\d])${anyDate}[-_., :()]+${smallWord}${birthWord}(?![a-z])`, "i");
+/** In a name or a credit it need not stand right beside it, whatever is between them. */
+const birthNear = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z]).*?(?<![a-z\\d])${anyDate}|(?<![a-z\\d])${anyDate}.*?(?<![a-z])(?:${birthWord}|born)(?![a-z])`, "i");
 /** In a name or a credit the year alone says it too. */
 const birthYear = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z])[^a-z\\d]*${smallWord}(?:19|20)\\d\\d(?!\\d)`, "i");
 /** A house number, four to eight words and the ending of a street. `names.ts` reads streets of up to three words. */
-const longStreet = /(?<![\p{L}\p{N}.])\d{1,5}[a-z]?,?(?: [\p{L}'’.-]+){4,8} (?:(?:street|avenue|ave|road|rd|boulevard|blvd|lane|ln|parkway|pkwy|highway|hwy|terrace|crescent)|(?<!(?:hard|flash|thumb|disk|state|usb|portable|external|backup|optical|test|wheel) )drive|(?<=\d\d .*)(?:court|way|circle|place))(?![\p{L}\p{N}])(?! (?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)(?!\p{L}))/iu;
+const longStreet = new RegExp("(?<![\\p{L}\\p{N}.])\\d{1,5}(?:[a-z]|[-/]\\d{1,4})?(?: (?:[\\p{L}'’.-]+|\\d+(?:st|nd|rd|th))){4,8} "
+  + "(?:(?:street|st|avenue|ave?|road|rd|boulevard|blvd|lane|ln|parkway|pkwy|highway|hwy|freeway|expressway|terrace|terr?|crescent|cres|court|ct|circle|cir|alley|aly|trail|trl|mews|heights|hts|plaza|plz|turnpike|tpke|causeway|gardens|grove|close|square|sq|ridge|row)"
+  + "|(?<!(?:hard|flash|thumb|disk|state|usb|portable|external|backup|optical|test|wheel|ssd|front|rear|all) )(?:drive|dr)|(?<=\\d\\d.*)(?:way|place|pl|loop|walk|pike|park))\\.?(?![\\p{L}\\p{N}])"
+  + "(?! (?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)(?!\\p{L}))", "iu");
 const PERSONAL = "looks like a personal detail";
-const isPersonal = (text: string) => { const plain = text.normalize("NFKC"), digits = asDigits(plain); return birthDate.test(digits) || birthYear.test(digits) || longStreet.test(plain.replace(/[\s,]+/g, " ")); };
+const isPersonal = (text: string) => { const plain = text.normalize("NFKC"), digits = asDigits(plain); return birthDate.test(digits) || birthNear.test(digits) || birthYear.test(digits) || longStreet.test(plain.replace(/[\s,]+/g, " ")); };
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
   if (hasSecret(...parts) || pinWord.test(all) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
