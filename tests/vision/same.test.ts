@@ -1660,3 +1660,58 @@ describe("ownership through one to three misses (S2.2)", () => {
     });
   }
 });
+
+describe("independent detection errors in a moving row (S2.2)", () => {
+  for (const [seed, motion] of [[45, "steady"], [46, "still"], [47, "uneven"]] as const) {
+    it(`keeps each id on one thing through misses with ${motion} motion`, async () => {
+      let resets = 0, changes = 0;
+      await always(seed, async random => {
+        const { follow } = startFollowing();
+        const size = random.between(0.04, 0.055);
+        const labels = Array.from({ length: random.whole(2, 4) }, (_, i) => i);
+        const spacing = size * random.between(1.05, 1.9);
+        const gap = random.whole(1, GAP);
+        const missing = random.one(labels);
+        const direction = random.one([-1, 1]);
+        const vertical = random.chance(0.5);
+        const speed = motion === "still" ? 0 : random.between(0.15, 1);
+        const stop = random.whole(3, 3 + gap);
+        const owner = new Map<number, number>();
+        const last = new Map<number, number>();
+        const story: string[] = [];
+        let shift = 0, changed = 0;
+        for (let k = 0; k < gap + 5; k++) {
+          // A separate draw per coordinate, per detection and per picture.
+          const jitter = () => random.between(-0.03, 0.03) * size;
+          const step = motion !== "uneven" || k < 3 ? speed : k >= stop ? 0 : random.between(0, 1);
+          if (k) shift += step * size * direction;
+          const visible = labels.filter(i => i !== missing || k < 3 || k >= 3 + gap);
+          const frame = visible.map(i => {
+            const along = 0.5 - direction * 3 * size + (i - (labels.length - 1) / 2) * spacing + shift + jitter();
+            const across = 0.5 + jitter();
+            return seen("Watch", boxAt(vertical ? across : along, vertical ? along : across, size), random.between(0.8, 0.98));
+          });
+          const outlines = follow(random.shuffled(frame));
+          const hits = frame.map(one => {
+            const at = middle(one.box);
+            const id = outlines.find(b => Math.hypot(middle(b.box).x - at.x, middle(b.box).y - at.y) < size * 0.08)?.id;
+            return { at, id };
+          });
+          story.push(hits.map(({ at, id }, j) => `${visible[j]}@${at.x.toFixed(4)}/${at.y.toFixed(4)}=${id}`).join(" "));
+          for (const [j, i] of visible.entries()) {
+            const { id } = hits[j]!;
+            if (!id || (owner.has(id) && owner.get(id) !== i)) return `${size.toFixed(4)} wide: ${story.join("; ")}`;
+            if (last.has(i) && last.get(i) !== id) changed++;
+            owner.set(id, i);
+            last.set(i, id);
+          }
+        }
+        if (changed) resets++;
+        changes += changed;
+        return "";
+      });
+      console.log(`Round 2b ${motion}: ${resets}/${SCENES} stories with new ids, ${changes} new ids`);
+      if (motion !== "uneven") expect(resets).toBeLessThan(SCENES / 100);
+    });
+  }
+});

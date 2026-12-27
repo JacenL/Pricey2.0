@@ -515,3 +515,53 @@ describe("following", () => {
     expect(later!.id).not.toBe(tapped);
   });
 });
+
+describe("no unique shift for a partially visible row", () => {
+  function watchRow() {
+    const { follow, idOf } = startFollowing();
+    return (xs: number[]) => {
+      const frame = xs.map(x => seen("Watch", boxAt(x, 0.5, 0.08)));
+      const outlines = follow(frame);
+      const numbers = frame.map(one => idOf(one, frame));
+      expect(ids(outlines)).toEqual(numbers);
+      return numbers;
+    };
+  }
+
+  it("retires both numbers when the left watch drifts .0026 on stopping", () => {
+    const row = watchRow();
+    expect(row([0.45, 0.56])).toEqual([1, 2]);
+    expect(row([0.39, 0.50])).toEqual([1, 2]);
+    expect(row([0.33, 0.44])).toEqual([1, 2]);
+    expect(row([0.3274])).toEqual([3]);
+  });
+
+  it("retires both numbers when the right watch slows from .08 to .02", () => {
+    const row = watchRow();
+    expect(row([0.30, 0.41])).toEqual([1, 2]);
+    expect(row([0.38, 0.49])).toEqual([1, 2]);
+    expect(row([0.46, 0.57])).toEqual([1, 2]);
+    expect(row([0.59])).toEqual([3]);
+  });
+
+  it("agrees before and after a tap when a noisy partial row is reversed", () => {
+    for (const reverse of [false, true]) {
+      const { follow, idOf } = startFollowing();
+      const watches = (xs: number[]) => xs.map(x => seen("Watch", boxAt(x, 0.5, 0.08)));
+      for (const x of [0.12, 0.20, 0.28]) {
+        expect(ids(follow(watches([x, x + 0.11, x + 0.22, 0.89])))).toEqual([1, 2, 3, 4]);
+      }
+      // Either end can be missing. The independent shifts from the two
+      // survivors differ by .004, but their error intervals overlap.
+      const frame = watches([0.408, 0.522, 0.89]);
+      if (reverse) frame.reverse();
+      const taps = () => frame.map(one => idOf(one, frame));
+      const before = taps();
+      const shown = follow(frame);
+      expect(taps()).toEqual(before);
+      expect([...before].sort()).toEqual([4, 5, 6]);
+      expect(ids(shown).sort()).toEqual([4, 5, 6]);
+      expect(idOf(frame[reverse ? 0 : 2]!, frame)).toBe(4);
+    }
+  });
+});
