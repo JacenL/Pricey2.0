@@ -9,6 +9,8 @@ const FOLLOWED = 64;
 const ASKED = 8;
 const area = (box: Box) => box.w * box.h;
 const NONE: Point = { x: 0, y: 0 };
+/** How much better each thing must fit where it was than where it was heading, 0 to 1, before all of them count as stopped. */
+const STOPS = 0.11;
 
 function overlapGrown(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w * 1.5, b.x + b.w * 1.5) - Math.max(a.x - a.w * 0.5, b.x - b.w * 0.5);
@@ -104,7 +106,7 @@ export function startFollowing() {
   let taps: { thing: Seen; track: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
-  function fitPair(track: Track, seen: Seen, shift: Point = NONE): { score: number; share: number } {
+  function fitPair(track: Track, seen: Seen, shift: Point = NONE, stopped = false): { score: number; share: number } {
     // Alone, it may have jumped. But where a tap saw something beside it, that is what a look finds there.
     if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
     const same = alike(track.kind, seen.kind);
@@ -118,7 +120,7 @@ export function startFollowing() {
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
     // Another kind may be one odd answer for the same thing, but only in one place with it, as in `samePlace`.
     const least = same ? 0.25 : 0.65;
-    const ahead = compare(moved(track.last, track.pace, track.missed + 1));
+    const ahead = compare(moved(track.last, track.pace, stopped ? track.missed : track.missed + 1));
     // It may just have started to move, or have slowed down or stopped anywhere on its way while it was missing. But in a
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
     let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
@@ -167,7 +169,12 @@ export function startFollowing() {
     const old = tracks.filter(({ fresh }) => !fresh);
     const base = matchWithShift(things, old, NONE);
     let best = { matched: base.matched, value: base.value, dist: 0 };
-    if (old.length <= 1 || things.length <= 1) return best.matched;
+    if (old.length <= 1) return best.matched;
+    // Everything may also have stopped at once. When a row moves by about one place and one is missed, both fit, and then
+    // it moves on: so this must fit clearly better.
+    const still = matchWithShift(things, old, NONE, true);
+    if (still.value > best.value + STOPS * still.matched.size) best = { ...still, dist: 0 };
+    if (things.length <= 1) return best.matched;
     const seenMoves = new Set<string>();
     const asked = old.length <= ASKED ? old : [...old].sort((a, b) => Number(b.picked) - Number(a.picked) || rankOf(b) - rankOf(a) || a.id - b.id).slice(0, ASKED);
     for (const track of asked) {
@@ -213,7 +220,7 @@ export function startFollowing() {
     return matchWithShift(things, among, NONE).matched;
   }
 
-  function matchWithShift(things: Seen[], among: Track[], shift: Point): { matched: Map<Seen, Track>; value: number } {
+  function matchWithShift(things: Seen[], among: Track[], shift: Point, stopped = false): { matched: Map<Seen, Track>; value: number } {
     const n = among.length;
     const m = things.length;
     const shares = new Float64Array(n * m);
@@ -222,7 +229,7 @@ export function startFollowing() {
     for (let i = 0; i < n; i++) {
       const track = among[i]!;
       for (let j = 0; j < m; j++) {
-        const { score, share } = fitPair(track, things[j]!, shift);
+        const { score, share } = fitPair(track, things[j]!, shift, stopped);
         if (score > 0) {
           pairs.push({ track: i, thing: j, score, share });
           shares[i * m + j] = share;
