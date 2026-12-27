@@ -78,13 +78,13 @@ const pictureName = (sha256: string) => `picture ${sha256.slice(0, 8)}`;
 // Step one: what the file says, without the database.
 
 type Issue = z.core.$ZodIssue;
-/** One word of letters, as our own fields have. */
-const FIELD_NAME = /^_{0,2}[a-z]{1,30}_{0,2}$/i;
+/** The details that versions of some category have. In another category they are unknown, but they are our own words. */
+const OUR_DETAILS = new Set<string>(Object.values(categories).flatMap(({ versionBy }) => versionBy));
 /** Everything that is wrong, each with the name of its field. */
 function sentence(issues: Issue[]): string {
   const lines = issues.slice(0, SHOWN_ISSUES).map((issue) => {
-    // The name of an unknown field is text from the file too, and may be anything.
-    const message = issue.code === "unrecognized_keys" && !issue.keys.every((key) => FIELD_NAME.test(key)) ? "Unrecognized key." : issue.message;
+    // The name of an unknown field is text from the file too, and may be anything, so only its place is told.
+    const message = issue.code === "unrecognized_keys" && !issue.keys.every((key) => OUR_DETAILS.has(key)) ? "Unrecognized key" : issue.message;
     return issue.path.length ? `${issue.path.join(".")} ${message}` : message;
   });
   if (issues.length > SHOWN_ISSUES) lines.push(`and ${issues.length - SHOWN_ISSUES} more`);

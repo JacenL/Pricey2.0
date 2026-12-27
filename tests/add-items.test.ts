@@ -172,7 +172,7 @@ describe("addItems", () => {
   it("refuses unknown fields", async () => {
     const report = await addItems(db, [goodItem({ extraField: "nope" })], TODAY);
     expect(report.refused).toHaveLength(2);
-    expect(report.refused[1]).toContain("extraField");
+    expect(report.refused[1]).toBe("Apple iPhone 15 Pro: Unrecognized key.");
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
   });
 
@@ -1085,7 +1085,8 @@ describe("Round 7 fixes", () => {
     for (const [where, item, table] of files) {
       await db.query("truncate looks, look_twins cascade");
       const report = await addItems(db, [item], TODAY);
-      expect(report.refused.join("\n"), where).toContain(key);
+      expect(report.refused.join("\n"), where).toContain("Unrecognized key");
+      expect(report.refused.join("\n"), where).not.toContain(key);
       expect(await db.query(`select count(*)::int as n from ${table}`), where).toEqual([{ n: 0 }]);
     }
   });
@@ -1319,7 +1320,7 @@ describe("one wrong part refuses the whole item", () => {
   it("saves nothing when a twin has a wrong entry in the same file, also with a link or when the twin is saved", async () => {
     const twin = { maker: "Google", model: "Pixel 9" };
     const other = goodItem({ ...twin, pictures: [goodPicture(1)] });
-    const refused = [NOTHING, 'Google Pixel 9: Unrecognized key: "extra".'];
+    const refused = [NOTHING, 'Google Pixel 9: Unrecognized key.'];
     expect((await addItems(db, [goodItem({ twins: [{ ...twin, sourceUrl: "https://example.com/p9" }] }), { ...other, extra: 1 }], TODAY)).refused).toEqual(refused);
     await addItems(db, [other], TODAY);
     expect((await addItems(db, [goodItem({ twins: [twin] }), { ...other, extra: 1 }], TODAY)).refused).toEqual(refused);
@@ -1330,7 +1331,7 @@ describe("one wrong part refuses the whole item", () => {
     const [a, b] = [goodItem({ twins: [twin] }), goodItem({ ...twin, pictures: [goodPicture(1)] })];
     for (const file of [[a, b, { ...b, extra: 1 }], [a, { ...b, extra: 1 }, b], [{ ...b, extra: 1 }, a, b]]) {
       const report = await addItems(db, file, TODAY);
-      expect(report.refused).toContain('Google Pixel 9: Unrecognized key: "extra".');
+      expect(report.refused).toContain('Google Pixel 9: Unrecognized key.');
       expect(report.refused.some((line) => line.startsWith("Apple"))).toBe(false);
     }
   });
@@ -1355,7 +1356,7 @@ describe("one wrong part refuses the whole item", () => {
   it("lists what stands twice also in an item with an unknown field", async () => {
     const version = { details: { storage: "256 GB" }, prices: [goodPrice()] };
     const { refused } = await addItems(db, [{ ...goodItem({ versions: [version, version], twins: [{ maker: "apple", model: "iphone 15 pro" }] }), extra: 1 }], TODAY);
-    expect(refused).toContain('Apple iPhone 15 Pro: Unrecognized key: "extra".');
+    expect(refused).toContain('Apple iPhone 15 Pro: Unrecognized key.');
     expect(refused).toContain("Apple iPhone 15 Pro, 256 GB: Appears twice in this item.");
     expect(refused.some((line) => line.endsWith("An item cannot be its own twin."))).toBe(true);
   });
@@ -1580,12 +1581,10 @@ describe("Round 10 fixes", () => {
       TODAY,
     );
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
-    expect(report.refused.some((r) => r.includes("extraTop"))).toBe(true);
+    // The item, the version, its details and the twin each have one.
+    expect(report.refused.filter((r) => r.includes("Unrecognized key"))).toHaveLength(4);
     expect(report.refused.some((r) => r.includes("width"))).toBe(true);
     expect(report.refused.some((r) => r.includes("currency"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("extraVersion"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("nonsense"))).toBe(true);
-    expect(report.refused.some((r) => r.includes("extraTwin"))).toBe(true);
     expect(report.refused.some((r) => r.includes("maker"))).toBe(true);
     expect(report.refused.filter((r) => r.startsWith("Item 3:"))).toHaveLength(1);
   });
@@ -1694,7 +1693,7 @@ describe("round 12", () => {
     await addItems(db, [similar, wrongCat], TODAY);
 
     const faults: [string, Record<string, unknown>, RegExp][] = [
-      ["unknown field", { extraField: true }, /Unrecognized key.*extraField/],
+      ["unknown field", { extraField: true }, /Unrecognized key/],
       ["wrong picture", { pictures: [goodPicture(0, { width: 0 })] }, /picture 00000000: width/],
       ["duplicate version", { versions: [{ details: { storage: "256 GB" }, prices: [] }, { details: { storage: "256GB" }, prices: [] }] }, /256 GB: Appears twice/],
       ["missing twin link", { twins: [{ maker: "Nokia", model: "3310" }] }, /Nokia 3310: An outside twin needs a source link/],
@@ -1799,7 +1798,7 @@ describe("round 13", () => {
       pictures: [goodPicture(1)],
     });
     const r3 = await addItems(db, [addDupExtra], TODAY);
-    expect(r3.refused.join("\n")).toMatch(/Unrecognized key.*extra/);
+    expect(r3.refused.join("\n")).toMatch(/Unrecognized key/);
     expect(r3.refused.join("\n")).toMatch(/Appears twice in this item/);
 
     // check: wrong link -> reports sourceUrl error, NOT "The link of ... is missing" and NOT "Twins in file do not match"
@@ -1959,7 +1958,7 @@ describe("round 14", () => {
 
   it("4. sees what stands twice, whatever else is wrong with it", async () => {
     const twice = await linesOf({ pictures: [goodPicture(0), { ...goodPicture(0), extra: 1 }] });
-    expect(twice).toContain('Unrecognized key: "extra"');
+    expect(twice).toContain("Unrecognized key");
     expect(twice).toContain("picture 00000000: Appears twice in this item.");
     expect(await linesOf({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice(), goodPrice({ currency: "EUR" })] }] })).toContain("used price: Appears twice in this item.");
     const both = await checkItems(db, [goodItem({ pictures: [goodPicture(0, { width: 0 })], wrongPictures: [goodPicture(0).sha256] })], TODAY);
@@ -2279,7 +2278,7 @@ describe("round 16", () => {
 
   it("gives a report with everything it knows when there is no database at all", async () => {
     const none: OnWhole = { whole: async () => { throw new Error("cannot reach postgres://u:secret@h/db now"); } };
-    expect((await addItems(none, [iphone({ extra: 1 })], TODAY)).refused).toEqual([NOTHING, "File: cannot reach (database address) now.", 'Apple iPhone 15 Pro: Unrecognized key: "extra".']);
+    expect((await addItems(none, [iphone({ extra: 1 })], TODAY)).refused).toEqual([NOTHING, "File: cannot reach (database address) now.", 'Apple iPhone 15 Pro: Unrecognized key.']);
   });
 
   it("refuses a file that is no list, and takes an empty one", async () => {
@@ -2484,7 +2483,7 @@ describe("random files", () => {
   const freeText = ({ category }: Item) => ({ laptop: "chip", car: "trim", other: "edition" } as Record<string, string>)[category];
   const copy = <T>(value: T): T => structuredClone(value);
   const HTTPS = "must be an https link to a website";
-  const EXTRA = /Unrecognized key: "extra"/;
+  const EXTRA = /Unrecognized key/;
 
   const faults: Fault[] = [
     itemField("extra", 1, ["extra"], EXTRA),
@@ -2512,7 +2511,7 @@ describe("random files", () => {
 
     { name: "no version", touches: () => ["v2.none"], put: (item, _, made) => { const place = (item.versions as unknown[]).push(5); made.lines.push({ part: () => `, version ${place} of the file`, reason: /Invalid input: expected object, received number/ }); } },
     { name: "version field", touches: (at) => [`v${at}.extra`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { (item.versions[at] as Obj).extra = 1; made.lines.push({ part: () => `, version ${at + 1} of the file`, reason: EXTRA }); } },
-    { name: "details", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { item.versions[at]!.details = { nonsense: "x" }; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /Unrecognized key: "nonsense"/ }); } },
+    { name: "details", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { item.versions[at]!.details = { nonsense: "x" }; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /Unrecognized key/ }); } },
     { name: "details value", touches: (at) => [`v${at}.details`, "category"], fits: (item, at) => !!item.versions[at]?.details.storage, put: (item, at, made) => { item.versions[at]!.details.storage = "big"; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /storage must be a capacity with units/ }); } },
     { name: "no details", touches: (at) => [`v${at}.details`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { delete (item.versions[at] as Obj).details; made.badDetails.add(at); made.lines.push({ part: versionOf(made, at), reason: /details must be an object/ }); } },
     { name: "no prices", touches: (at) => [`v${at}.p0`, `v${at}.p1`], fits: (item, at) => at < item.versions.length, put: (item, at, made) => { (item.versions[at] as Obj).prices = 5; made.lines.push({ part: () => `, version ${at + 1} of the file`, reason: /prices Invalid input: expected array, received number/ }); } },
@@ -2880,15 +2879,15 @@ describe("nothing private is saved or shown (S5.5)", () => {
   it("keeps a refused name out of the report, and an unknown field that is no plain word", async () => {
     for (const work of [addItems, checkItems]) {
       const items = [goodItem({ maker: "bad@example.invalid" }), goodItem({ model: "Password demo-only" }), goodItem({ maker: address, model: 5 }),
-        goodItem({ "bad@example.invalid": 1, [address]: 2 }), goodItem({ twins: [{ maker: "bad@example.invalid", model: "Password demo-only" }], different: [address, 5], wrongPictures: [address] })];
+        goodItem({ "bad@example.invalid": 1, [address]: 2 }), goodItem({ ["AKIA" + "X".repeat(16)]: 1 }), goodItem({ pictures: [goodPicture(0, { demo: 1 })] }), goodItem({ versions: [{ details: { demo: "x" }, prices: [goodPrice({ demo: 1 })], demo: 1 }] }), goodItem({ twins: [{ maker: "bad@example.invalid", model: "Password demo-only" }], different: [address, 5], wrongPictures: [address] })];
       const report = await work(db, items, TODAY);
       expect(report.refused.length).toBeGreaterThan(5);
-      expect(formatReport(report)).not.toMatch(/example\.invalid|demo|made-up|postgres/i);
+      expect(formatReport(report)).not.toMatch(/example\.invalid|demo|made-up|postgres|akia/i);
     }
   });
 
   it("refuses a password or a key in every name, however its words are joined, and does not repeat it", async () => {
-    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up"];
+    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up"];
     const places: ((secret: string) => Record<string, unknown>)[] = [
       (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
       (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
@@ -2899,6 +2898,16 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect(report.refused.length, `${i}: ${secret}`).toBeGreaterThan(0);
       expect(formatReport(report), `${i}: ${secret}`).not.toMatch(/made-up/);
     }
+    // A credit may have a ":" only after a word for what a credit is.
+    for (const line of ["Wi-Fi key: made-up", "Authorization: Bearer made-up", "PIN: made-up", "Login: made-up", "Photo: Demo, door: made-up", "door=made-up", "door： made-up"]) {
+      const report = await addItems(db, [goodItem({ pictures: [goodPicture(0, { credit: line })] })], TODAY);
+      expect(report.refused.length, line).toBeGreaterThan(0);
+      expect(formatReport(report), line).not.toMatch(/made-up/);
+    }
+    for (const line of ["Photo: Demo Studio", "Image credit: Demo, CC BY-SA 4.0, Wikimedia Commons", "Photo by: Demo", "Source: Demo Shop", "© Demo Inc."]) {
+      expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: line })] })], TODAY)).refused.filter((text) => text.includes("credit")), line).toEqual([]);
+    }
+    await db.query("truncate looks, look_twins cascade");
     // Half of it in the maker and half in the model.
     expect((await addItems(db, [goodItem({ maker: "Api", model: "Key 1" })], TODAY)).refused.length).toBeGreaterThan(0);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
