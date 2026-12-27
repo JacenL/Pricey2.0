@@ -45,11 +45,16 @@ const toAsciiDigit = (d: string) => { const c = d.codePointAt(0)!; const base = 
 const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiDigit).replace(/(?<![a-z])(?:oh|zero|one|two|three|four(?:teen)?|five|six(?:teen|ty)?|seven(?:teen|ty)?|eight(?:een|y)?|nine(?:teen|ty)?|ten|eleven|twelve|thirteen|fifteen|twenty|thirty|forty|fifty)(?![a-z])/gi, (w) => digitWordMap[w.toLowerCase()]!);
 /** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
-const strongLabel = "(?<![a-z])(?:pins?|puk|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
+const strongLabel = "(?<![a-z])(?:pins?|puk|(?<!(?<!\\d[ .-]?)\\d\\d[ -])key|code|pass|login|account|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
 const shortNumber = "(?<![a-z\\d])\\d[\\d ./-]*\\d(?![a-z\\d])";
-const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{5,}(?![a-z\\d])";
+const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{3,}(?![a-z\\d])";
+/** Letters and digits that change places more than once ("X7m9k4"). A model code does so once or twice ("K380s"). */
+const codeWord = "(?<![a-z\\d])(?:(?:[a-z]+\\d+){2,}[a-z]*|(?:\\d+[a-z]+){2,}\\d*)(?![a-z\\d])";
 const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
-const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${codeNumber}|${codeNumber}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
+/** Four digits or more, also in groups ("47 11", "4-7-1-1"). */
+const groupedNumber = "(?<![a-z\\d])\\d(?:[ ./-]?\\d){3,}(?![a-z\\d])";
+const anyCode = `(?:${codeNumber}|${codeWord}|${groupedNumber})`;
+const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${anyCode}|${anyCode}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}[ .-]{1,3}){2,}(?:\p{L}(?!\p{L}))?/gu, (initials) => `${initials.replace(/[ .-]+/g, "")} `); // "P.I.N.", "P I N"
   const numAll = asDigits(all);

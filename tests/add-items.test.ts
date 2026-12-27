@@ -2987,6 +2987,14 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  it.each(["PIN", "ATM PIN", "Key", "Code", "Token", "Login", "Pass", "Password", "Secret", "Account"])("refuses the label %s next to a short code of letters and digits", (name) => {
+    for (const value of ["B7Q4", "X7m9k4", "4b7q", "a1b2c3", "47 11", "4-7-1-1", "four seven one one", "hunter2"]) for (const text of [`${name} ${value}`, `${name}: ${value}`, `${name}-${value}`, `${value} ${name}`]) {
+      expect(problemWith("Demo", text), text).toBeTruthy();
+      expect(credit(200).safeParse(`Photo: ${text}`).success, text).toBe(false);
+      expect(sourceLink.safeParse(`https://example.com/p/${text.replace(/[ :]+/g, "-")}`).success, text).toBe(false);
+    }
+  });
+
   it("refuses spelled-out labels, card details, and a PIN over several parts of a link", () => {
     for (const text of ["ATM P. I. N. 4711", "P I N 4711", "P A S S W O R D Made-Up", "Card expiry 12/28", "Card security number 123", "CVV 123", "Expires 12/28", "Sort code 12-34-56"]) {
       expect(problemWith("Demo", text), text).toBeTruthy();
