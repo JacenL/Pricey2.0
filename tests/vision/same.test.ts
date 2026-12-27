@@ -1364,6 +1364,46 @@ describe("a row of the same things that is out of sight for a moment", () => {
   });
 });
 
+describe("two of a kind that change places in one step", () => {
+  it("keep their numbers whatever others beside them do (S2.2)", async () => {
+    await always(40, async (random) => {
+      const names = random.shuffled(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
+      const size = random.between(0.07, 0.1);
+      const before = random.whole(2, 4);
+      const exact = random.chance(0.5);
+      // Two that come together by half their distance in each picture, so in one step each stands where the other was.
+      const centre = random.between(0.4, 0.6);
+      const at = (side: number, look: number) => centre + side * size * (before - 0.5 - look);
+      // Others below them stand still, move on, or stop just then. They start once it is known how the two move: when most
+      // things move the same way in the first step, the camera may have moved as well.
+      const others = Array.from({ length: random.whole(0, 3) }, (_, i) => {
+        const [speed, stop] = [random.one([0, 0.5, 1, -1]) * size, random.one([before - 2, before - 1, before, 99])];
+        return { name: random.chance(0.3) ? names[0]! : names[1 + i]!, speed, x: (look: number) => 0.2 + i * 0.3 + speed * Math.max(0, Math.min(look, stop) - 1) };
+      });
+      // For the same reason the others do not all move the same way.
+      if (others.length > 1 && others[0]!.speed !== 0 && others.every(({ speed }) => speed === others[0]!.speed)) return undefined;
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      let first: number[] = [];
+      for (let look = 0; look < before + 2; look++) {
+        const shake = () => (exact ? 0 : random.between(-0.01, 0.01) * size);
+        const pair = [-1, 1].map((side) => at(side, look) + shake());
+        const rest = others.map((other) => ({ name: other.name, x: other.x(look) + shake() }));
+        if (rest.some(({ x }) => x < size / 2 || x > 1 - size / 2)) return undefined;
+        const sure = () => (exact ? 0.9 : random.between(0.85, 0.95));
+        scene.whole = random.shuffled([...pair.map((x) => row(names[0]!, boxAt(x, 0.3, size), sure())), ...rest.map(({ name, x }) => row(name, boxAt(x, 0.7, size), sure()))]);
+        const outlines = await eyes.look(square);
+        const ids = pair.map((x) => outlines.filter(({ box }) => middle(box).y < 0.5).sort((a, b) => Math.abs(middle(a.box).x - x) - Math.abs(middle(b.box).x - x))[0]?.id ?? 0);
+        story.push(`${pair.map((x) => x.toFixed(3)).join(", ")} and ${rest.map(({ name, x }) => `${name} ${x.toFixed(3)}`).join(", ")} gives ${ids.join(", ")}`);
+        if (!first.length) first = ids;
+        if (ids.some((id, i) => id !== first[i])) return `${names[0]} ${size.toFixed(3)} wide: ${story.join("; ")}`;
+      }
+      return "";
+    });
+  });
+});
+
 describe("a thing that is only seen faintly", () => {
   it("is known as another one, so it never gets the number of one like it that is missing (S2.2)", async () => {
     await always(37, async (random) => {
