@@ -608,3 +608,41 @@ describe("no unique shift for a partially visible row", () => {
     }
   });
 });
+
+describe("a phone changing direction over a stationary row (S2.2)", () => {
+  function watches(width: number) {
+    const { follow, idOf } = startFollowing();
+    return (xs: number[], expected: number[], ys: number[] = []) => {
+      const frame = xs.map((x, i) => seen("Watch", boxAt(x, ys[i] ?? 0.5, width)));
+      const outlines = follow(frame);
+      expect(frame.map(({ box }) => outlines.find(o => Math.abs(o.box.x - box.x) < 0.005)?.id)).toEqual(expected);
+      expect(frame.map(one => idOf(one, frame))).toEqual(expected);
+    };
+  }
+
+  it("moves both missing positions with the only watch seen after a shaky pause", () => {
+    const look = watches(0.071);
+    const all = [1, 2, 3];
+    look([0.1328, 0.2588, 0.3818], all, [0.5014, 0.4857, 0.4990]);
+    look([0.1765, 0.3002, 0.4260], all, [0.5015, 0.4850, 0.4999]);
+    look([0.2152, 0.3402, 0.4640], all, [0.4984, 0.4840, 0.4982]);
+    look([0.2156, 0.3376, 0.4645], all, [0.5018, 0.4903, 0.5042]);
+    look([0.2481], [1], [0.5004]);
+    look([0.2822], [1], [0.5004]);
+    look([0.3250], [1], [0.4990]);
+    look([0.3600, 0.4846, 0.6063], all, [0.4956, 0.4853, 0.4978]);
+  });
+
+  it("remembers the turn when the middle watches return and an end leaves", () => {
+    const look = watches(0.089);
+    const all = [1, 2, 3, 4];
+    look([0.0997, 0.2191, 0.3390, 0.4596], all);
+    look([0.1291, 0.2485, 0.3665, 0.4866], all);
+    look([0.1546, 0.2763, 0.3940, 0.5166], all);
+    look([0.1286, 0.4890], [1, 4]);
+    look([0.0999, 0.4619], [1, 4]);
+    look([0.0739, 0.4311], [1, 4]);
+    look([0.0459, 0.1649, 0.2869, 0.4046], all);
+    look([0.1389, 0.2557, 0.3758], [2, 3, 4]);
+  });
+});

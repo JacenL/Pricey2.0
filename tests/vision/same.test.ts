@@ -1782,3 +1782,73 @@ describe("whole journeys with pauses and restarts (S2.2)", () => {
     console.log(`Round 2c journeys: ${resets}/${SCENES} stories with new ids, ${changes} new ids`);
   });
 });
+
+// Keep the seed and draw order of normal.mjs so a single failure can be replayed.
+function phoneStory(seed: number, noise: number | "3%") {
+  const { whole, between, chance } = randomFrom(Math.imul(seed, 2654435761));
+  const n = whole(3, 5), w = between(0.07, 0.09), h = between(0.07, 0.09);
+  const gap = between(0.12, 0.18), off = chance(0.3) ? between(-0.02, 0.02) : 0;
+  const speed = between(0.015, 0.045) * (chance(0.5) ? -1 : 1);
+  const motion = ["steady", "pause", "turn", "shake"][seed % 4];
+  const at = whole(3, 6), duration = whole(1, 3), missAt = whole(2, 8), misses = whole(1, GAP);
+  const labels = Array.from({ length: n }, (_, i) => i);
+  const missing = labels.slice().sort(() => between(-0.5, 0.5)).slice(0, whole(1, 2));
+  const error = (side: number) => {
+    const bound = noise === "3%" ? 0.03 * side : noise;
+    return between(-bound, bound);
+  };
+  const { follow } = startFollowing();
+  const owner = new Map<number, number>(), last = new Map<number, number>();
+  let pan = speed > 0 ? 0.1 : 0.9 - gap * (n - 1);
+  let changes = 0;
+  for (let t = 0; t < 12; t++) {
+    const stopped = (motion === "pause" || motion === "shake") && t >= at && t < at + duration;
+    if (t && !stopped) pan += motion === "turn" && t >= at ? -speed : speed;
+    const shake = () => motion === "shake" ? between(-0.004, 0.004) : 0;
+    const sx = shake(), sy = shake();
+    const visible = [];
+    for (const i of labels) {
+      if (t >= missAt && t < missAt + misses && missing.includes(i)) continue;
+      const x = pan + i * gap + sx + error(w), y = 0.5 + (i % 2) * off + sy + error(h);
+      if (x > w / 2 && x < 1 - w / 2) visible.push({ i, x, y });
+    }
+    const outlines = follow(visible.map(p => seen("Watch", boxAt(p.x, p.y, w, h))));
+    for (const { i, x, y } of visible) {
+      let id, nearest = 0.03;
+      for (const outline of outlines) {
+        const centre = middle(outline.box);
+        const d = Math.hypot(centre.x - x, centre.y - y);
+        if (d < nearest) { nearest = d; id = outline.id; }
+      }
+      if (!id || (owner.has(id) && owner.get(id) !== i)) {
+        return { changes, fault: `seed ${seed} ${motion} noise ${noise} frame ${t}: watch ${i} at ${x} got ${id}, first owner ${id && owner.get(id)}` };
+      }
+      if (last.has(i) && last.get(i) !== id) changes++;
+      owner.set(id, i);
+      last.set(i, id);
+    }
+  }
+  return { changes, fault: "" };
+}
+
+describe("stationary watches seen by a moving phone (S2.2)", () => {
+  const errors = [0, 0.002, 0.0008, 0.0025, "3%"] as const;
+  const batch = SCENES / 2;
+  for (const start of [1, batch + 1]) {
+    it(`keeps ids through pans, pauses, turns and shake (stories ${start}–${start + batch - 1})`, () => {
+      const offset = Number(process.env.VISION_SEED_OFFSET ?? 0);
+      const faults = [];
+      let resets = 0, changes = 0;
+      for (let i = start; i < start + batch; i++) {
+        const seed = offset + i;
+        const story = phoneStory(seed, errors[seed % errors.length]!);
+        if (story.fault) faults.push(story.fault);
+        if (story.changes) resets++;
+        changes += story.changes;
+      }
+      console.log(`Moving phone: ${faults.length} faults, ${resets}/${batch} stories with new ids, ${changes} new ids`);
+      expect(faults).toEqual([]);
+      expect(resets).toBeLessThan(batch / 100);
+    });
+  }
+});

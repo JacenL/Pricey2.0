@@ -8,6 +8,9 @@ export const GAP = 3;
 const FOLLOWED = 64;
 /** Uncertainty of one observed centre, as a fraction of the box on each axis. */
 const ERROR = 0.03;
+/** Allow for centre rounding on small boxes when testing a common pan.
+ * One displacement has two endpoints. Two displacements have four. */
+const PAN_ERROR = ERROR * 1.25;
 /** Common camera shake per picture for a rigid pan (as in rule 30). */
 const SHAKE = 0.07;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -32,6 +35,8 @@ type Layout = {
   /** Last shift for a pan whose speed was already varying before the gap. */
   step?: Point;
   rigid: boolean;
+  /** Below half the separation a shared pan can reverse without crossing a neighbour. */
+  radius?: number;
 };
 
 /** A pan only supplies a precise common step while the observations
@@ -202,6 +207,7 @@ export function startFollowing() {
     const matched = matchAll(things, next);
     // Something of another kind stood in front of a thing and had its number. When they part, the thing gets it back.
     for (const [thing, track] of [...matched]) {
+      if (!track.was) continue;
       const candidates = things.filter(one => !matched.get(one)?.id && !samePlace(one, thing) && isBack(track, one, things));
       if (candidates.length !== 1) continue;
       const back = candidates[0]!;
@@ -245,21 +251,24 @@ export function startFollowing() {
    * missing. A cycle can exchange owners without changing who is missing. */
   function possible(edges: number[][], count: number) {
     const owner = assign(edges, count);
-    const size = owner.filter(i => i >= 0).length;
+    let size = 0;
+    for (const i of owner) if (i >= 0) size++;
     const options = Array.from(owner, i => new Set([i]));
-    if (size !== count) return { size, options };
-    const reach = edges.map(places => new Set(places.map(j => owner[j]!)));
-    for (const [k, dest] of reach.entries()) {
-      for (const set of reach) if (set.has(k)) for (const i of dest) set.add(i);
+    if (size !== count || edges.reduce((sum, row) => sum + row.length, 0) === count) return { size, options };
+    // Walk only actual alternatives. All unmatched tracks share pass -1.
+    const used = new Uint8Array(edges.length);
+    for (const i of owner) used[i] = 1;
+    const reached = new Int32Array(edges.length).fill(-2);
+    function visit(i: number, pass: number) {
+      if (reached[i] === pass || reached[i] === -1) return;
+      reached[i] = pass;
+      for (const j of edges[i]!) {
+        if (pass === -1 || owner[j] === pass) options[j]!.add(i);
+        visit(owner[j]!, pass);
+      }
     }
-    const free = new Set<number>();
-    for (const [i, path] of reach.entries()) if (!owner.includes(i)) {
-      free.add(i);
-      for (const k of path) free.add(k);
-    }
-    edges.forEach((places, i) => {
-      for (const j of places) if (free.has(i) || reach[owner[j]!]!.has(i)) options[j]!.add(i);
-    });
+    for (let i = 0; i < edges.length; i++) if (!used[i]) visit(i, -1);
+    for (const i of owner) visit(i, i);
     return { size, options };
   }
 
@@ -312,6 +321,7 @@ export function startFollowing() {
   function solve(things: Seen[]) {
     const old = tracks.filter(({ fresh }) => !fresh);
     const matched = new Map<Seen, Track>();
+    if (things.length > 0 && things.length <= old.length && panTogether(old, things, matched)) return matched;
     // Connected components of tracks and their possible observations.
     const links = old.map(track => things.filter(one => alike(track.kind, one.kind) &&
       (fitPair(track, one) || track.layouts?.some(layout => layout.slots.some(slot =>
@@ -356,6 +366,80 @@ export function startFollowing() {
     return matched;
   }
 
+  /** Through a pause the direction of a tiny measured step is almost
+   * arbitrary. Check the whole view before splitting it into paths, or a
+   * missing member can be left behind when its neighbours start up again. */
+  function panTogether(group: Track[], here: Seen[], matched: Map<Seen, Track>) {
+    const first = group[0]!;
+    if (group.length < 2 || !here.every(one => alike(first.kind, one.kind)) ||
+        !group.every(t => t.inWhole && t.layouts === first.layouts && ageOf(t) === 1 && alike(first.kind, t.kind))) return false;
+    // A shared layout already relates all the tracks. Rebuilding pairwise
+    // links would check every slot again for each unrelated pair of boxes.
+    if (first.layouts) return resolveLayouts(group, here, first.layouts, matched);
+    const complete = group.length === here.length;
+    const still = group.every(t => t.step && !t.cruise && close(t.step, NONE, t.last, 2 * ERROR));
+    if (complete || still) {
+      // A complete view determines the shift from its centroid. Take this
+      // shortcut only for a bijection with no competing predicted paths.
+      if (!group.every(t => close(t.step ?? NONE, first.step ?? NONE, t.last, 2 * ERROR))) return false;
+      const shift = complete ? displacement(group, here) : NONE;
+      const owners = new Set<Track>();
+      for (const one of here) {
+        const at = middle(one.box);
+        let owner: Track | undefined;
+        for (const t of group) {
+          const box = t.last;
+          if (Math.abs(box.x + shift.x + box.w / 2 - at.x) > 2 * ERROR * box.w ||
+              Math.abs(box.y + shift.y + box.h / 2 - at.y) > 2 * ERROR * box.h) continue;
+          if (owner || owners.has(t) || !fitPair(t, one)) return false;
+          owner = t;
+        }
+        if (!owner) return false;
+        owners.add(owner);
+      }
+      let j = 0;
+      for (const t of owners) matched.set(here[j++]!, t);
+      return true;
+    }
+    if (!first.step || !group.some(t => t.cruise) ||
+        !group.every(t => t.step && close(t.step, first.step!, t.last, 4 * PAN_ERROR))) return false;
+    let radius = Infinity;
+    for (let i = 1; i < group.length; i++) {
+      const a = middle(group[i]!.last);
+      for (let j = 0; j < i; j++) {
+        const b = middle(group[j]!.last);
+        radius = Math.min(radius, Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 2);
+      }
+    }
+    const speed = (p: Point) => Math.max(Math.abs(p.x), Math.abs(p.y));
+    const separated = group.every(t => {
+      const size = Math.max(t.last.w, t.last.h);
+      return radius > (0.5 + 4 * ERROR) * size && speed(t.cruise ?? t.step!) + 2 * ERROR * size < radius;
+    });
+    const rigid = group.every(t => close(t.step!, first.step!, t.last, 1e-9));
+    // A tightly packed row needs its measured direction. Let the usual
+    // path checks handle exact projections and different cruising speeds.
+    if (!separated && (rigid || !first.cruise ||
+        !group.every(t => t.cruise && close(t.cruise, first.cruise!, t.last, 2 * ERROR)))) return false;
+    // A rigid row can shake across the midpoint. Keep its measured
+    // continuation when every detection still follows that prediction.
+    if (rigid && speed(first.step) + 4 * SHAKE * Math.max(first.last.w, first.last.h) >= radius &&
+        here.every(one => group.some(t => close(middle(moved(t.last, t.step!)), middle(one.box), t.last, 4 * SHAKE)))) return false;
+    const slots = group.map(track => ({ box: track.last, track, missed: track.missed }));
+    const cruise = meanCruise(group);
+    return resolveLayouts(group, here, [{ slots, cruise, rigid: false, radius: separated ? radius : undefined }], matched);
+  }
+
+  function meanCruise(group: Track[]) {
+    const cruise = { x: 0, y: 0 };
+    for (const t of group) {
+      const step = t.cruise ?? t.step!;
+      cruise.x += step.x / group.length;
+      cruise.y += step.y / group.length;
+    }
+    return cruise;
+  }
+
   /** A common displacement lies within two centre errors of every measured
    * displacement. Enumerate every possible owner of a reference detection.
    * Intersect both axes so a noisy reference never decides the answer. */
@@ -363,13 +447,27 @@ export function startFollowing() {
     const results = [];
     const dots = here.map(one => middle(one.box));
     const from = boxes.map(middle);
+    // Even the outermost detections must land inside the translated
+    // bounds of the old centres. This rejects whole rows of a grid at once.
+    const padX = error * Math.max(...boxes.map(b => b.w));
+    const padY = error * Math.max(...boxes.map(b => b.h));
+    const minX = Math.max(...dots.map(p => p.x)) - Math.max(...from.map(p => p.x)) - padX;
+    const maxX = Math.min(...dots.map(p => p.x)) - Math.min(...from.map(p => p.x)) + padX;
+    const minY = Math.max(...dots.map(p => p.y)) - Math.max(...from.map(p => p.y)) - padY;
+    const maxY = Math.min(...dots.map(p => p.y)) - Math.min(...from.map(p => p.y)) + padY;
     for (const [i, ref] of from.entries()) {
-      if (!allowed(i, 0)) continue;
       const dx = dots[0]!.x - ref.x, dy = dots[0]!.y - ref.y;
-      const edges = boxes.map((box, k) => dots.flatMap((p, j) =>
-        (k === i) === (j === 0) && allowed(k, j) &&
-        Math.abs(p.x - from[k]!.x - dx) <= error * (box.w + boxes[i]!.w) &&
-        Math.abs(p.y - from[k]!.y - dy) <= error * (box.h + boxes[i]!.h) ? [j] : []));
+      if (dx + padX < minX || dx - padX > maxX || dy + padY < minY || dy - padY > maxY || !allowed(i, 0)) continue;
+      const edges = boxes.map((box, k) => {
+        if (k === i) return [0];
+        const row: number[] = [];
+        for (let j = 1; j < dots.length; j++) {
+          const p = dots[j]!;
+          if (Math.abs(p.x - from[k]!.x - dx) <= error * (box.w + boxes[i]!.w) &&
+              Math.abs(p.y - from[k]!.y - dy) <= error * (box.h + boxes[i]!.h) && allowed(k, j)) row.push(j);
+        }
+        return row;
+      });
       const reading = possible(edges, here.length);
       if (reading.size !== here.length) continue;
       // Each pair constrains the shift to a rectangle. If several
@@ -451,6 +549,22 @@ export function startFollowing() {
       // prior measured step as well when the row has changed speed.
       const variation = together ? Math.max(...group.map(t => t.previousStep && t.step
         ? distance(t.step, t.previousStep) / t.last.w : Infinity)) : 0;
+      const rigid = group.every(t => t.rigid !== false && t.step && close(t.step, first.step ?? NONE, t.last, 1e-9)
+        && (!t.cruise || parallel(t.step, t.cruise)) && (!t.inferred || t.rigid));
+      // A pause may already have happened in a complete picture. Average
+      // only velocities that agree within the two measured differences.
+      const paces = group.flatMap(t => t.cruise ?? []);
+      const cruise = paces.length === group.length &&
+        paces.every(a => paces.every(b => close(a, b, first.last, 4 * ERROR)))
+        ? meanCruise(group) : undefined;
+      const paused = group.every(t => t.step && close(t.step, NONE, t.last, 1e-9));
+      // A common measured pan with one omission still has the shared
+      // reference above. Otherwise compare whole translations immediately.
+      if (cruise && together && group.every(t => t.step && ageOf(t) === longest) &&
+          (paused || longest > 1 || !rigid || group.length - here.length > 1)) {
+        const slots = group.map(track => ({ box: track.last, track, missed: track.missed - longest + 1 }));
+        if (resolveLayouts(group, here, [{ slots, cruise, rigid, step: variation > 1e-9 ? NONE : undefined }], matched)) return;
+      }
       const drift = row ? Math.max(...here.map(one =>
         Math.min(...group.map(t => distance(middle(t.last), middle(one.box)) / t.last.w)))) : 0;
       // If the apparent stop itself drifts farther than the measured
@@ -480,27 +594,10 @@ export function startFollowing() {
       // A rigid camera pan moves every centre by the same amount. In
       // addition to localisation error, shared shake of +/-7% per frame
       // (rule 30) can change consecutive differences by four times that.
-      const rigid = group.every(t => t.rigid !== false && t.step && close(t.step, first.step ?? NONE, t.last, 1e-9)
-        && (!t.cruise || parallel(t.step, t.cruise)) && (!t.inferred || t.rigid));
       if (rigid && row && variation > 1e-9 && longest === 1 && drift > 2 * ERROR) {
         const pan = group.map(t => here.flatMap((one, j) =>
           close(middle(moved(t.last, t.step!)), middle(one.box), t.last, 4 * SHAKE) ? [j] : []));
         readings.push(possible(pan, here.length));
-      }
-      // A pause may already have happened in a complete picture. Average
-      // only velocities that agree within the two measured differences.
-      const paces = group.flatMap(t => t.cruise ?? []);
-      const cruise = paces.length === group.length &&
-        paces.every(a => paces.every(b => close(a, b, first.last, 4 * ERROR)))
-        ? { x: paces.reduce((sum, p) => sum + p.x, 0) / paces.length,
-            y: paces.reduce((sum, p) => sum + p.y, 0) / paces.length } : undefined;
-      const paused = group.every(t => t.step && close(t.step, NONE, t.last, 1e-9));
-      // A common measured pan with one omission still has the shared
-      // reference above. Otherwise compare whole translations immediately.
-      if (cruise && together && group.every(t => t.step && ageOf(t) === longest) &&
-          (paused || longest > 1 || !rigid || group.length - here.length > 1)) {
-        const slots = group.map(track => ({ box: track.last, track, missed: track.missed - longest + 1 }));
-        if (resolveLayouts(group, here, [{ slots, cruise, rigid, step: variation > 1e-9 ? NONE : undefined }], matched)) return;
       }
       const unknown = !readings.some(r => r.size === here.length);
       // No prediction accounts for the picture, or the only evidence
@@ -578,7 +675,8 @@ export function startFollowing() {
       // except at a pause where we still need the pre-gap speed.
       if (here.length > slots.length) continue;
       const boxes = slots.map(s => s.box);
-      for (const { options, shift } of translations(boxes, here, () => true)) {
+      const tolerance = layout.radius ? PAN_ERROR : ERROR;
+      for (const { options, shift } of translations(boxes, here, () => true, 2 * tolerance)) {
         const rigid = layout.rigid && alongPan(boxes, here, options, shift, layout.cruise);
         const cruise = rigid && step && !close(step, NONE, slots[0]!.box, 1e-9) ? step : layout.cruise;
         const inferred = slots.filter(s => !s.missed).length !== here.length ||
@@ -586,7 +684,9 @@ export function startFollowing() {
         const error = rigid ? 2 * ERROR : (inferred ? 4 : 2) * ERROR;
         // All shifts between stopping and continuing count equally.
         // With independent errors an uneven jump of one box can fit too.
-        const fits = here.every(({ box }) => {
+        const short = layout.radius !== undefined && Math.max(Math.abs(shift.x), Math.abs(shift.y)) < layout.radius &&
+          here.every(({ box }) => close(shift, NONE, box, 1));
+        const fits = short || here.every(({ box }) => {
           const within = (by: number, pace: number, size: number) => {
             const along = pace < 0 ? -by : by;
             return along >= -error * size &&
@@ -615,7 +715,11 @@ export function startFollowing() {
     // Motion is only for display and the next full row. Each partial
     // reading below keeps its own shift, including the anonymous slots.
     const pace = { x: motion.x / elapsed, y: motion.y / elapsed };
-    const carried = { step: pace, cruise: layouts[0]!.cruise, rigid: viable.length === 1 && viable[0]!.layout.rigid };
+    // Only an agreed shift can establish a new direction. Averaging
+    // competing readings must not turn a pause into a measured reversal.
+    const cruise = viable.length === 1 && layouts[0]!.radius && !close(pace, NONE, here[0]!.box, 4 * ERROR)
+      ? pace : layouts[0]!.cruise;
+    const carried = { step: pace, cruise, rigid: viable.length === 1 && viable[0]!.layout.rigid };
     const visible = new Set<Track>();
     for (const [j, one] of here.entries()) {
       const owners = new Set(viable.flatMap(r => [...r.options[j]!].map(i => {
@@ -652,7 +756,7 @@ export function startFollowing() {
       // Different histories can now imply the very same row.
       if (next.some(l => l.slots.every((s, i) => s.track === slots[i]!.track && s.missed === slots[i]!.missed &&
           close(s.box, slots[i]!.box, s.box, 1e-9)) && (!layout.rigid || !layout.step || (l.step && close(l.step, shift, slots[0]!.box, 1e-9))))) continue;
-      next.push({ ...layout, slots, step: layout.step && shift });
+      next.push({ ...layout, slots, cruise: layout.radius ? cruise : layout.cruise, step: layout.step && shift });
     }
     if (next.length) for (const layout of next) {
       for (const slot of layout.slots) if (slot.track) slot.track.layouts = next;
