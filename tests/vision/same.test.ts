@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
 import { GAP, startFollowing } from "@/vision/follow";
 import { alike, categoryOf, isBig, isNever, isPortable, kinds } from "@/vision/kinds";
-import { ABOUT, around, clip, cover, FAINT, holds, KNOWN, middle, ONE, onPixels, overlap, SEEN, settle, SHOW, WHOLE, type Box, type Point, type Row } from "@/vision/things";
+import { ABOUT, around, clip, cover, decide, FAINT, holds, KNOWN, middle, ONE, onPixels, overlap, SEEN, settle, SHOW, WHOLE, type Box, type Point, type Row } from "@/vision/things";
 import { boxAt, kindOf, row, seen, type KindName } from "./helpers";
 
 /**
@@ -1008,7 +1008,64 @@ describe("a tap where no box is", () => {
   });
 });
 
+describe("a finger just beside something", () => {
+  it("never gets what a finger on it would not get (S2.3, S2.6)", async () => {
+    await always(27, async (random) => {
+      const scene = random.chance(0.5) ? looseScene(random) : (() => {
+        // A person, an animal or a paper in nearly the same place as something else.
+        const { things, picture, look } = realThings(random);
+        const [one] = things;
+        if (!one) return undefined;
+        const { x, y, w, h } = placeOf(one);
+        const near = () => random.between(-0.1, 0.1);
+        const living = row(random.one(neverKinds), clip({ x: x + near() * w, y: y + near() * h, w, h }), random.between(SEEN, 0.98));
+        const whole = random.chance(0.8) ? [...things, living] : things;
+        const at = { x: random.chance(0.5) ? x + w + random.between(0, 0.05) * look.w : x + random.between(0, 1) * w, y: y + random.between(0, 1) * h };
+        if (at.x > 1) return undefined;
+        const part = lookOf({ at, picture });
+        return { whole, closer: random.chance(0.8) ? [...things, living].flatMap((thing) => inLook(thing, part)) : [], at, picture };
+      })();
+      if (!scene) return undefined;
+      const one = await tap(scene);
+      if (!one.box || holds(one.box, scene.at)) return undefined;
+      const { x, y, w, h } = one.box;
+      const on = { x: Math.min(x + w * (1 - 1e-6), Math.max(x + w * 1e-6, scene.at.x)), y: Math.min(y + h * (1 - 1e-6), Math.max(y + h * 1e-6, scene.at.y)) };
+      // Both looks stay as they are, only the finger moves onto the thing.
+      const look = lookOf(scene);
+      const answers = decide(settle(scene.whole, FAINT), on, look, settle(scene.closer, FAINT));
+      if (typeof answers === "string") return `${show(scene)}: ${told(one)}, but on it ${answers}`;
+      return sameBox(answers.box, one.box) ? "" : `${show(scene)}: ${told(one)}, but on it ${told({ result: "", box: answers.box })}`;
+    });
+  });
+});
+
 describe("two of a kind that cross", () => {
+  it("give a finger that is on only one of them that one, however much they overlap (S2.2, S2.3)", async () => {
+    await always(28, async (random) => {
+      const name = thingKind(random);
+      if (isBig(kindOf(name))) return undefined;
+      const size = random.between(0.1, 0.25);
+      const share = random.between(0.02, 0.9);
+      const [left, right] = [boxAt(0.5 - (size * share) / 2, 0.5, size), boxAt(0.5 + (size * share) / 2, 0.5, size)];
+      const [first, second] = [random.between(KNOWN, 0.98), random.between(KNOWN, 0.98)];
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const far = (0.5 - size) / 4;
+      for (const more of [far, (far * 2) / 3, far / 3, 0]) {
+        scene.whole = random.shuffled([row(name, { ...left, x: left.x - more }, first), row(name, { ...right, x: right.x + more }, second)]);
+        await eyes.look(square);
+      }
+      const edge = (right.x - left.x) / 2;
+      for (const [at, box, other] of [[{ x: left.x + edge, y: 0.5 }, left, right], [{ x: right.x + right.w - edge, y: 0.5 }, right, left]] as const) {
+        const look = lookOf({ at, picture: square });
+        scene.closer = scene.whole.flatMap((one) => inLook(one, look));
+        const answer = await eyes.tap(square, at);
+        if ("thing" in answer && overlap(answer.thing.box, other) > overlap(answer.thing.box, box)) return `two of ${name}, ${first.toFixed(2)} and ${second.toFixed(2)} sure, ${size.toFixed(3)} wide and ${(size * share).toFixed(3)} apart: the tap on ${box === left ? "the left" : "the right"} one gives the other`;
+      }
+      return "";
+    });
+  });
+
   it("have two numbers for a finger that is on only one of them (S2.2)", async () => {
     await always(26, async (random) => {
       const name = thingKind(random);

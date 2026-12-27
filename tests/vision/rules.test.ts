@@ -201,8 +201,8 @@ describe("random scene rules", () => {
 
       // Must never return a person/animal/paper kind.
       const matched = [
-        ...wholeSeen.filter((s) => !isNever(s.kind) && overlap(s.box, res.thing.box) > 0.99),
-        ...closerSeen.map((s) => inWhole(s, look)).filter((s) => !isNever(s.kind) && overlap(s.box, res.thing.box) > 0.99),
+        ...wholeSeen.flatMap((s) => [s, ...(s.also ?? [])]).filter((s) => !isNever(s.kind) && overlap(s.box, res.thing.box) > 0.99),
+        ...closerSeen.flatMap((s) => [s, ...(s.also ?? [])]).map((s) => inWhole(s, look)).filter((s) => !isNever(s.kind) && overlap(s.box, res.thing.box) > 0.99),
       ];
       if (!matched.length) {
         failures.push(`R1-kind ${fmtScene(i, whole, closer, at, res.thing)}`);
