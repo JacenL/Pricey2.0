@@ -109,7 +109,7 @@ export function startFollowing() {
   let taps: { thing: Seen; track: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
-  function fitPair(track: Track, seen: Seen, shift: Point = NONE, stopped = false): { score: number; share: number } {
+  function fitPair(track: Track, seen: Seen, shift: Point = NONE, stopped = 0): { score: number; share: number } {
     // Alone, it may have jumped. But where a tap saw something beside it, that is what a look finds there.
     if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
     const same = alike(track.kind, seen.kind);
@@ -123,7 +123,7 @@ export function startFollowing() {
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
     // Another kind may be one odd answer for the same thing, but only in one place with it, as in `samePlace`.
     const least = same ? 0.25 : 0.65;
-    const ahead = compare(moved(track.last, track.pace, stopped ? track.missed : track.missed + 1));
+    const ahead = compare(moved(track.last, track.pace, Math.max(0, track.missed + 1 - stopped)));
     // It may just have started to move, or have slowed down or stopped anywhere on its way while it was missing. But in a
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
     let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
@@ -175,9 +175,10 @@ export function startFollowing() {
     const base = matchWithShift(things, old, NONE);
     let best = { matched: base.matched, value: base.value, dist: 0 };
     if (old.length <= 1) return best.matched;
-    // Everything may also have stopped at once. When a row moves by about one place and one is missed, both fit, and then
+    // Everything may also have stopped at once, in this picture or in one before it in which nothing or not all of it was seen. When a row moves by about one place and one is missed, both fit, and then
     // it moves on: so this must fit clearly better.
-    const still = matchWithShift(things, old, NONE, true);
+    const longest = Math.max(...old.map(({ missed }) => missed));
+    const still = Array.from({ length: longest + 1 }, (_, i) => matchWithShift(things, old, NONE, i + 1)).reduce((a, b) => (b.value > a.value ? b : a));
     if (still.value > best.value + STOPS * still.matched.size) best = { ...still, dist: 0 };
     if (things.length <= 1) return best.matched;
     const seenMoves = new Set<string>();
@@ -225,7 +226,7 @@ export function startFollowing() {
     return matchWithShift(things, among, NONE).matched;
   }
 
-  function matchWithShift(things: Seen[], among: Track[], shift: Point, stopped = false): { matched: Map<Seen, Track>; value: number } {
+  function matchWithShift(things: Seen[], among: Track[], shift: Point, stopped = 0): { matched: Map<Seen, Track>; value: number } {
     const n = among.length;
     const m = things.length;
     const shares = new Float64Array(n * m);
