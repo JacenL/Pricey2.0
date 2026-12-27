@@ -35,6 +35,27 @@ describe("looking and tapping", () => {
     expect(eyes.asked).toEqual(["whole", "whole", "print"]);
   });
 
+  it("looks closer at a seventh thing that got no box, however sure the first look is (S2.3, S2.6)", async () => {
+    const watches = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((x) => row("Watch", boxAt(x, 0.15, 0.1), 0.95));
+    const eyes = eyesOn([...watches, row("Car", boxAt(0.5, 0.7, 0.2), 0.85)], [row("Cat", boxAt(0.5, 0.5, 0.4), 0.96)]);
+    expect(await eyes.look(camera)).toHaveLength(6);
+    const tap = await eyes.tap(camera, { x: 0.5, y: 0.7 });
+    expect(tap.result).not.toBe("item");
+    expect(eyes.asked).toEqual(["whole", "whole", "part"]);
+  });
+
+  it("keeps two watches apart that cross, when each is tapped at its own outer edge (S2.2)", async () => {
+    const eyes = eyesOn([row("Watch", boxAt(0.3, 0.5), 0.9), row("Watch", boxAt(0.7, 0.5), 0.9)]);
+    await eyes.look(camera);
+    for (const step of [0.36, 0.42, 0.48]) {
+      eyes.scene.whole = [row("Watch", boxAt(step, 0.5), 0.9), row("Watch", boxAt(1 - step, 0.5), 0.9)];
+      await eyes.look(camera);
+    }
+    const [left, right] = [await eyes.tap(camera, { x: 0.39, y: 0.5 }), await eyes.tap(camera, { x: 0.61, y: 0.5 })];
+    if (!("thing" in left) || !("thing" in right)) throw new Error("nothing tapped");
+    expect(left.thing.id).not.toBe(right.thing.id);
+  });
+
   it("looks closer where there is no box, and asks when the kind is not known", async () => {
     const eyes = eyesOn([], [row("Cup", boxAt(0.5, 0.5), 0.4)]);
     const tap = await eyes.tap(camera, { x: 0.5, y: 0.5 });
