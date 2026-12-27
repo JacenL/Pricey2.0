@@ -9,7 +9,8 @@ export type Point = { x: number; y: number };
 export type Thing = { id: number; category: Category | null; box: Box };
 
 /** One answer of the box model, with its best thing, its best thing of another category than that, and its best person, animal or paper. Scores above 0 mean more than 50% sure. */
-export type Row = { box: ModelBox; thing: Guess; rival?: Guess; never: Guess };
+/** `behind` is the surest animal or paper in an answer that is a person first. A person may hold what is there, so they do not hide it as an animal does. */
+export type Row = { box: ModelBox; thing: Guess; rival?: Guess; never: Guess; behind?: Guess };
 type Guess = { kind: number; score: number };
 /**
  * Something in the picture. `doubt` means it may as well be a person, an animal or a paper. Merging never forgets:
@@ -105,8 +106,12 @@ export function readRows(scores: ArrayLike<number>, places: ArrayLike<number>, r
     if (share(thing.score) >= SEEN) {
       for (let kind = 0; kind < kinds; kind++) if (scores[row * kinds + kind]! > rival.score && !isNever(kind) && !alike(kind, thing.kind)) [rival.kind, rival.score] = [kind, scores[row * kinds + kind]!];
     }
+    const behind = { kind: 0, score: -Infinity };
+    if (never.kind === PERSON) {
+      for (let kind = 0; kind < kinds; kind++) if (scores[row * kinds + kind]! > behind.score && isNever(kind) && kind !== PERSON) [behind.kind, behind.score] = [kind, scores[row * kinds + kind]!];
+    }
     const at = row * 4;
-    found.push({ thing, rival, never, box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
+    found.push({ thing, rival, never, ...(share(behind.score) >= SEEN && { behind }), box: [broken ? NaN : Math.max(thing.score, never.score), places[at]!, places[at + 1]!, places[at + 2]!, places[at + 3]!] });
   }
   return found.sort((a, b) => b.box[0] - a.box[0]);
 }
@@ -131,6 +136,7 @@ export function settle(rows: Row[], least = SEEN): Seen[] {
     const [thing, other] = [share(row.thing.score), share(row.never.score)];
     const counts = other >= Math.min(SEEN, Math.max(least, ALMOST));
     if (counts) never.push({ kind: row.never.kind, sure: other, box, doubt: false });
+    if (counts && row.behind) never.push({ kind: row.behind.kind, sure: share(row.behind.score), box, doubt: false });
     const next: Seen = row.never.score >= row.thing.score ? { kind: row.never.kind, sure: other, box, doubt: false } : { kind: row.thing.kind, sure: thing, box, doubt: other >= SEEN, rival: row.rival ? share(row.rival.score) : 0 };
     if (next.sure >= least && !(isNever(next.kind) && counts)) rest.push(next);
   }
