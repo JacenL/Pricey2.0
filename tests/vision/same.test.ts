@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { openEyes, type Models } from "@/vision/eyes";
 import { GAP, startFollowing } from "@/vision/follow";
 import { alike, categoryOf, isBig, isNever, isPortable, kinds } from "@/vision/kinds";
-import { ABOUT, around, clip, cover, decide, FAINT, holds, KNOWN, middle, ONE, onPixels, overlap, SEEN, settle, SHOW, WHOLE, type Box, type Point, type Row } from "@/vision/things";
+import { ABOUT, around, clip, cover, decide, FAINT, holds, KNOWN, middle, ONE, onPixels, overlap, readRows, SEEN, settle, SHOW, WHOLE, type Box, type Point, type Row } from "@/vision/things";
 import { boxAt, kindOf, row, seen, type KindName } from "./helpers";
 
 /**
@@ -1129,16 +1129,24 @@ describe("a row of the same things that moves on steadily", () => {
       const eyes = eyesOn(scene);
       // A hand never moves quite evenly.
       const along = Array.from({ length: looks }, (_, look) => look * step + (look ? random.between(-0.07, 0.07) * size : 0));
+      // Half of the rows stop at some moment, once they moved. One may be missed in that very picture.
+      const stop = random.chance(0.5) ? random.whole(3, looks) : looks;
+      for (let look = stop; look < looks; look++) along[look] = along[stop - 1]! + random.between(-0.02, 0.02) * size;
       const numbers = new Map<number, number>();
       const missing = from.map(() => 0);
       const story: string[] = [];
       for (let look = 0; look < looks; look++) {
+        const unseen = missing.map(Boolean);
         const there = from.map((x, i) => ({ i, x: x + along[look]! })).filter(({ i }) => {
           // The way it moves is known after two looks. One is missed once at a time, and never two of them together.
           const gone = look > 1 && missing.every((n) => n === 0) && random.chance(0.3);
           missing[i] = gone ? 1 : 0;
           return !gone;
         });
+        // How far this place is from where one was (or must have been, when it was missed there), or from where it was heading, in widths. When a neighbour fits every place
+        // about as well as the one that is there, nobody can tell from the pictures. Then a row that moved is taken to move on.
+        const off = (i: number, x: number) => { const before = from[i]! + along[look - 2]!; const last = unseen[i] ? 2 * before - from[i]! - along[look - 3]! : from[i]! + along[look - 1]!; return Math.min(Math.abs(x - last), Math.abs(x - 2 * last + before)) / size; };
+        if (there.length < count && there.every(({ i, x }) => from.some((_, j) => j !== i && off(j, x) < off(i, x) + (look >= stop ? 0.35 : -0.1)))) return undefined;
         scene.whole = random.shuffled(there.map(({ x }) => row(name, boxAt(x, 0.5, size), 0.9)));
         const outlines = await eyes.look(square);
         story.push(`${there.map(({ i, x }) => `${i + 1} at ${x.toFixed(3)}`).join(", ")} gives ${outlines.map(({ id, box }) => `${id} at ${middle(box).x.toFixed(3)}`).join(", ")}`);
@@ -1185,6 +1193,34 @@ describe("something of another kind that passes in front of a thing", () => {
       const outlines = await look([itself(), row(passing, boxAt(at.x + away, at.y, size), random.between(0.75, 0.98))]);
       const after = outlines.find(({ box }) => overlap(box, place) > 0.6);
       return first !== undefined && after?.id === first ? "" : `${size.toFixed(3)} wide, away ${away.toFixed(3)}: ${story.join("; ")}: it was ${first}, is ${after?.id}`;
+    });
+  });
+});
+
+describe("an animal in the same answer as a person", () => {
+  it("counts whatever the person's number is, so nothing there is given as an item (S2.6)", async () => {
+    await always(35, async (random) => {
+      const [held, animal] = [thingKind(random), random.one(["Dog", "Cat", "Horse", "Wild Bird"] as const)];
+      const at = { x: random.between(0.4, 0.6), y: random.between(0.4, 0.6) };
+      const [size, sure] = [random.between(0.15, 0.4), random.between(SEEN + 0.02, 0.95)];
+      const score = (one: number) => Math.log(one / (1 - one));
+      const box = boxAt(at.x, at.y, size);
+      const near = { ...box, x: box.x + random.between(-0.03, 0.03) * size };
+      // The model's own numbers: one answer that is a person and an animal, and one for the thing.
+      const rows = (person: number) => {
+        const scores = new Float32Array(2 * kinds.length).fill(-9);
+        scores[kindOf("Person")] = score(person);
+        scores[kindOf(animal)] = score(sure);
+        scores[kinds.length + kindOf(held)] = score(0.9);
+        const places = [box, near].flatMap((one) => [middle(one).x, middle(one).y, one.w, one.h]);
+        return readRows(scores, places, 2, kinds.length);
+      };
+      const given = async (person: number) => {
+        const eyes = eyesOn({ whole: rows(person), closer: [] });
+        return { outlines: (await eyes.look(square)).length, result: (await eyes.tap(square, at)).result };
+      };
+      const [less, more] = [await given(Math.max(0.01, sure - 0.02)), await given(Math.min(0.97, sure + 0.02))];
+      return less.outlines === more.outlines && less.result === more.result ? "" : `${held} on ${animal} ${sure.toFixed(2)}: with a fainter person ${JSON.stringify(less)}, with a surer one ${JSON.stringify(more)}`;
     });
   });
 });
