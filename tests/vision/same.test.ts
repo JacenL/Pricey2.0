@@ -1111,6 +1111,50 @@ describe("two of a kind that cross", () => {
   });
 });
 
+describe("a row of the same things that moves on steadily", () => {
+  it("keeps its numbers when some of them are missed now and then (S2.2)", async () => {
+    await always(30, async (random) => {
+      const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
+      const count = random.whole(2, 4);
+      const size = random.between(0.08, 0.14);
+      const apart = size * random.between(1.05, 1.6);
+      // Up to the place of the next one in each picture: the hardest case is a row that seems to stand still.
+      const step = (random.chance(0.5) ? Math.min(apart, size * 1.08) * random.between(0.92, 1) : size * random.between(0.3, 1.05)) * random.one([1, -1]);
+      const looks = random.whole(4, 7);
+      const length = apart * (count - 1) + Math.abs(step) * (looks - 1) + 0.14 * size;
+      if (length + size > 1) return undefined;
+      const start = random.between(size / 2, 1 - size / 2 - length) + 0.07 * size;
+      const from = Array.from({ length: count }, (_, i) => (step > 0 ? start : start + Math.abs(step) * (looks - 1)) + i * apart);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      // A hand never moves quite evenly.
+      const along = Array.from({ length: looks }, (_, look) => look * step + (look ? random.between(-0.07, 0.07) * size : 0));
+      const numbers = new Map<number, number>();
+      const missing = from.map(() => 0);
+      const story: string[] = [];
+      for (let look = 0; look < looks; look++) {
+        const there = from.map((x, i) => ({ i, x: x + along[look]! })).filter(({ i }) => {
+          // The way it moves is known after two looks. One is missed once at a time, and never two of them together.
+          const gone = look > 1 && missing.every((n) => n === 0) && random.chance(0.3);
+          missing[i] = gone ? 1 : 0;
+          return !gone;
+        });
+        scene.whole = random.shuffled(there.map(({ x }) => row(name, boxAt(x, 0.5, size), 0.9)));
+        const outlines = await eyes.look(square);
+        story.push(`${there.map(({ i, x }) => `${i + 1} at ${x.toFixed(3)}`).join(", ")} gives ${outlines.map(({ id, box }) => `${id} at ${middle(box).x.toFixed(3)}`).join(", ")}`);
+        for (const { i, x } of there) {
+          const [best] = outlines.filter(({ box }) => overlap(box, boxAt(x, 0.5, size)) > 0.95);
+          if (!best) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: ${i + 1} has no outline`;
+          const before = numbers.get(i);
+          if (before !== undefined && before !== best.id) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: ${i + 1} was ${before}, is ${best.id}`;
+          numbers.set(i, best.id);
+        }
+      }
+      return "";
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {
