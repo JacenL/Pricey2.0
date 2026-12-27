@@ -106,8 +106,8 @@ export function startFollowing() {
     // Alone, it may have jumped. But where a tap saw something beside it, that is what a look finds there.
     if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
     const same = alike(track.kind, seen.kind);
-    // One odd answer for the same thing gives a kind that was not here before. What has a number itself did not turn into something else.
-    if (!same && tracks.some((other) => !other.fresh && !other.gone && alike(other.kind, seen.kind))) return { score: 0, share: 0 };
+    // One odd answer for the same thing gives a kind that was not here before. What has a number itself did not turn into something else, also when it was missing just now.
+    if (!same && tracks.some((other) => !other.fresh && alike(other.kind, seen.kind))) return { score: 0, share: 0 };
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
     const compare = (box: Box) => {
       const shifted = shift.x === 0 && shift.y === 0 ? box : moved(box, shift);
