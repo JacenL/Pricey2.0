@@ -55,6 +55,15 @@ const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord}
 const groupedNumber = "(?<![a-z\\d])\\d(?:[ ./-]?\\d){3,}(?![a-z\\d])";
 const anyCode = `(?:${codeNumber}|${codeWord}|${groupedNumber})`;
 const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${anyCode}|${anyCode}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
+/** 15 or 16 digits in one piece that begin and add up as only the number of a payment card does. */
+function hasCardNumber(text: string): boolean {
+  return [...text.matchAll(/(?<!\d)(?:3[47]\d{13}|(?:4\d|5[1-5]|2[2-7]|6[05])\d{14})(?!\d)/g)].some(([number]) =>
+    [...number].reverse().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0);
+}
+/** Whether two fields that are stored apart have one key of a well-known service between them. */
+export const splitsKey = (first: string, second: string) => ["", "-", "_"].some((sign) => secretValue.test(`${first.replace(/^.*\//, "")}${sign}${second}`.normalize("NFKC")));
+/** No product or credit needs one of these words, so whatever stands beside it, also plain letters, may be the PIN or the password. "Ai Pin" is a product. */
+const pinWord = /(?<![a-z])(?:pin(?=[^a-z\d]+[a-z\d])|(?<=\bis (?:the|my|our) )pin|puk|pass-?code|password|cvv|cvc)(?![a-z])/i;
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}[ .-]{1,3}){2,}(?:\p{L}(?!\p{L}))?/gu, (initials) => `${initials.replace(/[ .-]+/g, "")} `); // "P.I.N.", "P I N"
   const numAll = asDigits(all);
@@ -64,7 +73,7 @@ function hasSecret(...parts: string[]): boolean {
     || ["", "-", "_"].some((sign) => secretValue.test(group.join(sign).normalize("NFKC")));
   // One key may stand in two adjacent fields (or all fields together), with or without the sign that was between its halves.
   const split = parts.length > 1 && (joined(parts) || parts.slice(0, -1).some((_, i) => joined(parts.slice(i, i + 2))));
-  return secretValue.test(all) || hasLicenseKey(all) || split || labelAndNumber.test(numAll) || pinAndNumber.test(numAll) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
+  return secretValue.test(all) || hasCardNumber(numAll) || hasLicenseKey(all) || split || labelAndNumber.test(numAll) || pinAndNumber.test(numAll) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
 }
 const SECRET = "has a password or a key in it";
 /** After a ":" a name has a title ("Zelda: Tears") or a number ("4:3"); anything else follows a label. No word of a product is this long or has a key shape. */
@@ -76,7 +85,7 @@ const shortLabel = /(?<!\p{L})(?!(?:mr|mrs|dr|st|vs|tv|pc|ps|nba|nfl|nhl|mlb)(?!
 const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +[\\p{Pd}/] |\\s*(?:->|=>))|(?:${moreLabels})(?![a-z])(?:\\s*:(?!\\d)| +\\p{Pd} |\\s*(?:->|=>)))`, "iu");
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
-  if (hasSecret(...parts) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
+  if (hasSecret(...parts) || pinWord.test(all) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
   return badColonOrEquals.test(all) || parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
 }
 /** Everything that keeps a name out of the catalogue. All its parts are read together. */
@@ -89,7 +98,7 @@ export const label: typeof anyLabel = (...rules) => anyLabel(...rules).superRefi
 const creditLabel = /(?:^|[,;(|] ?)(?:photo(?:graph)?|picture|image|source|credits?|courtesy|via|licen[cs]e)s?(?: credits?| source| by)?$/i;
 const isCredit = (name: string) => {
   const plain = name.normalize("NFKC");
-  return !hasSecret(name) && !asLabel.test(plain) && !/=|[A-Za-z0-9]{24}|[\da-f]{20}/i.test(plain) && !keyLike.test(plain) && plain.split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+  return !hasSecret(name) && !pinWord.test(plain) && !asLabel.test(plain) && !/=|[A-Za-z0-9]{24}|[\da-f]{20}/i.test(plain) && !keyLike.test(plain) && plain.split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
 };
 export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, or a label that is not for a photo, a source or a licence");
 
@@ -286,7 +295,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
@@ -337,7 +346,7 @@ export function priceInput(category: Category, today: string) {
     if (price.highCents < price.lowCents) problem("highCents", "is below the low price");
     if (price.lowCents < least * 100 || price.highCents > most * 100) problem("lowCents", `is not sensible for a ${category}: expected $${least} to $${most}`);
     // Half a phone number or key in each of the two is still private. The name of a shop may end in ".com".
-    if (price.sourceCredit && (hasSecret(price.sourceName, price.sourceCredit) || [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success))) problem("sourceCredit", "has something private in it together with the name of the source");
+    if (price.sourceCredit && (hasSecret(price.sourceName, price.sourceCredit) || splitsKey(price.sourceUrl, price.sourceCredit) || [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success))) problem("sourceCredit", "has something private in it together with the name of the source");
     if (price.pricedOn > today) problem("pricedOn", "is in the future");
     if (price.provider !== "auto.dev" && [price.sourceUrl, ...price.moreSourceUrls].some((url) => /^https:\/\/(?:[a-z0-9-]+\.)*auto\.dev(?:\/|$)/i.test(url))) {
       problem("provider", "Auto.dev sources must use the auto.dev provider");

@@ -2995,6 +2995,21 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  it("refuses a card number, a PIN in letters, and a key in a host name or split between a link and its credit", async () => {
+    const card = `4${"1".repeat(15)}`, key = "X".repeat(16);
+    for (const text of [`Credit card ${card}`, card, "ATM PIN qwerty", "PIN X7", "Password: letmein", "letmein is the password"]) {
+      expect(problemWith("Demo", text), text).toBeTruthy();
+      expect(credit(200).safeParse(text).success, text).toBe(false);
+    }
+    for (const link of [`example.com/credit-card-${card}`, `example.com/p?id=${card}`, `akia${key}.example.com/demo`, `AKIA${key}.example.com/demo`]) expect(sourceLink.safeParse(`https://${link}`).success, link).toBe(false);
+    for (const other of [`https://example.com/p/4${"1".repeat(14)}2`, "https://example.com/p/00069055138045"]) expect(sourceLink.safeParse(other).success, other).toBe(true);
+    const picture = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: "https://example.com/AKIA", credit: key })] })], TODAY);
+    expect(picture.refused.length).toBeGreaterThan(0);
+    expect(formatReport(picture)).not.toContain(key);
+    const price = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: "https://example.com/AKIA", sourceCredit: key })] }] })], TODAY);
+    expect(price.refused.length).toBeGreaterThan(0);
+  });
+
   it("refuses spelled-out labels, card details, and a PIN over several parts of a link", () => {
     for (const text of ["ATM P. I. N. 4711", "P I N 4711", "P A S S W O R D Made-Up", "Card expiry 12/28", "Card security number 123", "CVV 123", "Expires 12/28", "Sort code 12-34-56"]) {
       expect(problemWith("Demo", text), text).toBeTruthy();

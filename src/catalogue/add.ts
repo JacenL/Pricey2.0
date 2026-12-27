@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withoutAddress, type Db } from "../db/client.ts";
 import type { Whole } from "../db/whole.ts";
 import { storedFingerprint } from "./fingerprint.ts";
-import { categories, credit, label as catalogueLabel, lookInput, problemWith, priceInput, sourceLink, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
+import { categories, credit, label as catalogueLabel, lookInput, problemWith, priceInput, sourceLink, splitsKey, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
 
 // A file is saved completely or not at all. First every entry is read without the database (`readEntry`), and everything that
 // is wrong with it is listed. Then one transaction works through the file in order, so each question sees what was saved
@@ -234,6 +234,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     const { sha256 } = picture;
     const part = sha256 ? pictureName(sha256) : `picture ${i + 1} of the file`;
     if (issues.length > 0) refuse(part, sentence(issues));
+    if (picture.url && picture.credit && splitsKey(picture.url, picture.credit)) refuse(part, "the link and the credit together have a password or a key in them");
     const { vector, problem } = readNumbers(picture.fingerprint);
     if (problem && isObject(rawPicture)) refuse(part, `fingerprint ${problem}`);
     if (!sha256) continue;
