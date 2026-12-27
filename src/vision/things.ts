@@ -271,7 +271,10 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
     both.add(twin);
     const [best, other] = sight.one.sure > twin.one.sure ? [sight.one, twin.one] : [twin.one, sight.one];
     const rival = Math.max(best.rival ?? 0, alike(best.kind, other.kind) ? other.rival ?? 0 : other.sure);
-    twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
+    if (holds(other.box, at) && !holds(best.box, at)) {
+      // The two looks never put it in exactly the same place. It stays where the finger is on it, and another kind there is in doubt.
+      twin.one = alike(best.kind, other.kind) ? { ...best, box: other.box, rival } : { ...other, rival: Math.max(other.rival ?? 0, best.sure) };
+    } else twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
     twin.strong ||= sight.strong;
   }
   // Where the closer look sees a person, an animal or a paper, nothing wins that it does not see too.
