@@ -120,7 +120,8 @@ describe("addItems", () => {
       TODAY,
     );
     expect(report.refused.length).toBeGreaterThanOrEqual(1);
-    expect(report.refused.some((r) => r.includes("Bad Phone") || r.includes("demo@example.invalid"))).toBe(true);
+    expect(report.refused.some((r) => r.startsWith("Item 1: maker "))).toBe(true);
+    expect(report.refused.join()).not.toMatch(/Bad Phone|demo@example/);
     expect(await db.query("select maker, model from looks")).toEqual([]);
   });
 
@@ -517,7 +518,7 @@ describe("scripts/add-items.mjs", () => {
   it("writes the whole report (>200,000 bytes) through a pipe before exiting with code 1", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pricey-t003-"));
     const itemsFile = join(dir, "big.json");
-    const bigItems = Array.from({ length: 1_500 }, (_, i) => ({
+    const bigItems = Array.from({ length: 3_000 }, (_, i) => ({
       category: "phone",
       maker: `bad@example-${i}.invalid`,
       model: `Model ${i} ${"x".repeat(120)}`,
@@ -544,7 +545,7 @@ describe("scripts/add-items.mjs", () => {
       const res = code as { code: number; stdout: string };
       expect(res.code).toBe(1);
       expect(res.stdout.length).toBeGreaterThan(200_000);
-      expect(res.stdout).toContain("Model 1499");
+      expect(res.stdout).toContain("Item 3000: ");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2401,7 +2402,7 @@ describe("random files", () => {
   type Made = {
     label: string; pristine: Item; item: Item;
     lines: { part: () => string; reason: RegExp }[];
-    named: boolean; badDetails: Set<number>; badShas: Set<number>; faults: string[];
+    named: boolean; renamed?: boolean; badDetails: Set<number>; badShas: Set<number>; faults: string[];
   };
   type Mode = "add" | "check";
   /** `at` is the version or picture that the fault goes into. `touches` are paths: "v0.p0" touches everything inside it. */
@@ -2502,6 +2503,7 @@ describe("random files", () => {
       if (item.words) item.words = labelOf(item);
       item.versions[at]!.details[freeText(item)!] = "5678";
       made.named = false;
+      made.renamed = true; // The new name alone is a right one, so the report gives it.
       made.badDetails.add(at);
       made.lines.push({ part: versionOf(made, at), reason: /maker, model and version together looks like a phone, card or social security number/ });
     } },
@@ -2643,7 +2645,7 @@ describe("random files", () => {
 
   /** Every line has to be made of faults that were put in and nothing else, and every entry that is wrong has to have at least one. */
   function compare(refused: string[], file: Made[], tag: string) {
-    const all = file.flatMap((made) => made.lines.map(({ part, reason }) => ({ made, reason, prefix: `${made.named ? made.label : labelOf(made.item)}${part()}: ` })));
+    const all = file.flatMap((made) => made.lines.map(({ part, reason }) => ({ made, reason, prefix: `${made.named ? made.label : made.renamed ? labelOf(made.item) : `Item ${file.indexOf(made) + 1}`}${part()}: ` })));
     const named = new Set<Made>();
     for (const line of refused.slice(1)) {
       let left = line;
@@ -2863,6 +2865,65 @@ describe("the file and the database are read exactly", () => {
       expect(refused, site).toHaveLength(2);
       expect(refused[1], site).toMatch(/sourceUrl must be an https link to a website\.$/);
     }
+  });
+});
+
+describe("nothing private is saved or shown (S5.5)", () => {
+  const address = "postgresql://demo:made-up@db.example.invalid/shop";
+  const twice = (text: string) => encodeURIComponent(encodeURIComponent(text));
+
+  it("keeps a refused name out of the report, and an unknown field that is no plain word", async () => {
+    for (const work of [addItems, checkItems]) {
+      const items = [goodItem({ maker: "bad@example.invalid" }), goodItem({ model: "Password demo-only" }), goodItem({ maker: address, model: 5 }),
+        goodItem({ "bad@example.invalid": 1, [address]: 2 }), goodItem({ twins: [{ maker: "bad@example.invalid", model: "Password demo-only" }], different: [address, 5], wrongPictures: [address] })];
+      const report = await work(db, items, TODAY);
+      expect(report.refused.length).toBeGreaterThan(5);
+      expect(formatReport(report)).not.toMatch(/example\.invalid|demo|made-up|postgres/i);
+    }
+  });
+
+  it("refuses a link with a database address, a password, a key or an email in it, wherever a link can stand", async () => {
+    const bad = [`https://example.com/?next=${address}`, `https://example.com/?next=${encodeURIComponent(address)}`, `https://example.com/?next=${twice(address)}`, `https://example.com/go/${address}`,
+      "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
+      "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org"];
+    const places: [string, (link: string) => Record<string, unknown>][] = [
+      ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
+      ["more sources", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ moreSourceUrls: [link] })] }] })],
+      ["picture", (link) => ({ pictures: [goodPicture(0, { url: link })] })],
+      ["twin", (link) => ({ twins: [{ maker: "Acme", model: "Copy", sourceUrl: link }] })],
+    ];
+    for (const [place, put] of places) for (const link of bad) {
+      const report = await addItems(db, [goodItem(put(link))], TODAY);
+      expect(report.refused, `${place}: ${link}`).toHaveLength(2);
+      expect(report.refused[1], `${place}: ${link}`).toMatch(/has something private in it/);
+      expect(formatReport(report)).not.toMatch(/made-up|demo/);
+    }
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    const plain = ["https://example.com/@shop/watch-2?wid=1200&fmt=jpeg", "https://example.com/p/passport-case?tokens=2&design=1&signal=x", "https://example.com/a:b/c?time=10:30&q=50%25%20off", "https://example.com/%E6%9D%B1?key=red"];
+    for (const link of plain) expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: link })] })], TODAY)).refused.filter((line) => line.includes("private")), link).toEqual([]);
+  });
+
+  it("keeps the names out of what the fingerprint script says", async () => {
+    const script = [
+      "import importlib.util, json, os, sys, tempfile",
+      "sys.dont_write_bytecode = True",
+      "spec = importlib.util.spec_from_file_location('fp', 'scripts/fingerprint-names.py')",
+      "fp = importlib.util.module_from_spec(spec)",
+      "spec.loader.exec_module(fp)",
+      "fp.load_model = lambda path: (lambda line: 99 if 'long' in line else 5, lambda line: fp.FIXED_NUMBERS + [0.0] * 504, 32)",
+      "fp.cosine = lambda a, b: 1.0",
+      "with tempfile.TemporaryDirectory() as folder:",
+      "    path = os.path.join(folder, 'in.json')",
+      "    open(path, 'w').write(sys.argv[1])",
+      "    try: fp.main(path, os.path.join(folder, 'out.json'), 'none')",
+      "    except SystemExit as why: print(why)",
+    ].join("\n");
+    const items = [{ maker: address, model: "bad@example.invalid", words: "" }, { maker: address, model: "Wave", category: "phone", words: `long ${address}` }, 5];
+    const { stdout } = await promisify(execFile)("/bin/sh", ["-c", `python3 -c "$1" "$2"`, "--", script, JSON.stringify(items)]);
+    expect(stdout).toContain("Item 1: words must be a line of text.");
+    expect(stdout).toContain("Item 2: the line is too long");
+    expect(stdout).toContain("Item 3: is not an item.");
+    expect(stdout).not.toMatch(/postgres|made-up|example/);
   });
 });
 

@@ -111,7 +111,6 @@ def main(source, target, weights):
         try:
             if not isinstance(item, dict):
                 raise Refused("is not an item")
-            name = f"{name} ({item.get('maker')} {item.get('model')})"
             words = words_of(item)
             needed = pieces(words)
             if needed > most:

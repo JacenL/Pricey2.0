@@ -77,9 +77,15 @@ const pictureName = (sha256: string) => `picture ${sha256.slice(0, 8)}`;
 // Step one: what the file says, without the database.
 
 type Issue = z.core.$ZodIssue;
+/** One word of letters, as our own fields have. */
+const FIELD_NAME = /^_{0,2}[a-z]{1,30}_{0,2}$/i;
 /** Everything that is wrong, each with the name of its field. */
 function sentence(issues: Issue[]): string {
-  const lines = issues.slice(0, SHOWN_ISSUES).map(({ path, message }) => (path.length ? `${path.join(".")} ${message}` : message));
+  const lines = issues.slice(0, SHOWN_ISSUES).map((issue) => {
+    // The name of an unknown field is text from the file too, and may be anything.
+    const message = issue.code === "unrecognized_keys" && !issue.keys.every((key) => FIELD_NAME.test(key)) ? "Unrecognized key." : issue.message;
+    return issue.path.length ? `${issue.path.join(".")} ${message}` : message;
+  });
   if (issues.length > SHOWN_ISSUES) lines.push(`and ${issues.length - SHOWN_ISSUES} more`);
   return withoutAddress(`${lines.join(", ")}.`);
 }
@@ -182,16 +188,12 @@ function readPrice(raw: unknown, { category, today, rules, fields }: PriceRules)
   return { condition: values.condition, issues: all, ...(all.length === 0 ? { price: firstAttempts[0]!.data } : {}) };
 }
 
-function rawLabel(raw: unknown, index: number): string {
-  const text = isObject(raw) ? [raw.maker, raw.model].map((part) => (typeof part === "string" ? part : "")).join(" ").trim() : "";
-  return text ? withoutAddress(text) : `Item ${index + 1}`;
-}
-
 /** Reads one entry and lists everything that is wrong with it. */
 function readEntry(raw: unknown, index: number, today: string, checking: boolean): Entry {
   const { values, issues } = readFields(itemFields, raw);
   const { name, issues: nameIssues } = isObject(raw) ? readName(raw) : { issues: [] };
-  const label = name ? nameOf(name) : rawLabel(raw, index);
+  // A refused name may be refused because it is private, so the report gives only its place in the file.
+  const label = name ? nameOf(name) : `Item ${index + 1}`;
   const { category } = values;
   const entry: Entry = { label, category, different: [], versions: [], twins: values.twins ? [] : null, wrongPictures: [], refused: [] };
   if (name) entry.name = name;

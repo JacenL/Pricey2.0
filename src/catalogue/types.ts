@@ -89,6 +89,21 @@ const versionFields = {
 
 /** https with a normal host name: no sign-in part, port or bare number address, and no name in other letters ("xn--"). The database checks the same rule. */
 const linkRule = /^https:\/\/(?!(?:[^/]*\.)?xn--)(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
+/**
+ * Whether a link carries something private in its path or after "?": an address with a sign-in, a database address, an
+ * email, or a field that holds a password or a key. Read again after each layer of percent codes, for a link inside a link has more.
+ */
+function carriesPrivate(link: string): boolean {
+  for (let text = link, layer = 0; layer < 5; layer++) {
+    if (/postgres(?:ql)?:|:\/*[^/?#&\s:@]*:[^/?#&\s@]*@|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i.test(text)) return true;
+    if (/[?&#;](?:[\w.-]*[_.-])?(?:pass(?:word|wd|phrase)?|pwd|secret|token|api-?key|credentials?|signature|sig|session(?:-?id)?|e-?mail|phone)=[^&#;]/i.test(text.replaceAll("_", "-"))) return true;
+    const next = text.replace(/(?:%[0-9a-f]{2})+/gi, (codes) => { try { return decodeURIComponent(codes); } catch { return codes; } });
+    if (next === text) return false;
+    text = next;
+  }
+  return true; // nobody writes a product link like that
+}
+
 export const webLink = z.string().trim().transform((value, context) => {
   // Only plain characters, and letters and digits of any alphabet. The rest can be invisible.
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
@@ -96,7 +111,11 @@ export const webLink = z.string().trim().transform((value, context) => {
   const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
   const unrepaired = !!authority && !/[@:]/.test(authority) && !/\\/.test(value) && /^(?:[ -~]|(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}])+$/u.test(value);
   const link = unrepaired && URL.canParse(value) ? new URL(value).href : "";
-  if (link.length <= 2000 && linkRule.test(link)) return link;
+  if (link.length <= 2000 && linkRule.test(link)) {
+    if (!carriesPrivate(link)) return link;
+    context.addIssue({ code: "custom", message: "has something private in it" });
+    return z.NEVER;
+  }
   context.addIssue({ code: "custom", message: "must be an https link to a website" });
   return z.NEVER;
 });
