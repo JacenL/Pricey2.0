@@ -217,10 +217,12 @@ function pick(sights: Sight[], at: Point): Sight[] {
 }
 export const under = (seen: Seen[], at: Point) => pick(seen.map(ofWhole), at)[0]?.one;
 
-/** A square around the tap, half as wide as the picture's shorter side, kept inside the picture. */
-export function around(at: Point, width: number, height: number): Box {
-  const side = Math.min(width, height) / 2;
-  const [w, h] = [side / width, side / height];
+/** A square around the tap, half as wide as the picture's shorter side, kept inside the picture. It grows until all of `thing` is in it, for a slice of something large looks like something else. */
+export function around(at: Point, width: number, height: number, thing?: Box): Box {
+  const room = thing && withRoom(thing);
+  const reach = (from: number, size: number, place: number) => 2 * Math.max(place - from, from + size - place);
+  const side = Math.max(Math.min(width, height) / 2, room ? reach(room.x, room.w, at.x) * width : 0, room ? reach(room.y, room.h, at.y) * height : 0);
+  const [w, h] = [Math.min(1, side / width), Math.min(1, side / height)];
   const fit = (middle: number, size: number) => Math.min(1 - size, Math.max(0, middle - size / 2));
   return { x: fit(at.x, w), y: fit(at.y, h), w, h };
 }
@@ -250,12 +252,6 @@ export function needsCloserLook(seen: Seen[], at: Point): boolean {
 
 /** What a closer look at the area `look` saw, with its place in the whole picture. */
 export const inWhole = (one: Seen, look: Box): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
-
-/**
- * Whether a closer look has a person, an animal or a paper under the finger. For something that got no box, only this
- * speaks against a first look that settles the tap: the rest of a closer look is often just a slice of something large.
- */
-export const objects = (closer: Seen[], at: Point, look: Box) => neversAt(closer.map((one) => inWhole(one, look)), at).length > 0;
 
 /** Both looks as one list, with places in the whole picture. What both have is there once, as the surer one saw it. */
 function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {

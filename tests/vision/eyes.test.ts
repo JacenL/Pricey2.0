@@ -13,7 +13,8 @@ function eyesOn(whole: Row[], closer: Row[] = []) {
   const models: Models<Picture> = {
     find: async (_, part) => {
       if (scene.fail) throw new Error("a useless answer");
-      return (asked.push(part.w === 1 ? "whole" : "part"), part.w === 1 ? scene.whole : scene.closer);
+      const all = part.w === 1 && part.h === 1;
+      return (asked.push(all ? "whole" : "part"), all ? scene.whole : scene.closer);
     },
     print: async (_, part) => (asked.push("print"), parts.push(part), [1, 2, 3]),
     cut: async (picture, part) => ({ ...picture, part }),
@@ -44,12 +45,36 @@ describe("looking and tapping", () => {
     expect(eyes.asked).toEqual(["whole", "whole", "part"]);
   });
 
-  it("keeps something large without a box when a closer look has only a slice of it", async () => {
-    const watches = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((x) => row("Watch", boxAt(x, 0.1, 0.1), 0.95));
-    const eyes = eyesOn([...watches, row("Car", boxAt(0.5, 0.6, 0.9, 0.7), 0.85)], [row("Mouse", boxAt(0.5, 0.5, 1), 0.7), row("Person", boxAt(0.5, 0.5, 1), 0.25)]);
-    expect(await eyes.look(camera)).toHaveLength(6);
-    expect(await eyes.tap(camera, { x: 0.5, y: 0.6 })).toMatchObject({ result: "item", thing: { category: "car" } });
-    expect(eyes.asked).toEqual(["whole", "whole", "part", "print"]);
+  const watches = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((x) => row("Watch", boxAt(x, 0.08, 0.1), 0.95));
+
+  it("has all of something large in the second look, not just a slice of it", async () => {
+    const eyes = eyesOn([...watches, row("Car", boxAt(0.5, 0.6, 0.6, 0.5), 0.85)], [row("Car", boxAt(0.5, 0.5, 0.8), 0.9)]);
+    const looks: Box[] = [];
+    const { look, tap } = openEyes<Picture>({ find: async (_, part) => (looks.push(part), part.w === 1 && part.h === 1 ? eyes.scene.whole : eyes.scene.closer), print: async () => [1], cut: async (picture) => picture });
+    expect(await look(photo)).toHaveLength(6);
+    expect(await tap(photo, { x: 0.3, y: 0.45 })).toMatchObject({ result: "item", thing: { category: "car" } });
+    const last = looks.at(-1)!;
+    expect(last.w).toBeLessThan(1.001);
+    expect([last.x <= 0.2, last.y <= 0.35, last.x + last.w >= 0.8, last.y + last.h >= 0.85]).toEqual([true, true, true, true]);
+  });
+
+  it("asks or says closer when the second look at a thing without a box has a card, or two phones (S2.3)", async () => {
+    const whole = [...watches, row("Cell Phone", boxAt(0.5, 0.7, 0.2), 0.85)];
+    for (const [closer, right] of [
+      [[row("Poker Card", boxAt(0.5, 0.5, 0.4), 0.98)], ["ask", "closer"]],
+      [[row("Cell Phone", boxAt(0.42, 0.5, 0.4), 0.9), row("Cell Phone", boxAt(0.58, 0.5, 0.4), 0.9)], ["closer"]],
+    ] as const) {
+      const eyes = eyesOn(whole, [...closer]);
+      expect(await eyes.look(camera)).toHaveLength(6);
+      expect(right).toContain((await eyes.tap(camera, { x: 0.5, y: 0.7 })).result);
+    }
+  });
+
+  it("looks again when the finger is not in the box that people saw, also when the thing in it moved there (S2.3, S2.6)", async () => {
+    const eyes = eyesOn([row("Car", boxAt(0.35, 0.5), 0.9)], [row("Cat", boxAt(0.5, 0.5, 0.6), 0.96)]);
+    expect(await eyes.look(camera)).toHaveLength(1);
+    eyes.scene.whole = [row("Car", boxAt(0.5, 0.5), 0.9)];
+    expect((await eyes.tap(camera, { x: 0.5, y: 0.5 })).result).not.toBe("item");
   });
 
   it("keeps two watches apart that cross, when each is tapped at its own outer edge (S2.2)", async () => {

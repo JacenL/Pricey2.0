@@ -9,11 +9,13 @@ type Picture = { width: number; height: number; part?: Box };
 const camera: Picture = { width: 1280, height: 720 };
 
 function eyesOn(whole: Row[], closer: Row[] = []) {
-  const scene = { whole, closer, askedCloser: false };
+  const scene = { whole, closer, askedCloser: false, look: undefined as Box | undefined };
   const models: Models<Picture> = {
     find: async (_, part) => {
-      if (part.w !== 1) scene.askedCloser = true;
-      return part.w === 1 ? scene.whole : scene.closer;
+      if (part.w === 1 && part.h === 1) return scene.whole;
+      scene.askedCloser = true;
+      scene.look = part;
+      return scene.closer;
     },
     print: async () => [1, 2, 3],
     cut: async (picture, part) => ({ ...picture, part }),
@@ -193,7 +195,7 @@ describe("random scene rules", () => {
       if (res.result !== "item" && res.result !== "ask") continue;
 
       const wholeSeen = settle(whole, FAINT);
-      const look = closerWindow(at, camera);
+      const look = eyes.scene.look ?? closerWindow(at, camera);
       const spot = { x: (at.x - look.x) / look.w, y: (at.y - look.y) / look.h };
       const closerSeen = settle(closer, FAINT);
 
