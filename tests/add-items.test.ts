@@ -2988,7 +2988,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
   });
 
   it.each(["PIN", "ATM PIN", "Key", "Code", "Token", "Login", "Pass", "Password", "Secret", "Account"])("refuses the label %s next to a short code of letters and digits", (name) => {
-    for (const value of ["B7Q4", "X7m9k4", "4b7q", "a1b2c3", "47 11", "4-7-1-1", "four seven one one", "hunter2"]) for (const text of [`${name} ${value}`, `${name}: ${value}`, `${name}-${value}`, `${value} ${name}`]) {
+    for (const value of ["A1", "7b", "B7Q4", "X7m9k4", "4b7q", "a1b2c3", "47 11", "4-7-1-1", "four seven one one", "hunter2"]) for (const text of [`${name} ${value}`, `${name}: ${value}`, `${name}-${value}`, `${value} ${name}`]) {
       expect(problemWith("Demo", text), text).toBeTruthy();
       expect(credit(200).safeParse(`Photo: ${text}`).success, text).toBe(false);
       expect(sourceLink.safeParse(`https://example.com/p/${text.replace(/[ :]+/g, "-")}`).success, text).toBe(false);
@@ -3006,8 +3006,18 @@ describe("nothing private is saved or shown (S5.5)", () => {
     const picture = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: "https://example.com/AKIA", credit: key })] })], TODAY);
     expect(picture.refused.length).toBeGreaterThan(0);
     expect(formatReport(picture)).not.toContain(key);
+    for (const link of ["atm-pin-qwerty", "password/letmein", "p?id=pin-qwerty"]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(false);
     const price = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: "https://example.com/AKIA", sourceCredit: key })] }] })], TODAY);
     expect(price.refused.length).toBeGreaterThan(0);
+  });
+
+  it("does not join a new link to a saved credit when the two make a key", async () => {
+    const key = "X".repeat(16);
+    const first = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: key })] })], TODAY);
+    expect(first.refused).toEqual([]);
+    const second = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: "https://example.com/AKIA", credit: undefined })] })], TODAY);
+    expect(second.refused.join()).toContain("together have a password or a key");
+    expect(await db.query("select url from reference_pictures where url like '%AKIA%'")).toEqual([]);
   });
 
   it("refuses spelled-out labels, card details, and a PIN over several parts of a link", () => {

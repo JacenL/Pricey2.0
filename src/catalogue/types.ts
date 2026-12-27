@@ -47,7 +47,7 @@ const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiD
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
 const strongLabel = "(?<![a-z])(?:pins?|puk|(?<!(?<!\\d[ .-]?)\\d\\d[ -])key|code|pass|login|account|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
 const shortNumber = "(?<![a-z\\d])\\d[\\d ./-]*\\d(?![a-z\\d])";
-const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{3,}(?![a-z\\d])";
+const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{2,}(?![a-z\\d])";
 /** Letters and digits that change places more than once ("X7m9k4"). A model code does so once or twice ("K380s"). */
 const codeWord = "(?<![a-z\\d])(?:(?:[a-z]+\\d+){2,}[a-z]*|(?:\\d+[a-z]+){2,}\\d*)(?![a-z\\d])";
 const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
@@ -295,7 +295,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && ![path, ...searchParams.values()].some((value) => pinWord.test(value.normalize("NFKC"))) && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 

@@ -439,6 +439,7 @@ async function saveItem(db: Db, entry: Entry, report: Report): Promise<string[]>
       continue;
     }
     const by = credit ?? old?.credit ?? null; // a saved credit is never lost
+    if (by && splitsKey(url, by)) { refused.push(`${part}: The link and the saved credit together have a password or a key in them.`); continue; }
     const moved = old && (old.url !== url || old.credit !== by);
     if (old?.numbers && !moved) { report.unchanged.push(part); continue; }
     if (old) await db.query("delete from reference_pictures where id = $1", [old.id]);
