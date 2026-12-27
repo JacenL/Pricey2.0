@@ -11,6 +11,8 @@ const area = (box: Box) => box.w * box.h;
 const NONE: Point = { x: 0, y: 0 };
 /** How much better each thing must fit where it was than where it was heading, 0 to 1, before all of them count as stopped. */
 const STOPS = 0.11;
+/** How much better something must fit that moves by its own width in each picture, compared with something that stands still. */
+const CALM = 0.15;
 
 function overlapGrown(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w * 1.5, b.x + b.w * 1.5) - Math.max(a.x - a.w * 0.5, b.x - b.w * 0.5);
@@ -135,8 +137,10 @@ export function startFollowing() {
     const best = Math.max(ahead, back);
     // Where it was heading counts for half. When one of a moving row is missed, the others stand exactly where their
     // neighbours were, as if the row had stopped, and only the way they moved tells them apart.
-    const share = best >= least ? (ahead + best) / 2 : 0;
-    const ranked = ahead >= least ? 1 + ahead : share;
+    // Of two that fit about as well, the one that stands still is there, and not the one that was on its way to that place.
+    const haste = CALM * Math.min(1, Math.hypot(track.pace.x / track.last.w, track.pace.y / track.last.h));
+    const share = best >= least ? Math.max(0.01, (ahead + best) / 2 - haste) : 0;
+    const ranked = ahead >= least ? 1 + ahead - haste : share;
     return { score: ranked && same ? 2 + ranked : ranked, share };
   }
 
