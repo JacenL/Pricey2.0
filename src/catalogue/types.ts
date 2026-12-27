@@ -45,7 +45,9 @@ const toAsciiDigit = (d: string) => { const c = d.codePointAt(0)!; const base = 
 const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiDigit).replace(/(?<![a-z])(?:oh|zero|one|two|three|four(?:teen)?|five|six(?:teen|ty)?|seven(?:teen|ty)?|eight(?:een|y)?|nine(?:teen|ty)?|ten|eleven|twelve|thirteen|fifteen|twenty|thirty|forty|fifty)(?![a-z])/gi, (w) => digitWordMap[w.toLowerCase()]!);
 /** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
-const strongLabel = "(?<![a-z])(?:pins?|puk|(?<!(?<!\\d[ .-]?)\\d\\d[ -])key|code|pass|login|account|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
+/** "61-Key Keyboard" counts its keys: a two-digit number before the word, and nothing or a word for such a keyboard after it. */
+const countedKeys = "(?<=(?<!\\d[ .-]?)\\d\\d[ -])key(?=$|[ ,)-]+(?:keyboards?|numpad|keypad|digital|piano|midi|usb|mini|portable|wireless|compact|mechanical|gaming|weighted|semi|fully|hammer|synth(?:esizer)?|controller|full|touch|electric|electronic|stage)(?![a-z]))";
+const strongLabel = "(?<![a-z])(?:pins?|puk|(?!" + countedKeys + ")key|code|pass|login|account|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
 const shortNumber = "(?<![a-z\\d])\\d[\\d ./-]*\\d(?![a-z\\d])";
 const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{2,}(?![a-z\\d])";
 /** Letters and digits that change places more than once ("X7m9k4"). A model code does so once or twice ("K380s"). */
@@ -55,9 +57,11 @@ const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord}
 const groupedNumber = "(?<![a-z\\d])\\d(?:[ ./-]?\\d){3,}(?![a-z\\d])";
 const anyCode = `(?:${codeNumber}|${codeWord}|${groupedNumber})`;
 const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${anyCode}|${anyCode}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
-/** 15 or 16 digits in one piece that begin and add up as only the number of a payment card does. */
+/** A number that begins, is as long and adds up as only that of a payment card does, or any number of such a length beside the words for a card. */
+const cardStart = /^(?:3[47]\d{13}|4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|(?:6[0245]|35)\d{14,17}|3(?:0[0-5]|[689]\d)\d{11})$/;
+const besideCard = /(?<![a-z])(?:(?:credit|debit|payment|bank)[ _-]?cards?|visa|master-?card|amex|american[ _-]express)(?![a-z]).*?(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d)|(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d).*?(?<![a-z])(?:(?:credit|debit|payment|bank)[ _-]?cards?|visa|master-?card|amex|american[ _-]express)(?![a-z])/i;
 function hasCardNumber(text: string): boolean {
-  return [...text.matchAll(/(?<!\d)(?:3[47]\d{13}|(?:4\d|5[1-5]|2[2-7]|6[05])\d{14})(?!\d)/g)].some(([number]) =>
+  return besideCard.test(text) || [...text.matchAll(/(?<!\d)\d{13,19}(?!\d)/g)].some(([number]) => cardStart.test(number) &&
     [...number].reverse().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0);
 }
 /** Whether two fields that are stored apart have one key of a well-known service between them. */
@@ -295,7 +299,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && ![path, ...searchParams.values()].some((value) => pinWord.test(value.normalize("NFKC"))) && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && ![hostname, path, ...searchParams.values()].some((value) => pinWord.test(value.normalize("NFKC"))) && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 

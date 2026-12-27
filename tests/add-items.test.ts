@@ -3006,6 +3006,15 @@ describe("nothing private is saved or shown (S5.5)", () => {
     const picture = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: "https://example.com/AKIA", credit: key })] })], TODAY);
     expect(picture.refused.length).toBeGreaterThan(0);
     expect(formatReport(picture)).not.toContain(key);
+    const luhn = (start: string, length: number) => [..."0123456789"].map((last) => start.padEnd(length - 1, "0") + last).find((n) => [...n].reverse().reduce((sum, d, i) => sum + (i % 2 ? (Number(d) * 2 > 9 ? Number(d) * 2 - 9 : Number(d) * 2) : Number(d)), 0) % 10 === 0)!;
+    for (const number of [luhn("4", 13), luhn("4", 16), luhn("4", 19), luhn("51", 16), luhn("22", 16), luhn("34", 15), luhn("36", 14), luhn("62", 19), luhn("6011", 16), luhn("35", 16)]) {
+      expect(sourceLink.safeParse(`https://example.com/p/${number}`).success, number).toBe(false);
+      expect(problemWith("Demo", `Model ${number}`), number).toBeTruthy();
+    }
+    for (const label of ["credit-card", "debit-card", "visa"]) for (const number of ["4000000000000000006", "123456789012", "4111-1111-1111-1112"]) expect(sourceLink.safeParse(`https://example.com/${label}-${number}`).success, `${label} ${number}`).toBe(false);
+    for (const host of ["atm-pin-qwerty", "password-letmein", "pin-b7q4"]) expect(sourceLink.safeParse(`https://${host}.example.com/demo`).success, host).toBe(false);
+    for (const model of ["Router 12 Key Hunter2", "Router 12-Key Hunter2", "Router 12 Key 4711"]) expect(problemWith("Demo", model), model).toBeTruthy();
+    for (const model of ["61-Key Keyboard", "88-Key Digital Piano P-45", "49 Key MIDI Controller MK3", "Keyboard 61-Key"]) expect(problemWith("Demo", model), model).toBeUndefined();
     for (const link of ["atm-pin-qwerty", "password/letmein", "p?id=pin-qwerty"]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(false);
     const price = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: "https://example.com/AKIA", sourceCredit: key })] }] })], TODAY);
     expect(price.refused.length).toBeGreaterThan(0);
