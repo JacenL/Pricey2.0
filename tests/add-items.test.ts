@@ -1,3 +1,4 @@
+import { sourceLink, webLink } from "@/catalogue/types";
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -2799,9 +2800,13 @@ describe("what is saved counts too", () => {
   it("reads a new version together with the saved spelling of the name (S5.5)", async () => {
     const code = (model: string, versions: unknown[]) => [{ category: "other", maker: "Acme", model, twins: null, versions }];
     expect((await addItems(db, code("Code", []), TODAY)).refused).toEqual([]);
-    const { refused } = await addItems(db, code("Co de", [{ details: { edition: "5678" }, prices: [] }]), TODAY);
-    expect(refused).toHaveLength(2);
-    expect(refused[1]).toMatch(/Saved as "Acme Code", maker, model and version together/);
+    for (const work of [addItems, checkItems]) {
+      const { refused } = await work(db, code("Co de", [{ details: { edition: "5678" }, prices: [] }]), TODAY);
+      expect(refused).toHaveLength(2);
+      // Together they are private, so neither is repeated.
+      expect(refused[1]).toMatch(/^Item 1, version 1 of the file: The saved name of this item and this version together /);
+      expect(refused.join()).not.toMatch(/Co ?de|5678/);
+    }
   });
 
   it("refuses another size for a saved picture that has no fingerprint yet, and adds the fingerprint when the size is right", async () => {
@@ -2887,7 +2892,9 @@ describe("nothing private is saved or shown (S5.5)", () => {
       "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
       "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org",
       "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
-      "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
+      "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142",
+      ...["(202)555-0142", "(202)5550142", "202-5550142", "202.555.0142", "202/555/0142", "1(202)555-0142", "202--555--0142", "202,555,0142", "2-0-2-5-5-5-0-1-4-2", "555-0142", "555-01-42", "5-5-5-0-1-4-2", "+12025550142", "tel:2025550142", "+44-20-7946-0142", "x202-555-0142x", "two-zero-two-five-five-five-zero-one-four-two", "123-45-0142", "4111-1111-1111-0142"].map((number) => `https://example.com/call/${number}`),
+      "https://202-555-0142.example.com/", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
       "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
     const places: [string, (link: string) => Record<string, unknown>][] = [
       ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
@@ -2903,8 +2910,28 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
     const plain = ["https://example.com/shop/product/mxk53am/a/magic-mouse-usb%E2%80%91c-white", "https://example.com/is/image/x_1?wid=1200&hei=900&fmt=jpeg&qlt=90", "https://example.com/wiki/File:Phone_(2)_09-04-2022.jpg",
-      "https://example.com/p/A-91106334?variant=40512345678901", "https://example.com/%E6%9D%B1%E4%BA%AC?color=red", "https://example.com/upload/00069055138045_C1N0__97355.1785769449.jpg", "https://example.com/33533fe2-1157-4001-896e-1803b30659c8/passport-case"];
+      "https://example.com/p/A-91106334?variant=40512345678901", "https://example.com/%E6%9D%B1%E4%BA%AC?color=red", "https://example.com/upload/00069055138045_C1N0__97355__88962.1785769449.jpg", "https://example.com/is/airpods-pro-3-gallery-1-202509", "https://cdn.example.com/s/files/1/0657/0023/3325/files/Mini3-5.webp", "https://example.com/33533fe2-1157-4001-896e-1803b30659c8/passport-case", "https://example.com/2026/12/24/Nike-DR8784-004-2.jpg", "https://example.com/A-1_136396059__68569__58252.1785769449.jpg"];
     for (const link of plain) expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: link })] })], TODAY)).refused.filter((line) => line.includes("product link")), link).toEqual([]);
+  });
+
+  it("refuses a number however it is written, and any long wrong link at once", () => {
+    let seed = 7;
+    const random = () => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 2 ** 31;
+    const pick = <T,>(of: readonly T[]) => of[Math.floor(random() * of.length)]!;
+    const shapes = [[3, 3, 4], [3, 7], [6, 4], [3, 4], [1, 3, 3, 4], [3, 2, 4], [4, 4, 4, 4], [2, 2, 4, 4], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [3, 2, 2, 3], [5, 5], [3, 2, 2]];
+    const between = ["-", ".", "_", "/", " ", ",", "--", ") ", ")", "(", " - ", "~", "'", "–", "%2B", ":"];
+    const passed: string[] = [];
+    for (let i = 0; i < 3000; i++) {
+      const one = random() < 0.6 ? pick(between) : undefined;
+      // No group begins with 0, 1 or 2, so none is a day or a year.
+      const number = pick(shapes).map((length) => Array.from({ length }, () => 3 + Math.floor(random() * 7)).join("")).reduce((text, group) => text + (one ?? pick(between)) + group);
+      const link = pick([`https://example.com/call/${number}`, `https://example.com/${number}/x.jpg`, `https://example.com/a-${number}-b`, `https://example.com/p?id=${number}`]);
+      if (sourceLink.safeParse(link).success) passed.push(link);
+    }
+    expect(passed).toEqual([]);
+    const started = performance.now();
+    for (const sign of ["–", "\u200b", "\\"]) expect(webLink.safeParse(`https://example.com/${"a1".repeat(900)}${sign}`).success).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("keeps the names out of what the fingerprint script says", async () => {

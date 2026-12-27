@@ -91,10 +91,11 @@ const versionFields = {
 const linkRule = /^https:\/\/(?!(?:[^/]*\.)?xn--)(?=[^/]{1,253}(?:\/|$))([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](\/\S*)?$/;
 export const webLink = z.string().trim().transform((value, context) => {
   // Only plain characters, and letters and digits of any alphabet. The rest can be invisible.
+  // No character fits both halves of that rule: otherwise a long link with one wrong sign takes forever to refuse.
   // URL repairs controls, backslashes, empty credentials and default ports; refuse
   // those before normalising Unicode hosts, spaces in paths and a missing slash.
   const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
-  const unrepaired = !!authority && !/[@:]/.test(authority) && !/\\/.test(value) && /^(?:[ -~]|(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}])+$/u.test(value);
+  const unrepaired = !!authority && !/[@:]/.test(authority) && !/\\/.test(value) && /^(?:[ -~]|(?![ -~]|\p{Default_Ignorable_Code_Point})[\p{L}\p{N}])+$/u.test(value);
   const link = unrepaired && URL.canParse(value) ? new URL(value).href : "";
   if (link.length <= 2000 && linkRule.test(link)) return link;
   context.addIssue({ code: "custom", message: "must be an https link to a website" });
@@ -107,14 +108,32 @@ const linkFields = new Set(["id", "pid", "sku", "skuid", "itemid", "productid", 
 const pathText = /^(?!.*:\/)[\p{L}\p{M}\p{N}\p{Pd}/._~,()'!+&: ]*$/u;
 const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._,: -]{0,59}$/u;
 const secretWord = /pass-?(?:word|wd|phrase|code)|secret|credential|(?:access|auth|session|bearer|refresh|id)-?token|api-?key|postgres|mongodb|mysql/;
-/** A phone or social security number as people write it. Digits in one piece may as well be the number of a product. */
-const writtenNumber = /(?<![\p{L}\d])(?:(?:\+?1[-. ]*)?\(?[2-9]\d\d\)?[-. ]+\d{3}[-. ]+\d{4}|\d{3}-\d\d-\d{4})(?![\p{L}\d])|\+ *\d(?:[-. ()]*\d){7}|\btel:/iu;
+/** Digits in groups that belong to a file or a product: a day, a UUID, a Nike style code and the number of a Shopify shop. */
+const harmlessDigits = /(?<!\d)(?:(?:19|20)\d\d([-/])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])-(?:0?[1-9]|[12]\d|3[01])-(?:19|20)\d\d)(?!\d)|(?<![\da-f])[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?![\da-f])|(?<![a-z])[a-z]{2}\d{4}-\d{3}(?!\d)|\/s\/files\/1(?:\/\d{4}){3}(?=\/)/gi;
 const privateWords = ["has an email or web address", "looks like an address", "looks like a personal detail"];
 
+const sameSigns = (text: string) => text.normalize("NFKC").replace(/\p{Pd}/gu, "-");
+/**
+ * Whether seven to nineteen digits stand here in several groups, whatever is between them: a phone, card or social security
+ * number. In one piece they may as well be the number of a product.
+ */
+function hasWrittenNumber(text: string): boolean {
+  const plain = sameSigns(text);
+  if (/\btel:|\+ *\d{7}/i.test(plain)) return true;
+  return [...plain.replace(harmlessDigits, "x").matchAll(/\p{Nd}+(?:[^\p{L}\p{Nd}]+\p{Nd}+)+/gu)].some(([run]) => {
+    const count = run.replace(/\P{Nd}/gu, "").length;
+    // Seven are a phone number only as people write one: three and four, three and two pairs, or one by one.
+    if (count === 7) return /^(?:\d{3}\D+\d{4}|\d{3}\D+\d\d\D+\d\d|\d(?:\D+\d){6})$/.test(run);
+    return count > 7 && count <= 19;
+  });
+}
+/** Whether the words of one piece of a link say nothing about a person and name no password. */
 function isPlain(words: string): boolean {
-  const plain = words.normalize("NFKC").replace(/\p{Pd}/gu, "-");
-  if (writtenNumber.test(plain) || writtenNumber.test(plain.replaceAll("_", "-")) || secretWord.test(plain.toLowerCase().replace(/[_. ]+/g, "-"))) return false;
-  return !privateWords.includes(problemWith(plain.replace(/[-_.]+/g, " ")) ?? "");
+  const plain = sameSigns(words);
+  if (secretWord.test(plain.toLowerCase().replace(/[_. ]+/g, "-"))) return false;
+  const spaced = plain.replace(/[-_.]+/g, " ");
+  // Without any digits only a number in words is left ("five five five").
+  return !privateWords.includes(problemWith(spaced) ?? "") && !problemWith(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
 }
 
 /**
@@ -130,8 +149,8 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !writtenNumber.test(hostname) && pathText.test(path) && path.split("/").every(isPlain)
-    && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && isPlain(value));
+  return !hash && !hasWrittenNumber(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain)
+    && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
 export const lookInput = z.strictObject({ category: z.enum(categoryNames), maker: label(60, 8, true), model: label(120, 16) }).superRefine(({ maker, model }, context) => {

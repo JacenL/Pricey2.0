@@ -15,13 +15,15 @@ const emptyReport = (): Report => ({ added: [], refreshed: [], checked: [], unch
 
 /** `key` is the name as the database compares it. */
 type Name = { maker: string; model: string; key: string };
-type Version = { label: string; details: VersionDetails; key: string; prices: PriceInput[] };
+type Version = { label: string; place: number; details: VersionDetails; key: string; prices: PriceInput[] };
 type Picture = { url: string; credit?: string | undefined; sha256: string; width: number; height: number; vector: string };
 type Twin = Name & { label: string; sourceUrl?: string | undefined };
 
 /** One entry of the file, with only those parts in it that are right, and everything that is wrong with it. */
 type Entry = {
   label: string;
+  /** Its number in the file, for what must not be repeated. */
+  place: number;
   category?: Category | undefined;
   name?: Name;
   different: string[];
@@ -195,7 +197,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
   // A refused name may be refused because it is private, so the report gives only its place in the file.
   const label = name ? nameOf(name) : `Item ${index + 1}`;
   const { category } = values;
-  const entry: Entry = { label, category, different: [], versions: [], twins: values.twins ? [] : null, wrongPictures: [], refused: [] };
+  const entry: Entry = { label, place: index + 1, category, different: [], versions: [], twins: values.twins ? [] : null, wrongPictures: [], refused: [] };
   if (name) entry.name = name;
   const wrong = [...issues, ...nameIssues];
   if (wrong.length > 0) entry.refused.push(`${label}: ${sentence(wrong)}`);
@@ -223,7 +225,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
       if (condition) seen.add(condition);
       if (price) prices.push(price);
     }
-    if (right) entry.versions.push({ label: `${label}, ${part}`, details: right, key: "", prices });
+    if (right) entry.versions.push({ place: i + 1, label: `${label}, ${part}`, details: right, key: "", prices });
   }
 
   const shas = new Set<string>();
@@ -388,9 +390,13 @@ function printsDiffer(saved: string, vector: string): boolean {
   return distance > SAME_PRINT + 1e-7; // the database keeps about seven digits of each number
 }
 
-/** The saved look, unless it is another kind of thing than the file says. */
-function sameLook({ look }: Saved, { label, category, refused }: Entry) {
+/** The saved look, unless it is another kind of thing than the file says, or its name and a version of the file make something private together. */
+function sameLook({ look }: Saved, entry: Entry) {
+  const { label, category, refused, versions } = entry;
   if (look && look.category !== category) refused.push(`${label}: Saved under category ${look.category}, not ${category}.`);
+  // The name that is saved stays, also when the file spells it differently, so that is the one a version goes with. Both may be private together, so the report only says where they stand.
+  const together = look ? versions.flatMap(({ details, place }) => togetherProblem(look, details) ? [`Item ${entry.place}, version ${place} of the file: The saved name of this item and this version together ${togetherProblem(look, details)}.`] : []) : [];
+  if (together.length > 0) refused.splice(0, refused.length, ...together);
   return look;
 }
 
@@ -409,9 +415,6 @@ async function saveItem(db: Db, entry: Entry, report: Report): Promise<string[]>
   const id = look?.id ?? await insert(db, "looks", { category: entry.category, maker, model }, "id");
 
   for (const version of entry.versions) {
-    // The name that is saved stays, also when the file spells it differently, so that is the one the version goes with.
-    const problem = look && togetherProblem(look, version.details);
-    if (problem) { refused.push(`${version.label}: Saved as "${nameOf(look)}", maker, model and version together ${problem}.`); continue; }
     const old = saved.versions.find(({ details_key }) => details_key === version.key);
     (old ? report.unchanged : report.added).push(version.label);
     const versionId = old?.id ?? await insert(db, "versions", { look_id: id, details: version.details }, "id");
