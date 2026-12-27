@@ -18,9 +18,16 @@ const camera: Picture = { width: 1280, height: 720 };
 const square: Picture = { width: 1024, height: 1024 };
 
 type Scene = { whole: Row[]; closer: Row[]; at: Point; picture: Picture };
-const eyesOn = (scene: { whole: Row[]; closer: Row[] }) => {
+/** `closer` has places in the closer look at `at` that has the usual size. In a larger one everything stays where it stands. */
+const eyesOn = (scene: { whole: Row[]; closer: Row[]; at?: Point; picture?: Picture }) => {
+  const placed = (part: Box): Row[] => {
+    if (!scene.at || !scene.picture) return scene.closer;
+    const usual = lookOf({ at: scene.at, picture: scene.picture });
+    if (usual.w === part.w && usual.h === part.h) return scene.closer;
+    return scene.closer.map((one) => { const { x, y, w, h } = placeOf(one); return moveRow(one, { x: (usual.x + x * usual.w - part.x) / part.w, y: (usual.y + y * usual.h - part.y) / part.h, w: (w * usual.w) / part.w, h: (h * usual.h) / part.h }); });
+  };
   const models: Models<Picture> = {
-    find: async (_, part) => (part.w === 1 && part.h === 1 ? scene.whole : scene.closer),
+    find: async (_, part) => (part.w === 1 && part.h === 1 ? scene.whole : placed(part)),
     print: async () => [1],
     cut: async (picture, part) => ({ ...picture, part }),
   };
@@ -28,7 +35,7 @@ const eyesOn = (scene: { whole: Row[]; closer: Row[] }) => {
 };
 type Answer = { result: string; box?: Box };
 async function tap({ whole, closer, at, picture }: Scene): Promise<Answer> {
-  const answer = await eyesOn({ whole, closer }).tap(picture, at);
+  const answer = await eyesOn({ whole, closer, at, picture }).tap(picture, at);
   return "thing" in answer ? { result: answer.result, box: answer.thing.box } : { result: answer.result };
 }
 const boxesOf = async ({ whole, picture }: Scene) => (await eyesOn({ whole, closer: [] }).look(picture)).map(({ box, category }) => ({ result: `${category}`, box }));
@@ -984,9 +991,13 @@ describe("a tap where no box is", () => {
       const spots = random.shuffled([0.17, 0.5, 0.83].flatMap((x) => [0.17, 0.5, 0.83].map((y) => ({ x, y }))));
       const whole = names.map((name, i) => row(name, boxAt(spots[i]!.x, spots[i]!.y, random.between(0.1, 0.2), random.between(0.1, 0.2)), random.between(SHOW, 0.98)));
       const living = random.one(neverKinds);
-      const eyes = eyesOn({ whole, closer: [row(living, boxAt(0.5, 0.5, 0.9, 0.9), random.between(SEEN + 0.01, 0.99))] });
+      const scene = { whole, closer: [row(living, boxAt(0.5, 0.5, 0.9, 0.9), random.between(SEEN + 0.01, 0.99))] };
+      const eyes = eyesOn(scene);
       const boxes = await eyes.look(square);
-      for (const one of whole) {
+      // Often everything has moved on since people saw the boxes.
+      const [byX, byY] = random.chance(0.5) ? [random.between(-0.15, 0.15), random.between(-0.15, 0.15)] : [0, 0];
+      scene.whole = whole.map((one) => { const { x, y, w, h } = placeOf(one); return moveRow(one, clip({ x: x + byX, y: y + byY, w, h })); }).filter(({ box: [, , , w, h] }) => w > 0.05 && h > 0.05);
+      for (const one of scene.whole) {
         const at = middle(placeOf(one));
         if (boxes.some(({ box }) => holds(box, at))) continue;
         const { result } = await eyes.tap(square, at);
