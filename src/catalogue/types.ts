@@ -7,12 +7,14 @@ const lock = "api|secret|private|access|auth|signing|encryption|decryption|ssh|v
 const labelWord = "keys?|pass(?:es)?|pins?|puk|codes?|tokens?|log-?ins?|sign-?ins?|user-?(?:name|id)|users?|accounts?|auth|secrets?|combo|combination";
 /** Words for a password or a key, however they are joined: "APIKey", "access_token", "api/key". A "secret" alone is a brand as well. */
 const secretLabel = new RegExp([
-  "pass-?(?:word|wd|phrase|code)", "(?<![a-z])pwd(?![a-z])", "(?:client|api|app|shared|user)-?secret", "secret-?(?:access|token)", "(?<![a-z])credentials?(?![a-z])",
+  "pass-?(?:word|wd|phrase|code)", "(?<![a-z])(?:pwd?|psw|psswd|passwd)(?![a-z])", "(?:client|api|app|shared|user)-?secret", "secret-?(?:access|token)", "(?<![a-z])credentials?(?![a-z])",
   `(?:${lock})-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))`,
   "(?<![a-z])(?:psk|bearer|authorization|otp|totp|2fa|mfa)(?![a-z])", "(?:one-?time|verification|security|recovery|backup|login|auth|pin|sms)-?(?:code|pin|phrase)", "seed-?phrase",
   "(?:door|gate|alarm|unlock|entry|garage|safe|lock|access)-?code(?![a-z])", "(?<![a-z])(?:pin|puk|cvv|cvc|ssn)(?:-?(?:code|number|no))?-\\d{3,}(?![a-z\\d])", "session-?id(?![a-z])", "(?<![a-z])jwt(?![a-z])", "(?:session|auth|login)-?cookie",
   // A thing people buy may be a phone key or a door pin too, so of those only a value makes them a secret.
   `(?<![a-z])(?:${lock})-?(?:pass|pin|login|codes?|tokens?|secrets?)(?![a-z])`, "(?<![a-z])(?:pass|pin|code|token|secret|login)-(?=[a-z]*\\d)(?=\\d*[a-z])[a-z\\d]{6,}(?![a-z\\d])", `(?<![a-z])(?:${labelWord}|cvv|cvc|ssn)-(?:is|was|equals)-`, "(?<![a-z])(?:key|pass|code)-?\\d{4,}(?![a-z\\d])",
+  // "Token Ring" begins with the word. After another word it is the token of something.
+  "[a-z\\d]-tokens?-[a-z\\d]",
   "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql",
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
@@ -184,6 +186,9 @@ function isPlain(words: string): boolean {
 /** Whether a piece of a path is the label of the next one ("/key/…"). */
 const labelPiece = new RegExp(`(?:^|/)(?:${labelWord})/+[^/]`, "i");
 
+/** The same inside one value ("id=key:…"). */
+const labelledValue = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])[^a-z\\d]*(?:[:=,]|[-_ ]{2})`, "i");
+
 /** Whether the pieces of a path are a street address together ("/123/Example/Street"). */
 function hasStreet(path: string): boolean {
   const pieces = sameSigns(path).split(/[/\-_.,: ]+/).filter(Boolean);
@@ -203,7 +208,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !labelPiece.test(path) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !labelPiece.test(path) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
@@ -253,6 +258,8 @@ export function priceInput(category: Category, today: string) {
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (price.highCents < price.lowCents) problem("highCents", "is below the low price");
     if (price.lowCents < least * 100 || price.highCents > most * 100) problem("lowCents", `is not sensible for a ${category}: expected $${least} to $${most}`);
+    // Half a phone number in each of the two is still a phone number. The name of a shop may end in ".com".
+    if (price.sourceCredit && [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success)) problem("sourceCredit", "has something private in it together with the name of the source");
     if (price.pricedOn > today) problem("pricedOn", "is in the future");
     if (price.provider !== "auto.dev" && [price.sourceUrl, ...price.moreSourceUrls].some((url) => /^https:\/\/(?:[a-z0-9-]+\.)*auto\.dev(?:\/|$)/i.test(url))) {
       problem("provider", "Auto.dev sources must use the auto.dev provider");

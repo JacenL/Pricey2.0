@@ -2887,7 +2887,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
   });
 
   it("refuses a password or a key in every name, however its words are joined, and does not repeat it", async () => {
-    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up", "OTP: made-up", "OTP made-up", "WiFi pass: made-up", "Recovery Code made-up", "Seed Phrase made-up", "Session ID made-up", "Session Cookie made-up", "JWT made-up", "whsec_made-up", "Door Code made-up", "glpat-made-up"];
+    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up", "OTP: made-up", "OTP made-up", "WiFi pass: made-up", "Recovery Code made-up", "Seed Phrase made-up", "Session ID made-up", "Session Cookie made-up", "JWT made-up", "whsec_made-up", "Door Code made-up", "glpat-made-up", "WiFi PW Made-Up", "GitHub Token made-up", "PW Made-Up"];
     const places: ((secret: string) => Record<string, unknown>)[] = [
       (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
       (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
@@ -2918,10 +2918,22 @@ describe("nothing private is saved or shown (S5.5)", () => {
             expect(credit(200).safeParse(line).success, line).toBe(false);
             const link = `https://example.com/${line.toLowerCase().replace(/[^a-z\d]+/g, "/")}`;
             expect(sourceLink.safeParse(link).success, link).toBe(false);
+            const field = `https://example.com/?id=${encodeURIComponent(line.replace(/ /g, "-"))}`;
+            expect(sourceLink.safeParse(field).success, field).toBe(false);
           }
         }
       }
     }
+    // Half of it in the name of the source and half in its credit.
+    for (const [sourceName, sourceCredit] of [["Phone 202-555", "0142"], ["Demo 202", "555-0142"], ["Demo API", "Key 1"], ["Demo Password", "Made-Up"]] as const) {
+      const report = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName, sourceCredit })] }] })], TODAY);
+      expect(report.refused.length, sourceName).toBeGreaterThan(0);
+      expect(await db.query("select count(*)::int as n from prices"), sourceName).toEqual([{ n: 0 }]);
+    }
+    for (const [sourceName, sourceCredit] of [["Example Shop", "Photo: Demo Studio"], ["Example.com", "© 2026 Example, Inc."], ["Demo Guide", "Prices by Demo Guide, CC BY 4.0"]] as const) {
+      expect((await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName, sourceCredit })] }] })], TODAY)).refused.filter((line) => line.includes("sourceCredit")), sourceName).toEqual([]);
+    }
+    await db.query("truncate looks, look_twins cascade");
     // No label and no key at all in a name, also one that no list knows.
     for (const model of ["Door: made-up", "Door = made-up", "Door： made-up", "Door＝made-up", `Tag ${"madeup".repeat(4)}`]) {
       const report = await addItems(db, [goodItem({ maker: "Demo", model })], TODAY);
