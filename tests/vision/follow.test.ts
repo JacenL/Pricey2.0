@@ -544,6 +544,49 @@ describe("no unique shift for a partially visible row", () => {
     expect(row([0.59])).toEqual([3]);
   });
 
+  it("retires the replacement too when either watch could have resumed after a pause", () => {
+    const row = watchRow();
+    expect(row([0.62, 0.704])).toEqual([1, 2]);
+    expect(row([0.54, 0.624])).toEqual([1, 2]);
+    expect(row([0.46, 0.544])).toEqual([1, 2]);
+    expect(row([0.46])).toEqual([3]);
+    expect(row([0.38, 0.464])).toEqual([4, 5]);
+  });
+
+  it("does not treat a .001 wobble during the pause as a new speed", () => {
+    const row = watchRow();
+    expect(row([0.62, 0.704])).toEqual([1, 2]);
+    expect(row([0.54, 0.624])).toEqual([1, 2]);
+    expect(row([0.46, 0.544])).toEqual([1, 2]);
+    expect(row([0.461])).toEqual([3]);
+    expect(row([0.38, 0.464])).toEqual([4, 5]);
+  });
+
+  it("checks the other slot even when the next partial picture looks identical", () => {
+    const row = watchRow();
+    expect(row([0.62, 0.704])).toEqual([1, 2]);
+    expect(row([0.536, 0.62])).toEqual([1, 2]);
+    expect(row([0.452, 0.536])).toEqual([1, 2]);
+    expect(row([0.452])).toEqual([3]);
+    // Either the left one stayed or the right one stepped into its place.
+    expect(row([0.452])).toEqual([4]);
+    expect(row([0.368, 0.452])).toEqual([5, 6]);
+  });
+
+  it("forgets a missing number after three misses even when its slot is still known", () => {
+    const { follow, idOf } = startFollowing();
+    const row = (xs: number[]) => {
+      const frame = xs.map(x => seen("Watch", boxAt(x, 0.5, 0.08)));
+      follow(frame);
+      return frame.map(one => idOf(one, frame));
+    };
+    expect(row([0.2, 0.32])).toEqual([1, 2]);
+    expect(row([0.25, 0.369])).toEqual([1, 2]);
+    for (const x of [0.3, 0.3, 0.35, 0.35]) expect(row([x])).toEqual([1]);
+    expect(row([0.4, 0.52])).toEqual([1, 3]);
+    expect(row([0.4, 0.52])).toEqual([1, 3]);
+  });
+
   it("agrees before and after a tap when a noisy partial row is reversed", () => {
     for (const reverse of [false, true]) {
       const { follow, idOf } = startFollowing();

@@ -1715,3 +1715,70 @@ describe("independent detection errors in a moving row (S2.2)", () => {
     });
   }
 });
+
+describe("whole journeys with pauses and restarts (S2.2)", () => {
+  it("keeps every number, including replacements, on its first owner", async () => {
+    let resets = 0, changes = 0;
+    await always(48, async random => {
+      const labels = Array.from({ length: random.whole(2, 4) }, (_, i) => i);
+      const size = random.between(0.03, 0.042);
+      const nearSlot = random.chance(0.5);
+      const spacing = random.between(1.02, nearSlot ? 1.12 : 2);
+      const direction = random.one([-1, 1]);
+      const vertical = random.chance(0.5);
+      const noise = random.one([0, 0.03]);
+      const jitter = () => random.between(-noise, noise) * size;
+      let speed = nearSlot ? Math.min(1.1, spacing + random.between(-0.08, 0.02)) : random.between(0.15, 1);
+      const steps = [0, speed, speed];
+      const gaps: { label: number; start: number; end: number }[] = [];
+      const pauses = random.whole(1, 2);
+      for (let p = 0; p < pauses; p++) {
+        const pause = steps.length;
+        const duration = random.whole(1, 3);
+        const resume = pause + duration;
+        const missed = random.shuffled(labels).slice(0, random.whole(1, 2));
+        for (const label of missed) {
+          const start = random.whole(pause - (p ? 0 : 1), resume);
+          gaps.push({ label, start, end: start + random.whole(1, GAP) });
+        }
+        for (let k = pause; k < resume; k++) steps.push(0);
+        if (random.chance(0.5)) speed *= random.between(0.1, 1);
+        // Follow through the return of every member, including after the final restart.
+        const end = Math.max(resume + 1, ...gaps.map(g => g.end)) + random.whole(1, 2);
+        while (steps.length < end) steps.push(speed);
+      }
+
+      const { follow } = startFollowing();
+      const owner = new Map<number, number>();
+      const last = new Map<number, number>();
+      const story: string[] = [];
+      let along = -steps.reduce((a, b) => a + b) / 2, changed = 0;
+      for (const [k, step] of steps.entries()) {
+        along += step;
+        const visible = labels.filter(i => !gaps.some(g => g.label === i && k >= g.start && k < g.end));
+        const frame = visible.map(i => {
+          const x = 0.5 + (direction * along + (i - (labels.length - 1) / 2) * spacing) * size + jitter();
+          const y = 0.5 + jitter();
+          return seen("Watch", boxAt(vertical ? y : x, vertical ? x : y, size), random.between(0.8, 0.98));
+        });
+        const outlines = follow(random.shuffled(frame));
+        const hits = frame.map(one => {
+          const at = middle(one.box);
+          return outlines.find(b => Math.hypot(middle(b.box).x - at.x, middle(b.box).y - at.y) < size * 0.08)?.id;
+        });
+        story.push(visible.map((i, j) => `${i}@${(direction * along + i * spacing).toFixed(3)}=${hits[j]}`).join(" "));
+        for (const [j, i] of visible.entries()) {
+          const id = hits[j];
+          if (!id || (owner.has(id) && owner.get(id) !== i)) return `noise ${noise}: ${story.join("; ")}`;
+          if (last.has(i) && last.get(i) !== id) changed++;
+          last.set(i, id);
+          owner.set(id, i);
+        }
+      }
+      if (changed) resets++;
+      changes += changed;
+      return "";
+    });
+    console.log(`Round 2c journeys: ${resets}/${SCENES} stories with new ids, ${changes} new ids`);
+  });
+});
