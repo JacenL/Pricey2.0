@@ -2986,6 +2986,14 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  it("refuses spelled-out labels, card details, and a PIN over several parts of a link", () => {
+    for (const text of ["ATM P. I. N. 4711", "P I N 4711", "P A S S W O R D Made-Up", "Card expiry 12/28", "Card security number 123", "CVV 123", "Expires 12/28", "Sort code 12-34-56"]) {
+      expect(problemWith("Demo", text), text).toBeTruthy();
+      expect(credit(200).safeParse(`Photo: ${text}`).success, text).toBe(false);
+    }
+    for (const path of ["atm-pin/4/7/1/1", "atm-pin-for-the-shed/1984", "atm-pin/for/the/shed/1984", "cvv/123"]) expect(sourceLink.safeParse(`https://example.com/${path}`).success, path).toBe(false);
+  });
+
   it("takes names and links that only look a little like a key", () => {
     for (const [maker, model] of [["Logitech", "Pebble Keys 2 K380s"], ["Yubico", "Security Key C NFC"], ["Demo", "61-Key Keyboard"], ["Google", "Pixel Pass"], ["Demo", "Left-Front-Four-Shelf 2025"]] as const) expect(problemWith(maker, model), model).toBeUndefined();
     for (const link of ["products/mice/2025-update/mx-demo-3s-left-front-view-graphite-new-8.png", "is/MXK53?wid=1500&hei=1500&fmt=jpeg&qlt=95"]) expect(sourceLink.safeParse(`https://images.example.com/${link}`).success, link).toBe(true);

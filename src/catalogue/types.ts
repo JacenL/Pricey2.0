@@ -45,13 +45,13 @@ const toAsciiDigit = (d: string) => { const c = d.codePointAt(0)!; const base = 
 const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiDigit).replace(/(?<![a-z])(?:oh|zero|one|two|three|four(?:teen)?|five|six(?:teen|ty)?|seven(?:teen|ty)?|eight(?:een|y)?|nine(?:teen|ty)?|ten|eleven|twelve|thirteen|fifteen|twenty|thirty|forty|fifty)(?![a-z])/gi, (w) => digitWordMap[w.toLowerCase()]!);
 /** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
-const strongLabel = "(?<![a-z])(?:pins?|puk|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination)(?![a-z])";
-const shortNumber = "(?<![a-z\\d])\\d[\\d .-]*\\d(?![a-z\\d])";
+const strongLabel = "(?<![a-z])(?:pins?|puk|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
+const shortNumber = "(?<![a-z\\d])\\d[\\d ./-]*\\d(?![a-z\\d])";
 const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{5,}(?![a-z\\d])";
 const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
 const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${codeNumber}|${codeNumber}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 function hasSecret(...parts: string[]): boolean {
-  const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}\.){2,}\p{L}?(?!\p{L})/gu, (initials) => initials.replaceAll(".", "")); // "P.I.N."
+  const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}[ .-]{1,3}){2,}(?:\p{L}(?!\p{L}))?/gu, (initials) => `${initials.replace(/[ .-]+/g, "")} `); // "P.I.N.", "P I N"
   const numAll = asDigits(all);
   const joined = (group: string[]) =>
     hasLicenseKey(group.join("-").normalize("NFKC"), true)
@@ -239,7 +239,7 @@ const hasPrivatePathLabel = (path: string) => /\/services\/[A-Z0-9]+\/[A-Z0-9]+\
 const hasLabelWord = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 const endsWithLabel = /(?:^|-)(?:pins?|puk|pass|passcodes?|passwords?|codes?|combo|tokens?|secrets?|logins?)$/i;
 /** A path without the years in pieces that have no label and do not follow a label piece: "/mx-keys-s/launch-2025/" stays, "/atm-pin/1984/" does not. */
-const withoutYears = (path: string) => path.split("/").map((piece, i, pieces) => (hasLabelWord.test(normSegment(piece)) || (i > 0 && endsWithLabel.test(normSegment(pieces[i - 1]!))) ? piece : piece.replace(/(?<!\d)(?:19|20)\d\d(?!\d)/g, ""))).join("/");
+const withoutYears = (path: string) => new RegExp(strongLabel, "i").test(path.split("/").map(normSegment).join(" ")) ? path : path.split("/").map((piece, i, pieces) => (hasLabelWord.test(normSegment(piece)) || (i > 0 && endsWithLabel.test(normSegment(pieces[i - 1]!))) ? piece : piece.replace(/(?<!\d)(?:19|20)\d\d(?!\d)/g, ""))).join("/");
 
 /** A UUID, or 16 or more of 0 to 9 and a to f: the name of a picture, or the key of a private page. */
 const longCode = /(?<![a-z\d])(?:[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}|(?=[\da-f]*[a-f])(?=[\da-f]*\d)[\da-f]{16,})(?![a-z\d])/i;
