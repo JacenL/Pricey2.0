@@ -2898,6 +2898,9 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect(report.refused.length, `${i}: ${secret}`).toBeGreaterThan(0);
       expect(formatReport(report), `${i}: ${secret}`).not.toMatch(/made-up/);
     }
+  });
+
+  it("refuses a label in a credit that no credit needs", async () => {
     // A credit may have a ":" only after a word for what a credit is.
     for (const line of ["Wi-Fi key: made-up", "Authorization: Bearer made-up", "PIN: made-up", "Login: made-up", "Photo: Demo, door: made-up", "door=made-up", "door： made-up", "door＝ made-up"]) {
       const report = await addItems(db, [goodItem({ pictures: [goodPicture(0, { credit: line })] })], TODAY);
@@ -2908,22 +2911,9 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: line })] })], TODAY)).refused.filter((text) => text.includes("credit")), line).toEqual([]);
     }
     await db.query("truncate looks, look_twins cascade");
-    // Every word for a secret as a label, whatever it is for and however the two are joined.
-    for (const what of ["", "VPN", "Database", "Server", "Router", "Wi-Fi", "Door", "Email", "Bank", "Laptop", "Demo"]) {
-      for (const word of ["Key", "Pass", "PIN", "Password", "Passcode", "Code", "Token", "Login", "Secret", "Credentials"]) {
-        for (const joined of [": ", " : ", ":", "： ", " is ", " - "]) {
-          for (const value of ["Made-Up", "4711", "Hunter2"]) {
-            const line = `${what} ${word}${joined}${value}`.trim();
-            expect(problemWith("Demo", line), line).toBeTruthy();
-            expect(credit(200).safeParse(line).success, line).toBe(false);
-            const link = `https://example.com/${line.toLowerCase().replace(/[^a-z\d]+/g, "/")}`;
-            expect(sourceLink.safeParse(link).success, link).toBe(false);
-            const field = `https://example.com/?id=${encodeURIComponent(line.replace(/ /g, "-"))}`;
-            expect(sourceLink.safeParse(field).success, field).toBe(false);
-          }
-        }
-      }
-    }
+  });
+
+  it("refuses something private that is split over two fields, and any label or key in a name", async () => {
     // Half of it in the name of the source and half in its credit.
     for (const [sourceName, sourceCredit] of [["Phone 202-555", "0142"], ["Demo 202", "555-0142"], ["Demo API", "Key 1"], ["Demo Password", "Made-Up"]] as const) {
       const report = await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName, sourceCredit })] }] })], TODAY);
@@ -2948,6 +2938,23 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  // Every word for a secret as a label, whatever it is for and however the two are joined.
+  it.each(["", "VPN", "Database", "Server", "Router", "Wi-Fi", "Door", "Email", "Bank", "Laptop", "Demo"])("refuses every label for a secret of a %s", (what) => {
+    for (const word of ["Key", "Pass", "PIN", "Password", "Passcode", "Code", "Token", "Login", "Secret", "Credentials"]) {
+      for (const joined of [": ", " : ", ":", "： ", " is ", " - "]) {
+        for (const value of ["Made-Up", "4711", "Hunter2"]) {
+          const line = `${what} ${word}${joined}${value}`.trim();
+          expect(problemWith("Demo", line), line).toBeTruthy();
+          expect(credit(200).safeParse(line).success, line).toBe(false);
+          const link = `https://example.com/${line.toLowerCase().replace(/[^a-z\d]+/g, "/")}`;
+          expect(sourceLink.safeParse(link).success, link).toBe(false);
+          const field = `https://example.com/?id=${encodeURIComponent(line.replace(/ /g, "-"))}`;
+          expect(sourceLink.safeParse(field).success, field).toBe(false);
+        }
+      }
+    }
+  });
+
   it("never repeats what was typed after the two scripts", async () => {
     const typed = ["private/tmp/demo@example.invalid.json", "password=made-up", "postgresql://demo:made-up@db.example.invalid/shop"];
     const said = async (program: string, args: string[]) => { const { stdout, stderr } = await run(program, args).catch((e: { stdout: string; stderr: string }) => e); return stdout + stderr; };
@@ -2962,28 +2969,32 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   }, 30_000);
 
-  it("refuses a link with a database address, a password, a key or an email in it, wherever a link can stand", async () => {
-    const bad = [`https://example.com/?next=${address}`, `https://example.com/?next=${encodeURIComponent(address)}`, `https://example.com/?next=${twice(address)}`, `https://example.com/go/${address}`,
-      "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
-      "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org",
-      "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
-      "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142",
-      ...["(202)555-0142", "(202)5550142", "202-5550142", "202.555.0142", "202/555/0142", "1(202)555-0142", "202--555--0142", "202,555,0142", "2-0-2-5-5-5-0-1-4-2", "555-0142", "555-01-42", "5-5-5-0-1-4-2", "+12025550142", "tel:2025550142", "+44-20-7946-0142", "x202-555-0142x", "two-zero-two-five-five-five-zero-one-four-two", "123-45-0142", "4111-1111-1111-0142"].map((number) => `https://example.com/call/${number}`),
-      "https://password-made-up.example.com/item", "https://api.key.example.com/made-up", "https://example.com/api/key/made-up", "https://example.com/access/token/made-up", "https://example.com/sk-ant-made-up", "https://example.com/bitlocker/recovery/key/made-up", "https://example.com/wifi/pass/made-up", "https://example.com/glpat-made-up", "https://example.com/door/code/4711", "https://example.com/pin/4711", "https://example.com/puk/12345678", "https://example.com/session/id/made-up", "https://example.com/whsec_made-up", "https://example.com/ghp_madeup", "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
-      "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
-    const places: [string, (link: string) => Record<string, unknown>][] = [
-      ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
-      ["more sources", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ moreSourceUrls: [link] })] }] })],
-      ["picture", (link) => ({ pictures: [goodPicture(0, { url: link })] })],
-      ["twin", (link) => ({ twins: [{ maker: "Acme", model: "Copy", sourceUrl: link }] })],
-    ];
-    for (const [place, put] of places) for (const link of bad) {
+  const bad = [`https://example.com/?next=${address}`, `https://example.com/?next=${encodeURIComponent(address)}`, `https://example.com/?next=${twice(address)}`, `https://example.com/go/${address}`,
+    "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
+    "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org",
+    "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
+    "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142",
+    ...["(202)555-0142", "(202)5550142", "202-5550142", "202.555.0142", "202/555/0142", "1(202)555-0142", "202--555--0142", "202,555,0142", "2-0-2-5-5-5-0-1-4-2", "555-0142", "555-01-42", "5-5-5-0-1-4-2", "+12025550142", "tel:2025550142", "+44-20-7946-0142", "x202-555-0142x", "two-zero-two-five-five-five-zero-one-four-two", "123-45-0142", "4111-1111-1111-0142"].map((number) => `https://example.com/call/${number}`),
+    "https://password-made-up.example.com/item", "https://api.key.example.com/made-up", "https://example.com/api/key/made-up", "https://example.com/access/token/made-up", "https://example.com/sk-ant-made-up", "https://example.com/bitlocker/recovery/key/made-up", "https://example.com/wifi/pass/made-up", "https://example.com/glpat-made-up", "https://example.com/door/code/4711", "https://example.com/pin/4711", "https://example.com/puk/12345678", "https://example.com/session/id/made-up", "https://example.com/whsec_made-up", "https://example.com/ghp_madeup", "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
+    "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
+  const places: [string, (link: string) => Record<string, unknown>][] = [
+    ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
+    ["more sources", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ moreSourceUrls: [link] })] }] })],
+    ["picture", (link) => ({ pictures: [goodPicture(0, { url: link })] })],
+    ["twin", (link) => ({ twins: [{ maker: "Acme", model: "Copy", sourceUrl: link }] })],
+  ];
+  // One test for each place, so each stays short on a slow computer too.
+  it.each(places)("refuses a link with a database address, a password, a key or an email in it, as the link of a %s", async (place, put) => {
+    for (const link of bad) {
       const report = await addItems(db, [goodItem(put(link))], TODAY);
       expect(report.refused, `${place}: ${link}`).toHaveLength(2);
       expect(report.refused[1], `${place}: ${link}`).toMatch(/has more in it than a product link needs/);
       expect(formatReport(report)).not.toMatch(/made-up|demo|0142/);
     }
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+  });
+
+  it("accepts the links of real shops and pictures", async () => {
     const plain = ["https://example.com/shop/product/mxk53am/a/magic-mouse-usb%E2%80%91c-white", "https://example.com/is/image/x_1?wid=1200&hei=900&fmt=jpeg&qlt=90", "https://example.com/wiki/File:Phone_(2)_09-04-2022.jpg",
       "https://example.com/p/A-91106334?variant=40512345678901", "https://example.com/%E6%9D%B1%E4%BA%AC?color=red", "https://example.com/upload/00069055138045_C1N0__97355__88962.1785769449.jpg", "https://example.com/is/airpods-pro-3-gallery-1-202509", "https://cdn.example.com/s/files/1/0657/0023/3325/files/Mini3-5.webp", "https://example.com/33533fe2-1157-4001-896e-1803b30659c8/passport-case", "https://example.com/2026/12/24/Nike-DR8784-004-2.jpg", "https://example.com/image/upload/iphone-17-pro/123669", "https://example.com/headphone/91106334", "https://example.com/A-1_136396059__68569__58252.1785769449.jpg"];
     for (const link of plain) expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: link })] })], TODAY)).refused.filter((line) => line.includes("product link")), link).toEqual([]);
