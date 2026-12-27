@@ -29,6 +29,9 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
   let size = "";
   /** Whether the last boxes are those of a chosen photo. */
   let chosen = false;
+  /** The numbers of the boxes people saw last. */
+  let boxes: ReadonlySet<number> = new Set();
+  const showing = (things: Thing[]) => ((boxes = new Set(things.map(({ id }) => id))), things);
 
   const find = async (picture: Picture, part: Box, turn = upright.turn()) => turnedBack(await models.find(picture, part, turn), turn);
 
@@ -57,12 +60,12 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
   async function outlined(picture: Picture, once: boolean): Promise<Thing[]> {
     const things = await look(picture, !once);
     const chosen = outlines.choose(following.standing(), once);
-    return things.filter(({ id }) => chosen.has(id));
+    return showing(things.filter(({ id }) => chosen.has(id)));
   }
 
   return {
     /** Everything that is followed. */
-    look: (picture: Picture) => look(picture),
+    look: async (picture: Picture) => showing(await look(picture)),
     /** Only what gets an outline on the live picture. */
     watch: (picture: Picture) => outlined(picture, false),
 
@@ -79,7 +82,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const seen = await everything(picture);
       let tapped = decide(seen, at);
       let closer: Seen[] = [];
-      if (needsCloserLook(seen, at)) {
+      if (needsCloserLook(seen, at, (one) => following.isOneOf(boxes, one, seen.filter(isClear)))) {
         const look = onPixels(around(at, picture.width, picture.height), picture);
         const found = settle(await find(picture, look), FAINT);
         tapped = decide(seen, at, look, found);
@@ -91,7 +94,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const fingerprint = await models.print(picture, part, upright.turn());
       const crop = await models.cut(picture, part, upright.turn());
       const category = believed(tapped);
-      const thing = { id: following.idOf(tapped, seen.filter(isClear), closer), box: tapped.box };
+      const thing = { id: following.idOf(tapped, seen.filter(isClear), closer, at), box: tapped.box };
       return category ? { result: "item", thing: { ...thing, category }, crop, fingerprint } : { result: "ask", thing: { ...thing, category }, crop, fingerprint };
     },
   };
