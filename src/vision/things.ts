@@ -240,12 +240,15 @@ function hintsAt(seen: Seen[], at: Point, look: Box): number {
   return !faint || isNever(faint.one.kind) || isBig(faint.one.kind) || cut(faint.one, look) || area(faint.one.box) >= 0.8 ? 0 : 1 + others.length;
 }
 
-/** Whether the first look settles the tap. If not, `decide` needs a closer look around it. Nobody holds anything between two animals. */
-export function needsCloserLook(seen: Seen[], at: Point): boolean {
+/**
+ * Whether the first look settles the tap. If not, `decide` needs a closer look around it. Nobody holds anything between two animals.
+ * `hasBox` says whether people saw a box on it. Without one, nobody has pointed out that thing yet, however sure the first look is.
+ */
+export function needsCloserLook(seen: Seen[], at: Point, hasBox: (one: Seen) => boolean = () => true): boolean {
   const [hit, ...others] = pick(seen.filter(isClear).map(ofWhole), at);
   if (hit && isNever(hit.one.kind)) return !others.length || [hit, ...others].some(({ one }) => one.kind === PERSON);
   if (!hit || others.length) return true;
-  return isBig(hit.one.kind) || !isShown(hit.one);
+  return isBig(hit.one.kind) || !isShown(hit.one) || !hasBox(hit.one);
 }
 
 /** What a closer look at the area `look` saw, with its place in the whole picture. */

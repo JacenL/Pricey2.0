@@ -57,7 +57,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const seen = await everything(picture);
       let tapped = decide(seen, at);
       let closer: Seen[] = [];
-      if (needsCloserLook(seen, at)) {
+      if (needsCloserLook(seen, at, (one) => following.hasBox(one, seen.filter(isClear)))) {
         const look = onPixels(around(at, picture.width, picture.height), picture);
         const found = settle(await models.find(picture, look), FAINT);
         tapped = decide(seen, at, look, found);
@@ -69,7 +69,7 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const fingerprint = await models.print(picture, part);
       const crop = await models.cut(picture, part);
       const category = believed(tapped);
-      const thing = { id: following.idOf(tapped, seen.filter(isClear), closer), box: tapped.box };
+      const thing = { id: following.idOf(tapped, seen.filter(isClear), closer, at), box: tapped.box };
       return category ? { result: "item", thing: { ...thing, category }, crop, fingerprint } : { result: "ask", thing: { ...thing, category }, crop, fingerprint };
     },
   };
