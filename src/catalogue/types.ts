@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { credit as anyCredit, label as anyLabel, problemWith as nameProblem, text, watchCode } from "./names.ts";
 
+/** What a password, a key or a code may be for. */
+const lock = "api|secret|private|access|auth|signing|encryption|decryption|ssh|vpn|ftp|sql|db|database|server|cloud|admin|master|root|host|service|webhook|licen[cs]e|activation|product|account|user|login|recovery|backup|bitlocker|wi-?fi|wlan|wpa\\d?|wep|network|router|hotspot|guest|app|e?mail|bank|wallet|vault|site|web|system|computer|pc|laptop|phone|door|gate|alarm|unlock|entry|garage|safe|house|home|office|locker";
+/** Words that may stand in a name, but not as the label of what comes next. */
+const labelWord = "keys?|pass(?:es)?|pins?|puk|codes?|tokens?|log-?ins?|sign-?ins?|user-?(?:name|id)|users?|accounts?|auth|secrets?|combo|combination";
 /** Words for a password or a key, however they are joined: "APIKey", "access_token", "api/key". A "secret" alone is a brand as well. */
 const secretLabel = new RegExp([
   "pass-?(?:word|wd|phrase|code)", "(?<![a-z])pwd(?![a-z])", "(?:client|api|app|shared|user)-?secret", "secret-?(?:access|token)", "(?<![a-z])credentials?(?![a-z])",
-  "(?:api|secret|private|access|auth|signing|encryption|ssh|licen[cs]e|wi-?fi|wlan|wpa\\d?|wep|network|router|login|master|activation|product|account|user|recovery|backup|bitlocker|decryption|host|service|webhook|root)-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))",
+  `(?:${lock})-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))`,
   "(?<![a-z])(?:psk|bearer|authorization|otp|totp|2fa|mfa)(?![a-z])", "(?:one-?time|verification|security|recovery|backup|login|auth|pin|sms)-?(?:code|pin|phrase)", "seed-?phrase",
   "(?:door|gate|alarm|unlock|entry|garage|safe|lock|access)-?code(?![a-z])", "(?<![a-z])(?:pin|puk|cvv|cvc|ssn)(?:-?(?:code|number|no))?-\\d{3,}(?![a-z\\d])", "session-?id(?![a-z])", "(?<![a-z])jwt(?![a-z])", "(?:session|auth|login)-?cookie",
-  "(?:wi-?fi|wlan|login|user|admin|master|app|network|router|account|root|e?mail)-?(?:pass|pin)(?![a-z])",
+  // A thing people buy may be a phone key or a door pin too, so of those only a value makes them a secret.
+  `(?<![a-z])(?:${lock})-?(?:pass|pin|login|codes?|tokens?|secrets?)(?![a-z])`, "(?<![a-z])(?:pass|pin|code|token|secret|login)-(?=[a-z]*\\d)(?=\\d*[a-z])[a-z\\d]{6,}(?![a-z\\d])", `(?<![a-z])(?:${labelWord}|cvv|cvc|ssn)-(?:is|was|equals)-`, "(?<![a-z])(?:key|pass|code)-?\\d{4,}(?![a-z\\d])",
   "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql",
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
@@ -19,8 +24,10 @@ function hasSecret(...parts: string[]): boolean {
 const SECRET = "has a password or a key in it";
 /** After a ":" a name has a title ("Zelda: Tears of the Kingdom") or a number ("4:3"); anything else there follows a label. No word of a product is this long, but a key is. */
 const notInName = /:(?!(?<=\d:)\d|\s?\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=|[A-Za-z0-9]{20}/u;
+/** A label with its ":" or, right after it, a dash with spaces. */
+const asLabel = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +\\p{Pd} )`, "iu");
 function nameNeedsLess(...parts: string[]): string | undefined {
-  if (hasSecret(...parts)) return SECRET;
+  if (hasSecret(...parts) || asLabel.test(parts.join(" ").normalize("NFKC"))) return SECRET;
   return parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
 }
 /** Everything that keeps a name out of the catalogue. All its parts are read together. */
@@ -31,7 +38,7 @@ export const label: typeof anyLabel = (...rules) => anyLabel(...rules).superRefi
 });
 /** A credit names people, shops and licences. What stands before a ":" must say so: anything else there could be a label for something private. */
 const creditLabel = /(?:^|[,;(|] ?)(?:photo(?:graph)?|picture|image|source|credits?|courtesy|via|licen[cs]e)s?(?: credits?| source| by)?$/i;
-const isCredit = (name: string) => !hasSecret(name) && !/=|[A-Za-z0-9]{24}/.test(name.normalize("NFKC")) && name.normalize("NFKC").split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+const isCredit = (name: string) => !hasSecret(name) && !asLabel.test(name.normalize("NFKC")) && !/=|[A-Za-z0-9]{24}/.test(name.normalize("NFKC")) && name.normalize("NFKC").split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
 export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, or a label that is not for a photo, a source or a licence");
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
@@ -174,6 +181,9 @@ function isPlain(words: string): boolean {
   return !otherProblems.includes(nameProblem(spaced) ?? "") && !nameProblem(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
 }
 
+/** Whether a piece of a path is the label of the next one ("/key/…"). */
+const labelPiece = new RegExp(`(?:^|/)(?:${labelWord})/+[^/]`, "i");
+
 /** Whether the pieces of a path are a street address together ("/123/Example/Street"). */
 function hasStreet(path: string): boolean {
   const pieces = sameSigns(path).split(/[/\-_.,: ]+/).filter(Boolean);
@@ -193,7 +203,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !labelPiece.test(path) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 

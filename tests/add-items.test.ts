@@ -1,4 +1,4 @@
-import { sourceLink, webLink } from "@/catalogue/types";
+import { credit, problemWith, sourceLink, webLink } from "@/catalogue/types";
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -2908,6 +2908,20 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: line })] })], TODAY)).refused.filter((text) => text.includes("credit")), line).toEqual([]);
     }
     await db.query("truncate looks, look_twins cascade");
+    // Every word for a secret as a label, whatever it is for and however the two are joined.
+    for (const what of ["", "VPN", "Database", "Server", "Router", "Wi-Fi", "Door", "Email", "Bank", "Laptop", "Demo"]) {
+      for (const word of ["Key", "Pass", "PIN", "Password", "Passcode", "Code", "Token", "Login", "Secret", "Credentials"]) {
+        for (const joined of [": ", " : ", ":", "： ", " is ", " - "]) {
+          for (const value of ["Made-Up", "4711", "Hunter2"]) {
+            const line = `${what} ${word}${joined}${value}`.trim();
+            expect(problemWith("Demo", line), line).toBeTruthy();
+            expect(credit(200).safeParse(line).success, line).toBe(false);
+            const link = `https://example.com/${line.toLowerCase().replace(/[^a-z\d]+/g, "/")}`;
+            expect(sourceLink.safeParse(link).success, link).toBe(false);
+          }
+        }
+      }
+    }
     // No label and no key at all in a name, also one that no list knows.
     for (const model of ["Door: made-up", "Door = made-up", "Door： made-up", "Door＝made-up", `Tag ${"madeup".repeat(4)}`]) {
       const report = await addItems(db, [goodItem({ maker: "Demo", model })], TODAY);
