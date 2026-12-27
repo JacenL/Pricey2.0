@@ -1309,6 +1309,35 @@ describe("a thing that is seen all the time", () => {
   });
 });
 
+describe("a thing that is only seen faintly", () => {
+  it("is known as another one, so it never gets the number of one like it that is missing (S2.2)", async () => {
+    await always(37, async (random) => {
+      const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
+      const size = random.between(0.08, 0.14);
+      const left = random.between(0.15, 0.3);
+      const right = left + size * random.between(1.1, 3.2);
+      const drift = { x: random.between(-0.15, 0.15) * size, y: random.between(-0.15, 0.15) * size };
+      const [before, missed] = [random.whole(1, 3), random.whole(1, GAP)];
+      const clear = random.whole(before, before + missed);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      const ids = { left: new Set<number>(), right: new Set<number>() };
+      for (let look = 0; look <= before + missed; look++) {
+        const [a, b] = [left, right].map((x) => boxAt(x + drift.x * look, 0.5 + drift.y * look, size)) as [Box, Box];
+        const there = look < before || look === before + missed;
+        const sure = look < clear ? random.between(0.31, 0.36) : random.between(0.85, 0.95);
+        const at = (box: Box, how: number) => row(name, boxAt(middle(box).x, middle(box).y, size), how);
+        scene.whole = random.shuffled([...(there ? [at(a, random.between(0.85, 0.95))] : []), at(b, sure)]);
+        const outlines = await eyes.look(square);
+        for (const { id, box } of outlines) (overlap(box, a) > overlap(box, b) ? ids.left : ids.right).add(id);
+        story.push(`${there ? middle(a).x.toFixed(3) : "-"}, ${middle(b).x.toFixed(3)} at ${sure.toFixed(2)} gives ${outlines.map((one) => `${one.id} at ${middle(one.box).x.toFixed(3)}`).join(", ")}`);
+      }
+      return ids.left.size === 1 && ids.right.size === 1 && ![...ids.left].some((id) => ids.right.has(id)) ? "" : `${name} ${size.toFixed(3)} wide: ${story.join("; ")}`;
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {
