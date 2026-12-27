@@ -472,6 +472,15 @@ describe("following", () => {
     expect(byX(follow(pair(0.4, 0.501)))).toEqual([1, 2]);
   });
 
+  it("keeps the numbers of a moving row when one is missed and the others stand where their neighbours were", () => {
+    const { follow } = startFollowing();
+    const row = (xs: number[]) => ids(follow(xs.map((x) => seen("Watch", boxAt(x, 0.5, 0.14)))));
+    const [id1, id2, id3] = row([0.1, 0.25, 0.4]);
+    expect(row([0.24, 0.39, 0.54])).toEqual([id1, id2, id3]);
+    expect(row([0.39, 0.54]).slice(0, 2)).toEqual([id1, id2]);
+    expect(row([0.54, 0.69, 0.84])).toEqual([id1, id2, id3]);
+  });
+
   it("forgets a track made by a tap after more than GAP empty looks", () => {
     const { follow, idOf } = startFollowing();
     const watch = seen("Watch", boxAt(0.5, 0.5, 0.1));
