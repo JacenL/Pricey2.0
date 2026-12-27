@@ -21,26 +21,45 @@ const secretLabel = new RegExp([
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
 const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test|svcacct|admin|or-v1)-|[srp]k_(?:live|test)_|gh[pousr]_|github_pat_|x(?:ox[abprs]|app)-|A[SKIB]IA[0-9A-Z]{12}|AIza[\w-]{16}|GOCSPX-[\w-]{10}|gl(?:pat|oas|dt|ft|cbt)-|npm_|hf_|pypi-|do[por]_v1_|npg_|sbp_|vcp_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
-/** What a license key looks like: three or more groups of four or five, with letters and digits. */
-const licenseKey = /(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*(?:[A-Za-z][A-Za-z0-9-]*\d|\d[A-Za-z0-9-]*[A-Za-z]))[A-Za-z0-9]{4,5}(?:-[A-Za-z0-9]{4,5}){2,}(?![A-Za-z0-9-])/;
-/** Across two fields joined with "-", require an adjacent letter and digit inside a group so "Alpha 1234" + "5678" stays allowed. */
-const splitLicenseKey = /(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*(?:[A-Za-z]\d|\d[A-Za-z]))[A-Za-z0-9]{4,5}(?:-[A-Za-z0-9]{4,5}){2,}(?![A-Za-z0-9-])/;
+/** What a license key looks like: three or more groups of four or five, with letters and digits, alone or after its label. In a longer word two groups must mix both themselves ("left-front-view" is no key). */
+const keyGroups = /(?<![a-z\d])[a-z\d]{4,5}(?:-[a-z\d]{4,5}){2,}(?![a-z\d])/gi;
+const keyLabel = new RegExp(`(?<![a-z])(?:${labelWord}|licen[cs]e|serial|product|activation)-`, "gi");
+const mixesBoth = (text: string) => /[a-z]/i.test(text) && /\d/.test(text);
+const hasLicenseKey = (text: string, split = false) => {
+  const plain = text.replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/gi, " ").replace(keyLabel, " ");
+  return [...plain.matchAll(keyGroups)].some(({ 0: key, index }) => {
+    const alone = plain[index - 1] !== "-" && plain[index + key.length] !== "-";
+    const needed = alone ? (split ? 1 : 0) : 2;
+    return mixesBoth(key) && key.split("-").filter(mixesBoth).length >= needed;
+  });
+};
 /** A single piece of 16+ letters and digits with both kinds is a key, not a word or a decimal shop number. */
 const keyLike = /(?<![A-Za-z0-9])(?![\da-f]+(?![A-Za-z0-9]))(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}(?![A-Za-z0-9])/;
 const looksLikeTokenHalf = (part: string) => { const trimmed = part.trim(); return !!trimmed && !/\s/.test(trimmed) && /[A-Za-z]\d|\d[A-Za-z]|[a-z][A-Z]/.test(trimmed); };
+/** Any Unicode decimal digit -> ASCII 0-9, and spoken digit words -> digits for detection only. */
+const digitWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const tenWords = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const digitWordMap: Record<string, string> = { oh: "0", ...Object.fromEntries([...digitWords.map((word, i) => [word, String(i)]), ...tenWords.map((word, i) => [word, String(20 + 10 * i)])]) };
+const digitBases = [0x30, 0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0xf20, 0x1040, 0x17e0, 0x1810, 0xff10];
+const toAsciiDigit = (d: string) => { const c = d.codePointAt(0)!; const base = digitBases.find((b) => c >= b && c < b + 10); return base === undefined ? d : String(c - base); };
+const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiDigit).replace(/(?<![a-z])(?:oh|zero|one|two|three|four(?:teen)?|five|six(?:teen|ty)?|seven(?:teen|ty)?|eight(?:een|y)?|nine(?:teen|ty)?|ten|eleven|twelve|thirteen|fifteen|twenty|thirty|forty|fifty)(?![a-z])/gi, (w) => digitWordMap[w.toLowerCase()]!);
 /** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
-const pinAndNumber = /(?<![a-z])(?:pins?|puk|pass-?codes?|pin-?codes?|passwords?)(?![a-z]).*?(?<![a-z\d])\d[\d .-]*\d(?![a-z\d])|(?<![a-z\d])\d[\d .-]*\d(?![a-z\d]).*?(?<![a-z])(?:pins?|puk|pass-?codes?|pin-?codes?|passwords?)(?![a-z])/i;
+const strongLabel = "(?<![a-z])(?:pins?|puk|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination)(?![a-z])";
+const shortNumber = "(?<![a-z\\d])\\d[\\d .-]*\\d(?![a-z\\d])";
+const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{5,}(?![a-z\\d])";
+const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
 const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${codeNumber}|${codeNumber}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}\.){2,}\p{L}?(?!\p{L})/gu, (initials) => initials.replaceAll(".", "")); // "P.I.N."
+  const numAll = asDigits(all);
   const joined = (group: string[]) =>
-    splitLicenseKey.test(group.join("-").normalize("NFKC"))
+    hasLicenseKey(group.join("-").normalize("NFKC"), true)
     || (group.length > 1 && group.every(looksLikeTokenHalf) && keyLike.test(group.join("").normalize("NFKC")))
     || ["", "-", "_"].some((sign) => secretValue.test(group.join(sign).normalize("NFKC")));
   // One key may stand in two adjacent fields (or all fields together), with or without the sign that was between its halves.
   const split = parts.length > 1 && (joined(parts) || parts.slice(0, -1).some((_, i) => joined(parts.slice(i, i + 2))));
-  return secretValue.test(all) || licenseKey.test(all) || split || labelAndNumber.test(all) || pinAndNumber.test(all) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
+  return secretValue.test(all) || hasLicenseKey(all) || split || labelAndNumber.test(numAll) || pinAndNumber.test(numAll) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
 }
 const SECRET = "has a password or a key in it";
 /** After a ":" a name has a title ("Zelda: Tears") or a number ("4:3"); anything else follows a label. No word of a product is this long or has a key shape. */
@@ -218,8 +237,9 @@ const privatePathLabel = new RegExp(`^(?:(?:${labelWord})(?:-|$)|(?:magic-link|o
 const hasPrivatePathLabel = (path: string) => /\/services\/[A-Z0-9]+\/[A-Z0-9]+\/[^/]/i.test(path) || path.split("/").filter(Boolean).slice(0, -1).some((seg) => privatePathLabel.test(normSegment(seg)));
 
 const hasLabelWord = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
-/** A path without the years in pieces that have no label: "/mx-keys/launch-2025/" names no code, "/pin-1984/" does. */
-const withoutYears = (path: string) => path.split("/").map((piece) => (hasLabelWord.test(normSegment(piece)) ? piece : piece.replace(/(?<!\d)(?:19|20)\d\d(?!\d)/g, ""))).join("/");
+const endsWithLabel = /(?:^|-)(?:pins?|puk|pass|passcodes?|passwords?|codes?|combo|tokens?|secrets?|logins?)$/i;
+/** A path without the years in pieces that have no label and do not follow a label piece: "/mx-keys-s/launch-2025/" stays, "/atm-pin/1984/" does not. */
+const withoutYears = (path: string) => path.split("/").map((piece, i, pieces) => (hasLabelWord.test(normSegment(piece)) || (i > 0 && endsWithLabel.test(normSegment(pieces[i - 1]!))) ? piece : piece.replace(/(?<!\d)(?:19|20)\d\d(?!\d)/g, ""))).join("/");
 
 /** A UUID, or 16 or more of 0 to 9 and a to f: the name of a picture, or the key of a private page. */
 const longCode = /(?<![a-z\d])(?:[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}|(?=[\da-f]*[a-f])(?=[\da-f]*\d)[\da-f]{16,})(?![a-z\d])/i;

@@ -2976,6 +2976,40 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  it.each(["PIN", "ATM PIN", "password", "passcode", "gate code", "key code", "token", "secret", "PUK", "combo"])("refuses the label %s with every form of a value, on either side", (name) => {
+    for (const value of ["4711", "1984", "47 11", "4-7-1-1", "four seven one one", "forty-seven eleven", "4 seven 1 one", "hunter2", "Made-Up1!", "AB12-CD34-EF56-GH78"]) {
+      for (const text of [`${name} ${value}`, `${name}-${value}`, `${name}: ${value}`, `${name} for the shed ${value}`, `${name} (${value})`, `${value} ${name}`]) {
+        expect(problemWith("Demo", text), text).toBeTruthy();
+        expect(credit(200).safeParse(`Photo: ${text}`).success, text).toBe(false);
+        expect(sourceLink.safeParse(`https://example.com/p/${encodeURIComponent(text.replace(/[ :()!]+/g, "-"))}`).success, text).toBe(false);
+      }
+    }
+  });
+
+  it("takes names and links that only look a little like a key", () => {
+    for (const [maker, model] of [["Logitech", "Pebble Keys 2 K380s"], ["Yubico", "Security Key C NFC"], ["Demo", "61-Key Keyboard"], ["Google", "Pixel Pass"], ["Demo", "Left-Front-Four-Shelf 2025"]] as const) expect(problemWith(maker, model), model).toBeUndefined();
+    for (const link of ["products/mice/2025-update/mx-demo-3s-left-front-view-graphite-new-8.png", "is/MXK53?wid=1500&hei=1500&fmt=jpeg&qlt=95"]) expect(sourceLink.safeParse(`https://images.example.com/${link}`).success, link).toBe(true);
+  });
+
+  it("refuses mixes of label, value form, join and place (round 17c)", () => {
+    for (const val of ["4711", "1984", "47 11", "4-7-1-1", "four seven one one", "four-seven-one-one", "4 seven 1 one", "double four seven one", "٤٧١١", "４７１１"]) {
+      for (const lbl of ["ATM PIN", "gate code"]) {
+        const line = `${lbl} ${val}`;
+        expect(problemWith("Demo", line), line).toBeTruthy();
+        expect(credit(200).safeParse(line).success, line).toBe(false);
+        expect(sourceLink.safeParse(`https://example.com/${encodeURIComponent(lbl.toLowerCase().replace(/ /g, "-"))}/${encodeURIComponent(val.replace(/ /g, "-"))}`).success, line).toBe(false);
+      }
+    }
+    for (const line of ["License-AB12-CD34-EF56-GH78", "Pin-AB12-CD34-EF56-GH78", "AB12-CD34-EF56-GH78"]) {
+      expect(problemWith("Demo", line), line).toBeTruthy();
+      expect(credit(200).safeParse(line).success, line).toBe(false);
+      expect(sourceLink.safeParse(`https://example.com/${line}`).success, line).toBe(false);
+    }
+    expect(sourceLink.safeParse("https://example.com/atm-pin/1984").success).toBe(false);
+    expect(sourceLink.safeParse("https://resource.logitech.com/content/dam/logitech/en/products/keyboards/mx-keys-s/migration-assets-for-delorean-2025/gallery/mx-keys-s-top-view-graphite-us.png").success).toBe(true);
+    expect(sourceLink.safeParse("https://example.com/images/demo-black-2024-a123.jpg").success).toBe(true);
+  });
+
   it("refuses something private that is split over two fields, and any label or key in a name", async () => {
     // Half of it in the name of the source and half in its credit.
     for (const [sourceName, sourceCredit] of [["Phone 202-555", "0142"], ["Demo 202", "555-0142"], ["Demo API", "Key 1"], ["Demo Password", "Made-Up"]] as const) {
