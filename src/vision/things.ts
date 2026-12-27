@@ -251,6 +251,12 @@ export function needsCloserLook(seen: Seen[], at: Point): boolean {
 /** What a closer look at the area `look` saw, with its place in the whole picture. */
 export const inWhole = (one: Seen, look: Box): Seen => ({ ...one, box: { x: look.x + one.box.x * look.w, y: look.y + one.box.y * look.h, w: one.box.w * look.w, h: one.box.h * look.h } });
 
+/**
+ * Whether a closer look has a person, an animal or a paper under the finger. For something that got no box, only this
+ * speaks against a first look that settles the tap: the rest of a closer look is often just a slice of something large.
+ */
+export const objects = (closer: Seen[], at: Point, look: Box) => neversAt(closer.map((one) => inWhole(one, look)), at).length > 0;
+
 /** Both looks as one list, with places in the whole picture. What both have is there once, as the surer one saw it. */
 function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
   const sights = [...seen].sort(inOrder).map(ofWhole);

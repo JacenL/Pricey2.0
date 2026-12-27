@@ -977,6 +977,51 @@ describe("two things that cross", () => {
   });
 });
 
+describe("a tap where no box is", () => {
+  it("never sends what a closer look takes for a person or an animal (S2.3, S2.6)", async () => {
+    await always(25, async (random) => {
+      const names = Array.from({ length: random.whole(1, 9) }, () => thingKind(random));
+      const spots = random.shuffled([0.17, 0.5, 0.83].flatMap((x) => [0.17, 0.5, 0.83].map((y) => ({ x, y }))));
+      const whole = names.map((name, i) => row(name, boxAt(spots[i]!.x, spots[i]!.y, random.between(0.1, 0.2), random.between(0.1, 0.2)), random.between(SHOW, 0.98)));
+      const living = random.one(neverKinds);
+      const eyes = eyesOn({ whole, closer: [row(living, boxAt(0.5, 0.5, 0.9, 0.9), random.between(SEEN + 0.01, 0.99))] });
+      const boxes = await eyes.look(square);
+      for (const one of whole) {
+        const at = middle(placeOf(one));
+        if (boxes.some(({ box }) => holds(box, at))) continue;
+        const { result } = await eyes.tap(square, at);
+        if (result === "item" || result === "ask") return `${kinds[kindOfRow(one)]} at ${sureOf(one).toFixed(2)} has no box, a closer look sees ${living}, and the tap gives ${result}`;
+      }
+      return "";
+    });
+  });
+});
+
+describe("two of a kind that cross", () => {
+  it("have two numbers for a finger that is on only one of them (S2.2)", async () => {
+    await always(26, async (random) => {
+      const name = thingKind(random);
+      const size = random.between(0.1, 0.25);
+      const share = random.between(0.02, 0.9);
+      const [left, right] = [boxAt(0.5 - (size * share) / 2, 0.5, size), boxAt(0.5 + (size * share) / 2, 0.5, size)];
+      // From here on they are one place, and so one thing.
+      if (isBig(kindOf(name)) || overlap(left, right) >= ONE - 0.02) return undefined;
+      const sure = random.between(SHOW, 0.98);
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const far = (0.5 - size) / 4;
+      for (const more of [far, (far * 2) / 3, far / 3, 0]) {
+        scene.whole = random.shuffled([row(name, { ...left, x: left.x - more }, sure), row(name, { ...right, x: right.x + more }, sure)]);
+        await eyes.look(square);
+      }
+      const edge = (right.x - left.x) / 2;
+      const [one, other] = [await eyes.tap(square, { x: left.x + edge, y: 0.5 }), await eyes.tap(square, { x: right.x + right.w - edge, y: 0.5 })];
+      if (!("thing" in one) || !("thing" in other)) return "";
+      return one.thing.id === other.thing.id ? `two of ${name}, ${size.toFixed(2)} wide and ${(size * share).toFixed(2)} apart, both have number ${one.thing.id}` : "";
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {

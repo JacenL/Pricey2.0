@@ -78,6 +78,10 @@ export function startOutlines() {
     /** `once` for a photo: there is only one look at it. */
     choose(followed: Followed[], once = false): Set<number> {
       last = new Map(followed.map(({ id, now }) => [id, [...(last.get(id) ?? []), now].slice(-LOOKS)]));
+      // One missed look is a blink. After two, or when everything is gone at once, people have turned the phone away.
+      const had = followed.filter(({ id }) => drawn.has(id));
+      const away = had.length > 1 && had.every(({ now }) => now === 0);
+      for (const { id } of had) if (away || last.get(id)!.slice(-2).every((now) => now === 0)) drawn.delete(id);
       const before = places;
       places = new Map(followed.map(({ id, box }) => [id, middle(box)]));
       const steady = ({ id, now, box }: Followed) => {

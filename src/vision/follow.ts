@@ -403,11 +403,17 @@ export function startFollowing() {
     },
     /** The things of the last look again, with what decides about their outlines. */
     standing: (): Followed[] => tracks.filter((track) => track.picked).map((track) => ({ id: track.id, kind: track.kind, now: track.missed ? 0 : track.now, box: clip(track.shown) })),
+    /** Whether it is one of the things with these numbers, or another answer for the same thing. */
+    isOneOf(ids: ReadonlySet<number>, one: Seen, seen: Seen[]): boolean {
+      const matched = match(followed(seen));
+      const itself = matched.get(one);
+      return (!!itself && ids.has(itself.id)) || [...matched].some(([thing, track]) => ids.has(track.id) && overlap(thing.box, one.box) >= ONE);
+    },
     /**
      * The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its
      * new number. `closer` is what the closer look saw, with places in the whole picture.
      */
-    idOf(tapped: Seen, seen: Seen[] = [], closer: Seen[] = []): number {
+    idOf(tapped: Seen, seen: Seen[] = [], closer: Seen[] = [], at: Point = middle(tapped.box)): number {
       const things = followed(seen);
       // A closer look may have given it a slightly different box, and may do so again in the next tap.
       const samest = <T extends { thing: Seen }>(among: T[]) =>
@@ -432,8 +438,9 @@ export function startFollowing() {
       if (!known && !before) taps.push({ thing: one, track });
       const place = latest.find(({ thing }) => inOrder(thing, one) === 0);
       if (place) place.track ??= track;
-      // Two answers that are about equally sure and nearly in the same box are one thing. It has the number of its outline.
-      const outlined = track.picked ? undefined : [...matched].find(([thing, other]) => other.picked && overlap(thing.box, one.box) >= 0.65 && one.sure * ABOUT <= thing.sure);
+      // Two answers that are about equally sure and nearly in the same box are one thing for a finger on both. It has the number
+      // of its outline. A finger beside that outline means the other one.
+      const outlined = track.picked ? undefined : [...matched].find(([thing, other]) => other.picked && holds(thing.box, at) && overlap(thing.box, one.box) >= 0.65 && one.sure * ABOUT <= thing.sure);
       return (outlined?.[1] ?? track).id;
     },
     /** Another picture altogether, such as a chosen photo. Numbers are never used twice. */
