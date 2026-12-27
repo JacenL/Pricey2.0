@@ -70,6 +70,11 @@ describe("looking and tapping", () => {
     }
   });
 
+  it("gives nothing just beside a dog that also looks like a toy (S2.6)", async () => {
+    const [dog, toy] = [row("Dog", boxAt(0.5, 0.5), 0.98), row("Stuffed Toy", boxAt(0.5, 0.5), 0.8)];
+    for (const x of [0.5, 0.61]) expect((await eyesOn([dog, toy], [row("Dog", boxAt(0.5, 0.5, 0.5), 0.98)]).tap(camera, { x, y: 0.5 })).result).toBe("nothing");
+  });
+
   it("looks again when the finger is not in the box that people saw, also when the thing in it moved there (S2.3, S2.6)", async () => {
     const eyes = eyesOn([row("Car", boxAt(0.35, 0.5), 0.9)], [row("Cat", boxAt(0.5, 0.5, 0.6), 0.96)]);
     expect(await eyes.look(camera)).toHaveLength(1);

@@ -217,6 +217,12 @@ function pick(sights: Sight[], at: Point): Sight[] {
 }
 export const under = (seen: Seen[], at: Point) => pick(seen.map(ofWhole), at)[0]?.one;
 
+/**
+ * Of answers in one place `settle` keeps the surest, but two things that cross can come that close too. So when the finger is
+ * only on another one of them, that one counts here.
+ */
+const underFinger = (seen: Seen[], at: Point) => seen.map((one) => (holds(one.box, at) ? one : one.also?.find((other) => holds(other.box, at) && isClear(other) === isClear(one)) ?? one)).sort(inOrder);
+
 /** A square around the tap, half as wide as the picture's shorter side, kept inside the picture. It grows until all of `thing` is in it, for a slice of something large looks like something else. */
 export function around(at: Point, width: number, height: number, thing?: Box): Box {
   const room = thing && withRoom(thing);
@@ -244,7 +250,7 @@ function hintsAt(seen: Seen[], at: Point, look: Box): number {
 
 /** Whether the first look settles the tap. If not, `decide` needs a closer look around it. Nobody holds anything between two animals. */
 export function needsCloserLook(seen: Seen[], at: Point): boolean {
-  const [hit, ...others] = pick(seen.filter(isClear).map(ofWhole), at);
+  const [hit, ...others] = pick(underFinger(seen, at).filter(isClear).map(ofWhole), at);
   if (hit && isNever(hit.one.kind)) return !others.length || [hit, ...others].some(({ one }) => one.kind === PERSON);
   if (!hit || others.length) return true;
   return isBig(hit.one.kind) || !isShown(hit.one);
@@ -278,7 +284,9 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
  * `look` has, with places as shares of that area. Both with faint things included. Which of the two looks found
  * something makes no difference, unless the closer look cuts it off.
  */
-export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = []): Seen | "closer" | "nothing" {
+export function decide(whole: Seen[], at: Point, look?: Box, near: Seen[] = []): Seen | "closer" | "nothing" {
+  const seen = underFinger(whole, at);
+  const closer = look ? underFinger(near, { x: (at.x - look.x) / look.w, y: (at.y - look.y) / look.h }) : near;
   const sights = look ? together(seen, closer, at, look) : seen.map(ofWhole);
   /** The big thing of the whole picture, seen again. The closer look often sees only a part of it, or gives it another name. */
   const isPart = ({ one, close, cut }: Sight) => close && isBig(one.kind) && sights.some(({ one: big, close }) => !close && isBig(big.kind) && isClear(big) && holds(big.box, at) &&
@@ -338,6 +346,16 @@ export function decide(seen: Seen[], at: Point, look?: Box, closer: Seen[] = [])
   });
   if (loses(best) || between) {
     return clear.some(({ one }) => !isNever(one.kind) && one.sure >= SHOW && reaches(one)) || hints ? "closer" : "nothing";
+  }
+  if (!holds(best.one.box, at)) {
+    // The finger is just beside it. It gets nothing that a finger on its nearest edge would not get.
+    // A hair inside that edge, so rounding never puts it beside the thing again.
+    const { x, y, w, h } = best.one.box;
+    const within = (from: number, size: number, place: number) => Math.min(from + size * (1 - 1e-6), Math.max(from + size * 1e-6, place));
+    const on = decide(whole, { x: within(x, w, at.x), y: within(y, h, at.y) }, look, near);
+    if (typeof on === "string") return on;
+    if (!isOneBox(on, best.one)) return "closer";
+    if (on.doubt) return on;
   }
   // Something small may be on the big thing, but we cannot tell what. The big thing is not sent without asking.
   return best.one === big && hints ? { ...big, doubt: true } : best.one;
