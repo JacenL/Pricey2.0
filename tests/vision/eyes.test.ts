@@ -44,6 +44,14 @@ describe("looking and tapping", () => {
     expect(eyes.asked).toEqual(["whole", "whole", "part"]);
   });
 
+  it("keeps something large without a box when a closer look has only a slice of it", async () => {
+    const watches = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((x) => row("Watch", boxAt(x, 0.1, 0.1), 0.95));
+    const eyes = eyesOn([...watches, row("Car", boxAt(0.5, 0.6, 0.9, 0.7), 0.85)], [row("Mouse", boxAt(0.5, 0.5, 1), 0.7), row("Person", boxAt(0.5, 0.5, 1), 0.25)]);
+    expect(await eyes.look(camera)).toHaveLength(6);
+    expect(await eyes.tap(camera, { x: 0.5, y: 0.6 })).toMatchObject({ result: "item", thing: { category: "car" } });
+    expect(eyes.asked).toEqual(["whole", "whole", "part", "print"]);
+  });
+
   it("keeps two watches apart that cross, when each is tapped at its own outer edge (S2.2)", async () => {
     const eyes = eyesOn([row("Watch", boxAt(0.3, 0.5), 0.9), row("Watch", boxAt(0.7, 0.5), 0.9)]);
     await eyes.look(camera);
