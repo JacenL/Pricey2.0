@@ -177,6 +177,8 @@ type Sight = {
   cut: boolean;
   /** Clear enough to win on a person, an animal or a paper. */
   strong: boolean;
+  /** One of the looks has it in the very place of somebody who is too faint to be sure of. */
+  almost?: boolean;
 };
 const ofWhole = (one: Seen): Sight => ({ one, close: false, cut: false, strong: isShown(one) });
 
@@ -275,13 +277,18 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
       .sort((a, b) => overlap(b.one.box, sight.one.box) - overlap(a.one.box, sight.one.box))[0];
     if (!twin) { sights.push(sight); continue; }
     both.add(twin);
+    // One of the looks has it in the very place of somebody, and being surer of it in the other look does not take them away.
+    const doubt = twin.one.doubt || sight.one.doubt;
+    const isIn = (all: Sight[], here: Seen) => all.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, here) || isOneBox(one, here)));
+    twin.almost = isIn(sights.filter(({ close }) => !close), twin.one) || isIn(near, sight.one);
     const [best, other] = sight.one.sure > twin.one.sure ? [sight.one, twin.one] : [twin.one, sight.one];
     const rival = Math.max(best.rival ?? 0, alike(best.kind, other.kind) ? other.rival ?? 0 : other.sure);
     if (holds(other.box, at) && !holds(best.box, at)) {
       // The two looks never put it in exactly the same place. It stays where the finger is on it, and another kind there is in doubt.
       twin.one = alike(best.kind, other.kind) ? { ...best, box: other.box, rival } : { ...other, rival: Math.max(other.rival ?? 0, best.sure) };
     } else twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
-    twin.strong ||= sight.strong;
+    twin.strong = !doubt && (twin.strong || sight.strong);
+    if (doubt) twin.one = { ...twin.one, doubt };
   }
   // When each look sees something else in about one place, nobody can tell which it is.
   const alone = sights.filter((sight) => !both.has(sight) && !sight.cut && !isNever(sight.one.kind) && isClear(sight.one));
@@ -317,7 +324,7 @@ export function decide(whole: Seen[], at: Point, look?: Box, near: Seen[] = []):
   function loses(best: Sight): boolean {
     const faint = [seen, look ? closer.map((one) => inWhole(one, look)) : []].flatMap((all) => neversAt(all.filter(({ kind, box }) => !isBig(kind) || area(box) <= area(best.one.box)), at, ALMOST));
     const itself = !best.one.doubt && sights.some(({ one }) => isNever(one.kind) && one.sure >= ALMOST && (samePlace(one, best.one) || isOneBox(one, best.one)));
-    return itself || (faint.length > 0 && !beats(best, faint));
+    return itself || (!best.one.doubt && !!best.almost) || (faint.length > 0 && !beats(best, faint));
   }
 
   let group = pick(clear, at);

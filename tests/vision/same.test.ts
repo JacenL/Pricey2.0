@@ -1225,6 +1225,24 @@ describe("an animal in the same answer as a person", () => {
   });
 });
 
+describe("something in the very place of a person or an animal", () => {
+  it("is never given or asked about, however sure the closer look is of it (S2.6)", async () => {
+    await always(39, async (random) => {
+      const [held, living] = [thingKind(random), random.one(["Person", "Person", "Dog", "Cat", "Horse", "Wild Bird"] as const)];
+      const at = { x: random.between(0.4, 0.6), y: random.between(0.4, 0.6) };
+      const size = random.between(0.1, 0.35);
+      const box = boxAt(at.x, at.y, size, size * random.between(0.7, 1.4));
+      // A phone can fill the hand that holds it, so next to a person only the very same box says that it may be them.
+      const beside = (by: number): Box => ({ ...box, x: box.x + random.between(-by, by) * box.w, y: box.y + random.between(-by, by) * box.h });
+      const scene: Scene = { at, picture: random.one([camera, square]), closer: [], whole: random.shuffled([row(living, box, random.between(SEEN + 0.02, 0.99)), row(held, beside(living === "Person" ? 0.001 : 0.03), random.between(SEEN + 0.02, 0.99))]) };
+      // The closer look is as sure as it likes, and may miss the person or see them too.
+      scene.closer = [row(held, beside(0.05), random.between(SEEN + 0.02, 0.99)), ...(random.chance(0.3) ? [row(living, beside(0.05), random.between(0.05, 0.99))] : [])].flatMap((one) => inLook(one, lookOf(scene)));
+      const [outlines, answer] = [await boxesOf(scene), await tap(scene)];
+      return outlines.length === 0 && ["nothing", "closer"].includes(answer.result) ? "" : `${[scene.whole, scene.closer].map((all) => all.map((one) => `${kinds[kindOfRow(one)]} ${sureOf(one).toFixed(2)} ${Object.values(placeOf(one)).map((n) => n.toFixed(3)).join("/")}`).join(", ")).join(" | closer: ")}: ${outlines.length} outlines, tap ${answer.result}`;
+    });
+  });
+});
+
 describe("what stands in for something else", () => {
   const kindsApart = (random: Random) => {
     const [one, other] = [thingKind(random), thingKind(random)];
