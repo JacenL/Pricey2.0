@@ -2886,14 +2886,15 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
-  it("refuses a password or a key in every name, however its words are joined, and does not repeat it", async () => {
-    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up", "OTP: made-up", "OTP made-up", "WiFi pass: made-up", "Recovery Code made-up", "Seed Phrase made-up", "Session ID made-up", "Session Cookie made-up", "JWT made-up", "whsec_made-up", "Door Code made-up", "glpat-made-up", "WiFi PW Made-Up", "GitHub Token made-up", "PW Made-Up", "WiFi PSWD: Made-Up", "WiFi P/W: Made-Up", "Passwrd Made-Up", "Router PWRD: Made-Up", "Demo Psswrd: Made-Up", "Demo KY: Made-Up", "Demo SSID: Made-Up", "Demo Network is Made-Up", "Demo Serial: Made-Up", "Demo Account is Made-Up", "Demo Seed: Made-Up", "Demo Door: Made-Up"];
-    const places: ((secret: string) => Record<string, unknown>)[] = [
-      (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
-      (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
-      (sourceName) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName })] }] }), (sourceCredit) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceCredit })] }] }),
-    ];
-    for (const secret of secrets) for (const [i, put] of places.entries()) {
+  const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up", "OTP: made-up", "OTP made-up", "WiFi pass: made-up", "Recovery Code made-up", "Seed Phrase made-up", "Session ID made-up", "Session Cookie made-up", "JWT made-up", "whsec_made-up", "Door Code made-up", "glpat-made-up", "WiFi PW Made-Up", "GitHub Token made-up", "PW Made-Up", "WiFi PSWD: Made-Up", "WiFi P/W: Made-Up", "Passwrd Made-Up", "Router PWRD: Made-Up", "Demo Psswrd: Made-Up", "Demo KY: Made-Up", "Demo SSID: Made-Up", "Demo Network is Made-Up", "Demo Serial: Made-Up", "Demo Account is Made-Up", "Demo Seed: Made-Up", "Demo Door: Made-Up"];
+  const namePlaces: ((secret: string) => Record<string, unknown>)[] = [
+    (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
+    (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
+    (sourceName) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName })] }] }), (sourceCredit) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceCredit })] }] }),
+  ];
+  // One test for each place, so that none is long on a slow computer.
+  it.each(namePlaces.map((put, i) => [i, put] as const))("refuses a password or a key in every name, however its words are joined, and does not repeat it (place %i)", async (i, put) => {
+    for (const secret of secrets) {
       const report = await addItems(db, [goodItem(put(secret))], TODAY);
       expect(report.refused.length, `${i}: ${secret}`).toBeGreaterThan(0);
       expect(formatReport(report), `${i}: ${secret}`).not.toMatch(/made-up/);
