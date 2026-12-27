@@ -3026,6 +3026,15 @@ describe("nothing private is saved or shown (S5.5)", () => {
     expect(price.refused.length).toBeGreaterThan(0);
   });
 
+  it("refuses a birthday and a long street address in a name and a credit", () => {
+    for (const text of ["May 12, 1995 Birthday", "Born on 05.12.99", "Birthday: 12 May", "born 1995", "12th of May 1995 is my birthday", "DOB 1995-05-12", "Birthday May 12th", "born May twelve 1995", "5/12/95 birthday",
+      "123 Long Meadow Blue Hill Road", "7 The Old Mill Race Hill Lane", "4500 Big Red Barn Hollow Creek Pkwy", "12 Long Meadow Blue Hill Drive", "123 Long Meadow Blue Hill Road, Springfield", "88 Upper Long Meadow Blue Way"]) {
+      expect(problemWith("Sample", text), text).toBeTruthy();
+      expect(credit(200).safeParse(text).success, text).toBe(false);
+    }
+    for (const name of ["Born in the USA 1984", "Animal Crossing May Day", "256 GB Ultra Slim Metal Flash Drive", "2 TB Rugged Mini Black External Hard Drive", "Happy Birthday Barbie"]) expect(problemWith("Sample", name), name).toBeUndefined();
+  });
+
   it("does not join a new link to a saved credit when the two make a key", async () => {
     const key = "X".repeat(16);
     const first = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: key })] })], TODAY);

@@ -89,9 +89,22 @@ const notInName = /\d:\s(?!\d)|:(?!(?<=\d:)\d|\s\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)
 const shortLabel = /(?<!\p{L})(?!(?:mr|mrs|dr|st|vs|tv|pc|ps|nba|nfl|nhl|mlb)(?!\p{L}))[b-df-hj-np-tv-xz]{2,}\s*:(?!\d)/iu;
 /** A label with its ":", arrow, slash with spaces, or right after it a dash with spaces. */
 const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +[\\p{Pd}/] |\\s*(?:->|=>))|(?:${moreLabels})(?![a-z])(?:\\s*:(?!\\d)| +\\p{Pd} |\\s*(?:->|=>)))`, "iu");
+const month = "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*";
+const anyDate = `(?:\\d{1,4}[-/._ ]+\\d{1,2}[-/._ ]+\\d{1,4}|\\d{6,8}|(?:\\d{1,4}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?)?${month}[-/._, ]*\\d{1,4}(?:st|nd|rd|th)?(?:[-/._, ]+\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?[-/._, ]*(?:of[-_ ]+)?${month})(?![a-z\\d])`;
+const birthWord = "(?:birth[-_. ]?(?:day|date)s?|b-?day|d[-_. ]?o[-_. ]?b|date[-_. ]of[-_. ]birth)";
+const smallWord = "(?:(?:is|was|on|the|in|my|his|her|our|their|your)[^a-z\\d]+)*";
+/** A day beside a word for a birthday. A day in the folders of a link before it belongs to an article ("/2024/05/10/birthday-gifts"). */
+const birthDate = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z])[^a-z\\d]*${smallWord}${anyDate}|(?<![a-z\\d])${anyDate}[-_., :()]+${smallWord}${birthWord}(?![a-z])`, "i");
+/** In a name or a credit the year alone says it too. */
+const birthYear = new RegExp(`(?<![a-z])(?:${birthWord}|born)(?![a-z])[^a-z\\d]*${smallWord}(?:19|20)\\d\\d(?!\\d)`, "i");
+/** A house number, four to eight words and the ending of a street. `names.ts` reads streets of up to three words. */
+const longStreet = /(?<![\p{L}\p{N}.])\d{1,5}[a-z]?,?(?: [\p{L}'’.-]+){4,8} (?:(?:street|avenue|ave|road|rd|boulevard|blvd|lane|ln|parkway|pkwy|highway|hwy|terrace|crescent)|(?<!(?:hard|flash|thumb|disk|state|usb|portable|external|backup|optical|test|wheel) )drive|(?<=\d\d .*)(?:court|way|circle|place))(?![\p{L}\p{N}])(?! (?:bikes?|shoes?|tires?|helmet|wheels?|glide|fighter|triple|hawker)(?!\p{L}))/iu;
+const PERSONAL = "looks like a personal detail";
+const isPersonal = (text: string) => { const plain = text.normalize("NFKC"), digits = asDigits(plain); return birthDate.test(digits) || birthYear.test(digits) || longStreet.test(plain.replace(/[\s,]+/g, " ")); };
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
   if (hasSecret(...parts) || pinWord.test(all) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
+  if (isPersonal(all)) return PERSONAL;
   return badColonOrEquals.test(all) || parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
 }
 /** Everything that keeps a name out of the catalogue. All its parts are read together. */
@@ -104,9 +117,9 @@ export const label: typeof anyLabel = (...rules) => anyLabel(...rules).superRefi
 const creditLabel = /(?:^|[,;(|] ?)(?:photo(?:graph)?|picture|image|source|credits?|courtesy|via|licen[cs]e)s?(?: credits?| source| by)?$/i;
 const isCredit = (name: string) => {
   const plain = name.normalize("NFKC");
-  return !hasSecret(name) && !pinWord.test(plain) && !asLabel.test(plain) && !/=|[A-Za-z0-9]{24}|[\da-f]{20}/i.test(plain) && !keyLike.test(plain) && plain.split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+  return !hasSecret(name) && !isPersonal(name) && !pinWord.test(plain) && !asLabel.test(plain) && !/=|[A-Za-z0-9]{24}|[\da-f]{20}/i.test(plain) && !keyLike.test(plain) && plain.split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
 };
-export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, or a label that is not for a photo, a source or a licence");
+export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, a birthday, an address, or a label that is not for a photo, a source or a licence");
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {
@@ -211,9 +224,6 @@ export const webLink = z.string().trim().transform((value, context) => {
 
 /** What may stand after "?" in a link we save: which product or version, and how large a picture is. */
 const linkFields = new Set(["id", "pid", "sku", "skuid", "itemid", "productid", "variant", "v", "color", "colour", "size", "storage", "w", "h", "wid", "hei", "width", "height", "fmt", "format", "qlt", "quality", "io"]);
-const anyDate = "(?:\\d{1,4}[-/._ ]\\d{1,2}[-/._ ]\\d{1,4}|\\d{6,8}|\\d{0,4}[-/._ ]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/._ ]?\\d{1,4})(?!\\d)";
-/** A day beside a word for a birthday. A day in the folders before it belongs to an article ("/2024/05/10/birthday-gifts"). */
-const birthDate = new RegExp(`(?<![a-z])(?:birth[-_. ]?(?:day|date)|b-?day|d[-_. ]?o[-_. ]?b|date[-_. ]of[-_. ]birth|born)(?![a-z])[^a-z\\d]*(?:(?:is|on|the|in)[^a-z\\d]+)*${anyDate}|(?<!\\d)${anyDate}[-_. ]+(?:birth[-_. ]?(?:day|date)|b-?day|dob|date[-_. ]of[-_. ]birth)(?![a-z])`, "i");
 /** The words and signs of a path. No "@", "=", "%" or another link. */
 const pathText = /^(?!.*:\/)[\p{L}\p{M}\p{N}\p{Pd}/._~,()'!+&: ]*$/u;
 const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._, -]{0,59}$/u;
