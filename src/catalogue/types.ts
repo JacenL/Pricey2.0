@@ -4,23 +4,34 @@ import { credit as anyCredit, label as anyLabel, problemWith as nameProblem, tex
 /** Words for a password or a key, however they are joined: "APIKey", "access_token", "api/key". A "secret" alone is a brand as well. */
 const secretLabel = new RegExp([
   "pass-?(?:word|wd|phrase|code)", "(?<![a-z])pwd(?![a-z])", "(?:client|api|app|shared|user)-?secret", "secret-?(?:access|token)", "(?<![a-z])credentials?(?![a-z])",
-  "(?:api|secret|private|access|auth|signing|encryption|ssh|licen[cs]e|wi-?fi|wlan|wpa\\d?|wep|network|router|login|master|activation|product|account|user)-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))",
-  "(?<![a-z])(?:psk|bearer|authorization)(?![a-z])",
+  "(?:api|secret|private|access|auth|signing|encryption|ssh|licen[cs]e|wi-?fi|wlan|wpa\\d?|wep|network|router|login|master|activation|product|account|user|recovery|backup|bitlocker|decryption|host|service|webhook|root)-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))",
+  "(?<![a-z])(?:psk|bearer|authorization|otp|totp|2fa|mfa)(?![a-z])", "(?:one-?time|verification|security|recovery|backup|login|auth|pin|sms)-?(?:code|pin|phrase)", "seed-?phrase",
+  "(?:door|gate|alarm|unlock|entry|garage|safe|lock|access)-?code(?![a-z])", "(?<![a-z])(?:pin|puk|cvv|cvc|ssn)(?:-?(?:code|number|no))?-\\d{3,}(?![a-z\\d])", "session-?id(?![a-z])", "(?<![a-z])jwt(?![a-z])", "(?:session|auth|login)-?cookie",
+  "(?:wi-?fi|wlan|login|user|admin|master|app|network|router|account|root|e?mail)-?(?:pass|pin)(?![a-z])",
   "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql",
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
-const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test)-|[sr]k_(?:live|test)_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA[0-9A-Z]{12}|AIza[\w-]{20}|eyJ[\w-]{8,}\.eyJ|-----BEGIN )/;
+const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test)-|[sr]k_(?:live|test)_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA[0-9A-Z]{12}|AIza[\w-]{20}|glpat-|npm_|hf_|dop_v1_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC");
   return secretValue.test(all) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
 }
 const SECRET = "has a password or a key in it";
+/** After a ":" a name has a title ("Zelda: Tears of the Kingdom") or a number ("4:3"); anything else there follows a label. No word of a product is this long, but a key is. */
+const notInName = /:(?!(?<=\d:)\d|\s?\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=|[A-Za-z0-9]{20}/u;
+function nameNeedsLess(...parts: string[]): string | undefined {
+  if (hasSecret(...parts)) return SECRET;
+  return parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
+}
 /** Everything that keeps a name out of the catalogue. All its parts are read together. */
-export const problemWith = (...parts: string[]) => (hasSecret(...parts) ? SECRET : nameProblem(...parts));
-export const label: typeof anyLabel = (...rules) => anyLabel(...rules).refine((name) => !hasSecret(name), SECRET);
+export const problemWith = (...parts: string[]) => nameNeedsLess(...parts) ?? nameProblem(...parts);
+export const label: typeof anyLabel = (...rules) => anyLabel(...rules).superRefine((name, context) => {
+  const message = nameNeedsLess(name);
+  if (message) context.addIssue({ code: "custom", message });
+});
 /** A credit names people, shops and licences. What stands before a ":" must say so: anything else there could be a label for something private. */
 const creditLabel = /(?:^|[,;(|] ?)(?:photo(?:graph)?|picture|image|source|credits?|courtesy|via|licen[cs]e)s?(?: credits?| source| by)?$/i;
-const isCredit = (name: string) => !hasSecret(name) && !name.includes("=") && name.normalize("NFKC").split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+const isCredit = (name: string) => !hasSecret(name) && !/=|[A-Za-z0-9]{24}/.test(name.normalize("NFKC")) && name.normalize("NFKC").split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
 export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, or a label that is not for a photo, a source or a licence");
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */

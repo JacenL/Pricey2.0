@@ -2887,7 +2887,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
   });
 
   it("refuses a password or a key in every name, however its words are joined, and does not repeat it", async () => {
-    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up"];
+    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up", "Wi-Fi key made-up", "WPA2-PSK made-up", "Authorization Bearer made-up", "Network Key made-up", "OTP: made-up", "OTP made-up", "WiFi pass: made-up", "Recovery Code made-up", "Seed Phrase made-up", "Session ID made-up", "Session Cookie made-up", "JWT made-up", "whsec_made-up", "Door Code made-up", "glpat-made-up"];
     const places: ((secret: string) => Record<string, unknown>)[] = [
       (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
       (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
@@ -2899,7 +2899,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect(formatReport(report), `${i}: ${secret}`).not.toMatch(/made-up/);
     }
     // A credit may have a ":" only after a word for what a credit is.
-    for (const line of ["Wi-Fi key: made-up", "Authorization: Bearer made-up", "PIN: made-up", "Login: made-up", "Photo: Demo, door: made-up", "door=made-up", "door： made-up"]) {
+    for (const line of ["Wi-Fi key: made-up", "Authorization: Bearer made-up", "PIN: made-up", "Login: made-up", "Photo: Demo, door: made-up", "door=made-up", "door： made-up", "door＝ made-up"]) {
       const report = await addItems(db, [goodItem({ pictures: [goodPicture(0, { credit: line })] })], TODAY);
       expect(report.refused.length, line).toBeGreaterThan(0);
       expect(formatReport(report), line).not.toMatch(/made-up/);
@@ -2908,6 +2908,12 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: line })] })], TODAY)).refused.filter((text) => text.includes("credit")), line).toEqual([]);
     }
     await db.query("truncate looks, look_twins cascade");
+    // No label and no key at all in a name, also one that no list knows.
+    for (const model of ["Door: made-up", "Door = made-up", "Door： made-up", "Door＝made-up", `Tag ${"madeup".repeat(4)}`]) {
+      const report = await addItems(db, [goodItem({ maker: "Demo", model })], TODAY);
+      expect(report.refused.length, model).toBeGreaterThan(0);
+      expect(formatReport(report), model).not.toMatch(/made-?up/);
+    }
     // Half of it in the maker and half in the model.
     expect((await addItems(db, [goodItem({ maker: "Api", model: "Key 1" })], TODAY)).refused.length).toBeGreaterThan(0);
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
@@ -2937,7 +2943,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
       "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
       "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142",
       ...["(202)555-0142", "(202)5550142", "202-5550142", "202.555.0142", "202/555/0142", "1(202)555-0142", "202--555--0142", "202,555,0142", "2-0-2-5-5-5-0-1-4-2", "555-0142", "555-01-42", "5-5-5-0-1-4-2", "+12025550142", "tel:2025550142", "+44-20-7946-0142", "x202-555-0142x", "two-zero-two-five-five-five-zero-one-four-two", "123-45-0142", "4111-1111-1111-0142"].map((number) => `https://example.com/call/${number}`),
-      "https://password-made-up.example.com/item", "https://api.key.example.com/made-up", "https://example.com/api/key/made-up", "https://example.com/access/token/made-up", "https://example.com/sk-ant-made-up", "https://example.com/ghp_madeup", "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
+      "https://password-made-up.example.com/item", "https://api.key.example.com/made-up", "https://example.com/api/key/made-up", "https://example.com/access/token/made-up", "https://example.com/sk-ant-made-up", "https://example.com/bitlocker/recovery/key/made-up", "https://example.com/wifi/pass/made-up", "https://example.com/glpat-made-up", "https://example.com/door/code/4711", "https://example.com/pin/4711", "https://example.com/puk/12345678", "https://example.com/session/id/made-up", "https://example.com/whsec_made-up", "https://example.com/ghp_madeup", "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
       "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
     const places: [string, (link: string) => Record<string, unknown>][] = [
       ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
