@@ -127,7 +127,8 @@ function hasWrittenNumber(text: string): boolean {
     const count = run.replace(/\P{Nd}/gu, "").length;
     // Seven are a phone number only as people write one: three and four, three and two pairs, or one by one.
     if (count === 7) return /^(?:\d{3}\D+\d{4}|\d{3}\D+\d\d\D+\d\d|\d(?:\D+\d){6})$/.test(run);
-    return count > 7 && count <= 19;
+    // More digits than any such number has are the name of a file, unless a phone number stands among them as people write one.
+    return count > 7 && (count <= 19 || /(?<!\d)\d{3}\D+\d{3}\D+\d{4}(?!\d)/.test(run));
   });
 }
 /** Whether the words of one piece of a link say nothing about a person and name no password. */
@@ -159,7 +160,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasWrittenNumber(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
