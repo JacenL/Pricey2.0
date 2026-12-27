@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openEyes } from "@/vision/eyes";
-import { BESIDE, LOOKS, OUTLINES, POINTED, startOutlines, type Followed } from "@/vision/outlines";
+import { BESIDE, CALM, LOOKS, OUTLINES, PARTLY, POINTED, startOutlines, type Followed } from "@/vision/outlines";
 import type { Box, Row } from "@/vision/things";
 import { boxAt, kindOf, row, type KindName } from "./helpers";
 
@@ -21,9 +21,37 @@ describe("what gets an outline on the live picture", () => {
     }
   });
 
-  it("is not what the edge of the picture cuts off, unless someone points at it", () => {
-    expect(after([thing(1, "Speaker", { x: 0.8, y: 0.2, w: 0.2, h: 0.3 })])).toEqual([]);
+  it("is what the edge of the picture cuts off only when it is clear, and never in a corner, unless someone points at it", () => {
+    const beside = { x: 0.8, y: 0.2, w: 0.2, h: 0.3 };
+    expect(after([thing(1, "Speaker", beside, PARTLY.sure + 0.01)])).toEqual([1]);
+    expect(after([thing(1, "Speaker", beside, PARTLY.sure - 0.01)])).toEqual([]);
+    expect(after([thing(1, "Speaker", { ...beside, y: 0 }, 0.95)])).toEqual([]);
     expect(after([thing(1, "Laptop", { x: 0, y: 0.1, w: 0.9, h: 0.9 })])).toEqual([1]);
+  });
+
+  it("is not a speck far away, unless it is clear", () => {
+    const speck = boxAt(0.3, 0.75, 0.08, 0.05);
+    expect(after([thing(1, "Mouse", speck, PARTLY.sure - 0.01)])).toEqual([]);
+    expect(after([thing(1, "Mouse", speck, PARTLY.sure + 0.01)])).toEqual([1]);
+  });
+
+  it("is not one screen for a desk full of things, but still a laptop with its own screen and keys", () => {
+    const parts = [thing(2, "Tablet", boxAt(0.5, 0.6, 0.3)), thing(3, "Keyboard", boxAt(0.5, 0.3, 0.3, 0.1))];
+    expect(after([thing(1, "Monitor/TV", { x: 0.05, y: 0.05, w: 0.9, h: 0.85 }), ...parts])).toEqual([2, 3]);
+    expect(after([thing(1, "Monitor/TV", { x: 0, y: 0, w: 1, h: 0.85 })])).toEqual([]);
+    expect(after([thing(1, "Laptop", boxAt(0.5, 0.5, 0.8)), thing(2, "Monitor/TV", boxAt(0.5, 0.35, 0.5)), thing(3, "Keyboard", boxAt(0.5, 0.7, 0.5, 0.1))])).toEqual([1]);
+    // Two screens and a keyboard, with a tablet in front of them: a huge laptop to the model.
+    const huge = { x: 0, y: 0, w: 0.9, h: 0.86 };
+    expect(after([thing(1, "Laptop", huge), thing(2, "Tablet", boxAt(0.48, 0.65, 0.5, 0.3))])).toEqual([2]);
+    expect(after([thing(1, "Laptop", huge), thing(2, "Keyboard", boxAt(0.45, 0.65, 0.5, 0.3))])).toEqual([1]);
+    expect(after([thing(1, "Laptop", boxAt(0.5, 0.5, 0.8)), thing(2, "Cell Phone", boxAt(0.7, 0.7, 0.15))])).toEqual([1]);
+  });
+
+  it("is not the papers on the wall, unless someone points at them", () => {
+    for (const name of ["Picture/Frame", "Book", "Traffic Sign"] as const) {
+      expect(after([thing(1, name, boxAt(0.7, 0.2, 0.25))])).toEqual([]);
+      expect(after([thing(1, name, middle)])).toEqual([1]);
+    }
   });
 
   it("is one outline for one screen that was seen twice, and none for the seats in a car", () => {
@@ -36,8 +64,8 @@ describe("what gets an outline on the live picture", () => {
   });
 
   it(`are ${OUTLINES} at most, nearest to the middle first`, () => {
-    const row = [0.1, 0.3, 0.5, 0.7, 0.9].map((x, i) => thing(i + 1, "Cup", boxAt(x, 0.5, 0.12)));
-    expect(after(row)).toEqual([2, 3, 4]);
+    const row = [0.14, 0.32, 0.5, 0.68, 0.9].map((x, i) => thing(i + 1, "Cup", boxAt(x, 0.5, 0.12)));
+    expect(after(row)).toEqual([1, 2, 3, 4]);
   });
 
   it("needs less where someone points, and more beside it", () => {
@@ -52,6 +80,13 @@ describe("outlines stay calm", () => {
   it("does not outline what is there for one look, anywhere", () => {
     const outlines = startOutlines();
     for (let i = 1; i < 40; i++) expect(outlines.choose([thing(i, "Cup", boxAt(0.2 + 0.015 * i, 0.5))]).size).toBe(0);
+  });
+
+  it("does not start while the thing is on its way through the picture", () => {
+    const outlines = startOutlines();
+    const at = (step: number) => [1, 2, 3, 4, 5].map((i) => outlines.choose([thing(1, "Cup", boxAt(0.1 + step * i, 0.5))]).size);
+    expect(at(CALM * 1.5)).toEqual([0, 0, 0, 0, 0]);
+    expect(outlines.choose([thing(1, "Cup", boxAt(0.1 + CALM * 7.5, 0.5))]).size).toBe(1);
   });
 
   it("starts after two looks where someone points, and after three beside it", () => {
@@ -69,8 +104,8 @@ describe("outlines stay calm", () => {
 
   it("does not jump between things that are worth about the same", () => {
     const outlines = startOutlines();
-    const at = [0.14, 0.38, 0.62, 0.86];
-    const look = (wave: number) => outlines.choose(at.map((x, i) => thing(i + 1, "Cup", boxAt(x, 0.5, 0.15), 0.75 + (i % 2 ? wave : -wave))));
+    const at = [0.14, 0.32, 0.5, 0.68, 0.86];
+    const look = (wave: number) => outlines.choose(at.map((x, i) => thing(i + 1, "Cup", boxAt(x, 0.5, 0.14), 0.75 + (i % 2 ? wave : -wave))));
     for (let i = 0; i < 3; i++) look(0);
     const first = [...look(0)].sort();
     for (const wave of [0.05, -0.05, 0.08, -0.08]) expect([...look(wave)].sort()).toEqual(first);
@@ -80,7 +115,7 @@ describe("outlines stay calm", () => {
 describe("the live picture and a photo", () => {
   type Picture = { width: number; height: number };
   const camera: Picture = { width: 720, height: 1280 };
-  const desk = [row("Desk", boxAt(0.5, 0.5, 0.98), 0.9), row("Mouse", boxAt(0.5, 0.5, 0.3), 0.8), row("Speaker", { x: 0.85, y: 0.1, w: 0.15, h: 0.2 }, 0.8)];
+  const desk = [row("Desk", boxAt(0.5, 0.5, 0.98), 0.9), row("Mouse", boxAt(0.5, 0.5, 0.3), 0.8), row("Speaker", { x: 0.85, y: 0.1, w: 0.15, h: 0.2 }, 0.6)];
   const eyesOn = (rows: Row[]) => openEyes<Picture>({ find: async () => rows, print: async () => [1], cut: async (picture) => picture });
 
   it("outlines the mouse alone, with the number that a tap on it has", async () => {

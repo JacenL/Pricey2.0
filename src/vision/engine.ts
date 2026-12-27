@@ -5,6 +5,7 @@ import { fingerprintWorks } from "@/catalogue/fingerprint";
 import { BOX_ROWS, boxesWork, type ModelBox } from "./numbers";
 import { paint } from "./paint";
 import { inPixels, readRows, type Box, type Row } from "./things";
+import type { Turn } from "./upright";
 
 /**
  * Safari's memory runs away with the older way of pausing WebAssembly ("asyncify") until it ends the page
@@ -102,14 +103,14 @@ export async function startEngine(onProgress: OnProgress) {
   const fingerprint = await open(models.fingerprint);
 
   const canvases = new Map<number, OffscreenCanvasRenderingContext2D>();
-  function pixels(frame: ImageBitmap, size: number, crop: { x: number; y: number; w: number; h: number }, scale: number, shift: number) {
+  function pixels(frame: ImageBitmap, size: number, crop: { x: number; y: number; w: number; h: number }, scale: number, shift: number, turn: Turn = 0) {
     let context = canvases.get(size);
     if (!context) {
       const made = new OffscreenCanvas(size, size).getContext("2d", { willReadFrequently: true });
       if (!made) throw new Error("no canvas here");
       canvases.set(size, (context = made));
     }
-    paint(context, frame, crop, size);
+    paint(context, frame, crop, size, size, turn);
     const from = context.getImageData(0, 0, size, size).data;
     const area = size * size;
     const to = new Float32Array(3 * area);
@@ -159,20 +160,25 @@ export async function startEngine(onProgress: OnProgress) {
     },
     /** What the camera screen needs. A useless answer is an error here, never an empty picture or a wrong match. */
     models: {
-      async find(frame: ImageBitmap, part: Box) {
-        const rows = await allRows(pixels(frame, BOX_SIZE, inPixels(part, frame), 1 / 255, 0));
+      async find(frame: ImageBitmap, part: Box, turn: Turn) {
+        const rows = await allRows(pixels(frame, BOX_SIZE, inPixels(part, frame), 1 / 255, 0, turn));
         if (!boxesWork(rows.map(({ box }) => box), BOX_ROWS)) throw new Error("the box model gave a useless answer");
         return rows;
       },
       /** The part is stretched to a square, as the makers of the model do. Reference pictures need the same. */
-      async print(frame: ImageBitmap, part: Box) {
-        const numbers = await print(pixels(frame, PRINT_SIZE, inPixels(part, frame), 1 / 127.5, -1));
+      async print(frame: ImageBitmap, part: Box, turn: Turn) {
+        const numbers = await print(pixels(frame, PRINT_SIZE, inPixels(part, frame), 1 / 127.5, -1, turn));
         if (!fingerprintWorks(numbers, 512)) throw new Error("the fingerprint model gave a useless answer");
         return numbers;
       },
-      cut(frame: ImageBitmap, part: Box) {
-        const { x, y, w, h } = inPixels(part, frame);
-        return createImageBitmap(frame, x, y, w, h);
+      /** Upright, like everything the models see. */
+      async cut(frame: ImageBitmap, part: Box, turn: Turn) {
+        const crop = inPixels(part, frame);
+        if (turn === 0) return createImageBitmap(frame, crop.x, crop.y, crop.w, crop.h);
+        const context = new OffscreenCanvas(crop.h, crop.w).getContext("2d");
+        if (!context) throw new Error("no canvas here");
+        paint(context, frame, crop, crop.h, crop.w, turn);
+        return context.canvas.transferToImageBitmap();
       },
     } satisfies Models<ImageBitmap>,
   };

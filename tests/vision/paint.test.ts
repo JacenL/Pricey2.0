@@ -29,3 +29,27 @@ it("shows an opaque picture as it is", () => {
   draw(pixel, [10, 20, 30, 1]);
   expect(pixel.colour()).toEqual([10, 20, 30, 1]);
 });
+
+/** Where a place in the picture, in shares, ends up on the canvas. */
+function placeAfter(turn: 0 | 1 | 3, x: number, y: number) {
+  let [a, b, c, d, e, f] = [1, 0, 0, 1, 0, 0];
+  let place: number[] = [];
+  const context = {
+    fillStyle: "", fillRect() {},
+    setTransform(...to: [number, number, number, number, number, number]) { [a, b, c, d, e, f] = to; },
+    drawImage(_: unknown, _x: number, _y: number, _w: number, _h: number, left: number, top: number, w: number, h: number) {
+      const [px, py] = [left + x * w, top + y * h];
+      place = [a * px + c * py + e, b * px + d * py + f];
+    },
+  };
+  paint(context as unknown as OffscreenCanvasRenderingContext2D, {} as ImageBitmap, crop, 300, 200, turn);
+  expect([a, b, c, d, e, f]).toEqual([1, 0, 0, 1, 0, 0]);
+  return place;
+}
+
+it("turns a picture to the left or to the right, and leaves the canvas as it was", () => {
+  expect(placeAfter(0, 1, 0)).toEqual([300, 0]);
+  // To the left, the right top corner becomes the left top one. To the right, the left bottom one does.
+  expect([placeAfter(1, 1, 0), placeAfter(1, 0, 0), placeAfter(1, 1, 1)]).toEqual([[0, 0], [0, 200], [300, 0]]);
+  expect([placeAfter(3, 0, 1), placeAfter(3, 0, 0), placeAfter(3, 1, 1)]).toEqual([[0, 0], [300, 0], [0, 200]]);
+});
