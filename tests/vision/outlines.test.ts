@@ -143,6 +143,18 @@ describe("the live picture and a photo", () => {
     expect(await eyes.tap(camera, { x: 0.93, y: 0.2 })).toMatchObject({ thing: { box: { x: 0.85 } } });
   });
 
+  it("looks closer at what is followed but has no outline, and sends nothing when a cat is there (S2.3, S2.6)", async () => {
+    const asked: string[] = [];
+    const eyes = openEyes<Picture>({
+      find: async (_, part) => (part.w === 1 && part.h === 1 ? desk : (asked.push("closer"), [row("Cat", boxAt(0.5, 0.5, 1), 0.9)])), print: async () => [1], cut: async (picture) => picture,
+    });
+    for (let i = 0; i < 4; i++) await eyes.watch(camera);
+    expect((await eyes.tap(camera, { x: 0.5, y: 0.5 })).result).toBe("item");
+    expect(asked).toEqual([]);
+    expect(["closer", "nothing"]).toContain((await eyes.tap(camera, { x: 0.93, y: 0.2 })).result);
+    expect(asked).toEqual(["closer"]);
+  });
+
   it("outlines a photo at once, after its only look", async () => {
     expect(await eyesOn(desk).choose(camera)).toHaveLength(1);
   });

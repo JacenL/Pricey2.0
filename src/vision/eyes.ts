@@ -1,7 +1,7 @@
 import type { Category } from "@/catalogue/types";
 import { startFollowing } from "./follow";
 import { startOutlines } from "./outlines";
-import { around, believed, decide, FAINT, inWhole, isClear, needsCloserLook, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
+import { around, believed, decide, FAINT, inWhole, isClear, needsCloserLook, objects, onPixels, settle, WHOLE, withRoom, type Box, type Point, type Row, type Seen, type Thing } from "./things";
 import { startUpright, turnedBack, type Turn } from "./upright";
 
 /** What the models do with one part of a picture, given as shares of it. They get that part turned, and `find` answers with places in the turned part. */
@@ -82,11 +82,15 @@ export function openEyes<Picture extends Size>(models: Models<Picture>) {
       const seen = await everything(picture);
       let tapped = decide(seen, at);
       let closer: Seen[] = [];
-      if (needsCloserLook(seen, at, (one) => following.isOneOf(boxes, one, seen.filter(isClear)))) {
+      const settled = !needsCloserLook(seen, at);
+      // Something without a box was not pointed out to people yet, so it gets a second look, however sure the first one is.
+      if (!settled || (typeof tapped !== "string" && !following.isOneOf(boxes, tapped, seen.filter(isClear)))) {
         const look = onPixels(around(at, picture.width, picture.height), picture);
         const found = settle(await find(picture, look), FAINT);
-        tapped = decide(seen, at, look, found);
-        closer = found.filter(isClear).map((one) => inWhole(one, look));
+        if (!settled || objects(found, at, look)) {
+          tapped = decide(seen, at, look, found);
+          closer = found.filter(isClear).map((one) => inWhole(one, look));
+        }
       }
       if (typeof tapped === "string") return { result: tapped };
 

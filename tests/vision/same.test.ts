@@ -984,7 +984,7 @@ describe("a tap where no box is", () => {
       const spots = random.shuffled([0.17, 0.5, 0.83].flatMap((x) => [0.17, 0.5, 0.83].map((y) => ({ x, y }))));
       const whole = names.map((name, i) => row(name, boxAt(spots[i]!.x, spots[i]!.y, random.between(0.1, 0.2), random.between(0.1, 0.2)), random.between(SHOW, 0.98)));
       const living = random.one(neverKinds);
-      const eyes = eyesOn({ whole, closer: [row(living, boxAt(0.5, 0.5, 0.9, 0.9), 0.99)] });
+      const eyes = eyesOn({ whole, closer: [row(living, boxAt(0.5, 0.5, 0.9, 0.9), random.between(SEEN + 0.01, 0.99))] });
       const boxes = await eyes.look(square);
       for (const one of whole) {
         const at = middle(placeOf(one));
