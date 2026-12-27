@@ -277,6 +277,12 @@ function together(seen: Seen[], closer: Seen[], at: Point, look: Box): Sight[] {
     } else twin.one = rival > (best.rival ?? 0) ? { ...best, rival } : best;
     twin.strong ||= sight.strong;
   }
+  // When each look sees something else in about one place, nobody can tell which it is.
+  const alone = sights.filter((sight) => !both.has(sight) && !sight.cut && !isNever(sight.one.kind) && isClear(sight.one));
+  for (const a of alone.filter(({ close }) => !close)) for (const b of alone.filter(({ close }) => close)) {
+    if (alike(a.one.kind, b.one.kind) || overlap(a.one.box, b.one.box) < 0.5) continue;
+    [a.one, b.one] = [{ ...a.one, rival: Math.max(a.one.rival ?? 0, b.one.sure) }, { ...b.one, rival: Math.max(b.one.rival ?? 0, a.one.sure) }];
+  }
   // Where the closer look sees a person, an animal or a paper, nothing wins that it does not see too.
   const living = near.some(({ one }) => isNever(one.kind) && isClear(one) && holds(one.box, at));
   return sights.map((sight) => (living && !sight.close && !both.has(sight) ? { ...sight, strong: false } : sight));
