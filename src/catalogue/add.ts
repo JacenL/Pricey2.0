@@ -2,8 +2,7 @@ import { z } from "zod";
 import { withoutAddress, type Db } from "../db/client.ts";
 import type { Whole } from "../db/whole.ts";
 import { storedFingerprint } from "./fingerprint.ts";
-import { credit, label as catalogueLabel, problemWith } from "./names.ts";
-import { categories, lookInput, priceInput, sourceLink, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
+import { categories, credit, label as catalogueLabel, lookInput, problemWith, priceInput, sourceLink, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
 
 // A file is saved completely or not at all. First every entry is read without the database (`readEntry`), and everything that
 // is wrong with it is listed. Then one transaction works through the file in order, so each question sees what was saved

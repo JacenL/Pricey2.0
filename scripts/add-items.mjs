@@ -13,11 +13,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const usage = "Usage: node scripts/add-items.mjs <add|check> <copy> <items.json>";
 const looksLikeFile = (word) => /\.json$/i.test(word) || existsSync(word);
 
-/** Says exactly what is missing or wrong in what was typed. */
+/** Says exactly what is missing or wrong in what was typed, but never repeats it: anything may have been typed there. */
 function readArguments([command, copy, file, ...rest]) {
   const fail = (problem) => { throw new Error(`${problem} ${usage}`); };
   if (!command) fail("Say what to do: add or check.");
-  if (command !== "add" && command !== "check") fail(`"${command}" is not a command: use add or check.`);
+  if (command !== "add" && command !== "check") fail("The first word is not a command: use add or check.");
   if (!copy) fail("The database copy and the items file are missing.");
   if (!file) fail(looksLikeFile(copy) ? "The database copy is missing, such as dev." : "The items file is missing.");
   if (rest.length > 0) fail("There is more than a copy and an items file.");
@@ -30,12 +30,12 @@ function readItems(file) {
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    throw new Error(`The items file cannot be read: ${file}`);
+    throw new Error("The items file cannot be read.");
   }
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`The items file is not valid JSON: ${file}`);
+    throw new Error("The items file is not valid JSON.");
   }
 }
 

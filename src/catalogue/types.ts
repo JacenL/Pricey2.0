@@ -1,5 +1,23 @@
 import { z } from "zod";
-import { credit, label, problemWith, text, watchCode } from "./names.ts";
+import { credit as anyCredit, label as anyLabel, problemWith as nameProblem, text, watchCode } from "./names.ts";
+
+/** Words for a password or a key, however they are joined: "APIKey", "access_token", "api/key". A "secret" alone is a brand as well. */
+const secretLabel = new RegExp([
+  "pass-?(?:word|wd|phrase|code)", "(?<![a-z])pwd(?![a-z])", "(?:client|api|app|shared|user)-?secret", "secret-?(?:access|token)", "(?<![a-z])credentials?(?![a-z])",
+  "(?:api|secret|private|access|auth|signing|encryption|ssh|licen[cs]e)-?keys?(?!-?(?:board|pad|cap|chain|ring|less|fob|stone))",
+  "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql",
+].join("|"));
+/** How the keys of well-known services begin, also without any word before them. */
+const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test)-|[sr]k_(?:live|test)_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA[0-9A-Z]{12}|AIza[\w-]{20}|eyJ[\w-]{8,}\.eyJ|-----BEGIN )/;
+function hasSecret(...parts: string[]): boolean {
+  const all = parts.join(" ").normalize("NFKC");
+  return secretValue.test(all) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
+}
+const SECRET = "has a password or a key in it";
+/** Everything that keeps a name out of the catalogue. All its parts are read together. */
+export const problemWith = (...parts: string[]) => (hasSecret(...parts) ? SECRET : nameProblem(...parts));
+export const label: typeof anyLabel = (...rules) => anyLabel(...rules).refine((name) => !hasSecret(name), SECRET);
+export const credit: typeof anyCredit = (max) => anyCredit(max).refine((name) => !hasSecret(name), SECRET);
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
 export const categories = {
@@ -138,13 +156,13 @@ function isPlain(words: string): boolean {
   const spaced = plain.replace(/[-_.]+/g, " ");
   if (spaced.toLowerCase() === "upload") return true; // where many shops keep their pictures
   // Without any digits only a number in words is left ("five five five").
-  return !otherProblems.includes(problemWith(spaced) ?? "") && !problemWith(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
+  return !otherProblems.includes(nameProblem(spaced) ?? "") && !nameProblem(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
 }
 
 /** Whether the pieces of a path are a street address together ("/123/Example/Street"). */
 function hasStreet(path: string): boolean {
   const pieces = sameSigns(path).split(/[/\-_.,: ]+/).filter(Boolean);
-  return pieces.some((piece, i) => /^\d{1,5}[a-z]?$/i.test(piece) && [2, 3, 4].some((length) => problemWith(pieces.slice(i, i + length + 1).join(" ")) === "looks like an address"));
+  return pieces.some((piece, i) => /^\d{1,5}[a-z]?$/i.test(piece) && [2, 3, 4].some((length) => nameProblem(pieces.slice(i, i + length + 1).join(" ")) === "looks like an address"));
 }
 
 /**
@@ -160,7 +178,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 

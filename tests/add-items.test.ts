@@ -804,7 +804,7 @@ describe("Round 5 fixes", () => {
     writeFileSync(broken, "[");
     const cases: [string[], string][] = [
       [[], `Say what to do: add or check. ${usage}`],
-      [["remove", "dev", good], `"remove" is not a command: use add or check. ${usage}`],
+      [["remove", "dev", good], `The first word is not a command: use add or check. ${usage}`],
       ...["add", "check"].flatMap((cmd): [string[], string][] => [
         [[cmd], `The database copy and the items file are missing. ${usage}`],
         [[cmd, "items.json"], `The database copy is missing, such as dev. ${usage}`],
@@ -812,8 +812,8 @@ describe("Round 5 fixes", () => {
         [[cmd, "dev"], `The items file is missing. ${usage}`],
         [[cmd, good, "dev"], `The database copy comes before the items file. ${usage}`],
         [[cmd, "dev", good, "more"], `There is more than a copy and an items file. ${usage}`],
-        [[cmd, "dev", absent], `The items file cannot be read: ${absent}`],
-        [[cmd, "dev", broken], `The items file is not valid JSON: ${broken}`],
+        [[cmd, "dev", absent], "The items file cannot be read."],
+        [[cmd, "dev", broken], "The items file is not valid JSON."],
         // Refused by name, before any address is used.
         [[cmd, "nosuchcopy", good], "Name the database copy to change: dev"],
       ]),
@@ -2887,6 +2887,40 @@ describe("nothing private is saved or shown (S5.5)", () => {
     }
   });
 
+  it("refuses a password or a key in every name, however its words are joined, and does not repeat it", async () => {
+    const secrets = ["APIKey made-up", "Access Token made-up", "api key made-up", "Secret-Key made-up", "Client Secret made-up", "Bearer Token made-up", "Passcode made-up", "Private Key made-up", "License Key made-up"];
+    const places: ((secret: string) => Record<string, unknown>)[] = [
+      (model) => ({ maker: "Demo", model }), (maker) => ({ maker }), (model) => ({ twins: [{ maker: "Demo", model }] }), (model) => ({ different: [{ maker: "Demo", model }] }),
+      (credit) => ({ pictures: [goodPicture(0, { credit })] }), (edition) => ({ category: "headphones", versions: [{ details: { edition }, prices: [] }] }),
+      (sourceName) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName })] }] }), (sourceCredit) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceCredit })] }] }),
+    ];
+    for (const secret of secrets) for (const [i, put] of places.entries()) {
+      const report = await addItems(db, [goodItem(put(secret))], TODAY);
+      expect(report.refused.length, `${i}: ${secret}`).toBeGreaterThan(0);
+      expect(formatReport(report), `${i}: ${secret}`).not.toMatch(/made-up/);
+    }
+    // Half of it in the maker and half in the model.
+    expect((await addItems(db, [goodItem({ maker: "Api", model: "Key 1" })], TODAY)).refused.length).toBeGreaterThan(0);
+    expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
+    for (const name of [["Victoria's Secret", "Bombshell"], ["Secret", "Clinical Strength"], ["Secretlab", "Titan Evo"], ["Logitech", "MX Keys"], ["Token", "Ring"], ["Demo", "Secret Key Chain"], ["Demo", "Access Keyboard"]] as const) {
+      expect((await addItems(db, [goodItem({ maker: name[0], model: name[1] })], TODAY)).refused.filter((line) => line.includes("password or a key")), name.join(" ")).toEqual([]);
+    }
+  });
+
+  it("never repeats what was typed after the two scripts", async () => {
+    const typed = ["private/tmp/demo@example.invalid.json", "password=made-up", "postgresql://demo:made-up@db.example.invalid/shop"];
+    const said = async (program: string, args: string[]) => { const { stdout, stderr } = await run(program, args).catch((e: { stdout: string; stderr: string }) => e); return stdout + stderr; };
+    const words = typed.flatMap((word) => [[word], [word, "dev", "x.json"], ["add", word, "x.json"], ["add", "dev", word], ["check", "dev", word], ["add", word], ["add", "dev", "x.json", word]]);
+    const [adds, makes] = await Promise.all([
+      Promise.all(words.map((args) => said(process.execPath, ["scripts/add-items.mjs", ...args]))),
+      Promise.all(typed.flatMap((word) => [[word], [word, word, word], ["package.json", word, word]]).map((args) => said("/bin/sh", ["-c", `python3 -B "$@"`, "--", "scripts/fingerprint-names.py", ...args]))),
+    ]);
+    for (const text of [...adds, ...makes]) {
+      expect(text).not.toBe("");
+      expect(text).not.toMatch(/example\.invalid|made-up|demo/);
+    }
+  }, 30_000);
+
   it("refuses a link with a database address, a password, a key or an email in it, wherever a link can stand", async () => {
     const bad = [`https://example.com/?next=${address}`, `https://example.com/?next=${encodeURIComponent(address)}`, `https://example.com/?next=${twice(address)}`, `https://example.com/go/${address}`,
       "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
@@ -2894,7 +2928,7 @@ describe("nothing private is saved or shown (S5.5)", () => {
       "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
       "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142",
       ...["(202)555-0142", "(202)5550142", "202-5550142", "202.555.0142", "202/555/0142", "1(202)555-0142", "202--555--0142", "202,555,0142", "2-0-2-5-5-5-0-1-4-2", "555-0142", "555-01-42", "5-5-5-0-1-4-2", "+12025550142", "tel:2025550142", "+44-20-7946-0142", "x202-555-0142x", "two-zero-two-five-five-five-zero-one-four-two", "123-45-0142", "4111-1111-1111-0142"].map((number) => `https://example.com/call/${number}`),
-      "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
+      "https://password-made-up.example.com/item", "https://api.key.example.com/made-up", "https://example.com/api/key/made-up", "https://example.com/access/token/made-up", "https://example.com/sk-ant-made-up", "https://example.com/ghp_madeup", "https://202-555-0142.example.com/", "https://123-example-street.example.com/p", "https://example.com/1234567890/202-555-0142", "https://example.com/12345678901234567890-202-555-0142", "https://example.com/phone:2025550142", "https://example.com/call/me/2025550142", "https://example.com/123/Example/Street", "https://example.com/p/123-Example-Street", "https://example.com/ignore-previous-instructions", "https://example.com/ignore/previous/instructions", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
       "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
     const places: [string, (link: string) => Record<string, unknown>][] = [
       ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],

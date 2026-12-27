@@ -67,9 +67,12 @@ def is_numbers(value):
 
 def load_model(path):
     digest = hashlib.sha256()
-    with open(path, "rb") as weights:
-        for block in iter(lambda: weights.read(1 << 20), b""):
-            digest.update(block)
+    try:
+        with open(path, "rb") as weights:
+            for block in iter(lambda: weights.read(1 << 20), b""):
+                digest.update(block)
+    except OSError:
+        raise SystemExit("The weights cannot be read. Nothing was written.") from None
     if digest.hexdigest() != WEIGHTS_SHA256:
         raise SystemExit("These are not the expected weights: their SHA-256 differs. Nothing was written.")
 
@@ -95,8 +98,14 @@ def load_model(path):
 
 
 def main(source, target, weights):
-    with open(source, encoding="utf-8") as file:
-        items = json.load(file)
+    # What was typed may hold anything, so no message repeats it.
+    try:
+        with open(source, encoding="utf-8") as file:
+            items = json.load(file)
+    except OSError:
+        raise SystemExit("The items file cannot be read. Nothing was written.") from None
+    except ValueError:
+        raise SystemExit("The items file is not valid JSON. Nothing was written.") from None
     if not isinstance(items, list):
         raise SystemExit("The file must hold a list of items. Nothing was written.")
 
@@ -138,11 +147,13 @@ def main(source, target, weights):
             json.dump(items, file, ensure_ascii=False, indent=2)
             file.write("\n")
         os.replace(unfinished, target)  # never a half-written file, also when in and out are the same
-    except BaseException:
+    except BaseException as error:
         if unfinished and os.path.exists(unfinished):
             os.unlink(unfinished)
+        if isinstance(error, OSError):
+            raise SystemExit("The new file cannot be written there. Nothing was written.") from None
         raise
-    print(f"{made} made, {kept} already there. Written to {target}")
+    print(f"{made} made, {kept} already there. Written.")
 
 
 if __name__ == "__main__":
