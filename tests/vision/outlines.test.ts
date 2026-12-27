@@ -102,6 +102,16 @@ describe("outlines stay calm", () => {
     expect(outlines.choose([]).size).toBe(0);
   });
 
+  it("does not leave outlines behind when the phone is turned away", () => {
+    const two = (now: number) => [thing(1, "Mouse", middle, now), thing(2, "Cup", boxAt(0.15, 0.15), now)];
+    const outlines = startOutlines();
+    for (let i = 0; i < 3; i++) outlines.choose(two(0.8));
+    expect(outlines.choose([two(0)[0]!, two(0.8)[1]!]).size).toBe(2);
+    expect([...outlines.choose([two(0)[0]!, two(0.8)[1]!])]).toEqual([2]);
+    for (let i = 0; i < 3; i++) outlines.choose(two(0.8));
+    expect(outlines.choose(two(0)).size).toBe(0);
+  });
+
   it("does not jump between things that are worth about the same", () => {
     const outlines = startOutlines();
     const at = [0.14, 0.32, 0.5, 0.68, 0.86];
