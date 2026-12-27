@@ -135,7 +135,7 @@ const told = ({ result, box }: Answer) => (box ? `${result} ${Object.values(box)
 const SCENES = 4000;
 /** `check` gives undefined for a picture that says nothing about the rule, "" when the rule holds, and else what is wrong. */
 async function always(seed: number, check: (random: Random) => Promise<string | undefined>) {
-  const random = randomFrom(seed);
+  const random = randomFrom(seed + Number(process.env.VISION_SEED_OFFSET ?? 0));
   const faults: string[] = [];
   let checked = 0;
   for (let tries = 0; checked < SCENES && tries < SCENES * 20; tries++) {
@@ -1113,6 +1113,8 @@ describe("two of a kind that cross", () => {
 
 describe("a row of the same things that moves on steadily", () => {
   it("keeps its numbers when some of them are missed now and then (S2.2)", async () => {
+    let resets = 0;
+    let newIds = 0;
     await always(30, async (random) => {
       const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
       const count = random.whole(2, 4);
@@ -1134,6 +1136,9 @@ describe("a row of the same things that moves on steadily", () => {
       for (let look = stop; look < looks; look++) along[look] = along[stop - 1]! + random.between(-0.02, 0.02) * size;
       const numbers = new Map<number, number>();
       const missing = from.map(() => 0);
+      const owner = new Map<number, number>();
+      const uncertain = new Set<number>();
+      let reset = false;
       const story: string[] = [];
       for (let look = 0; look < looks; look++) {
         const unseen = missing.map(Boolean);
@@ -1143,10 +1148,26 @@ describe("a row of the same things that moves on steadily", () => {
           missing[i] = gone ? 1 : 0;
           return !gone;
         });
-        // How far this place is from where one was (or must have been, when it was missed there), or from where it was heading, in widths. When a neighbour fits every place
-        // about as well as the one that is there, nobody can tell from the pictures. Then a row that moved is taken to move on.
+        // Retain the original story selection, including how a missed position was estimated.
         const off = (i: number, x: number) => { const before = from[i]! + along[look - 2]!; const last = unseen[i] ? 2 * before - from[i]! - along[look - 3]! : from[i]! + along[look - 1]!; return Math.min(Math.abs(x - last), Math.abs(x - 2 * last + before)) / size; };
         if (there.length < count && there.every(({ i, x }) => from.some((_, j) => j !== i && off(j, x) < off(i, x) + (look >= stop ? 0.35 : -0.1)))) return undefined;
+        // Enumerate the possible omissions using the generated row, independently
+        // of matching. Every survivor must fit the SAME translation.
+        if (there.length < count) {
+          for (let gone = 0; gone < count; gone++) {
+            const slots = from.map((_, i) => i).filter(i => i !== gone);
+            const previous = along[look - 1]!;
+            const velocity = previous - along[look - 2]!;
+            // Each measured difference has two ends at ±3%. A slot inferred
+            // from another row member spans one more measured difference.
+            const ahead = unseen.some(Boolean) ? 0.18 : 0.12;
+            const fits = [0, 1].some(k => there.every(({ x }, j) =>
+              Math.abs(x - from[slots[j]!]! - previous - k * velocity) <= (k ? ahead : 0.06) * size));
+            if (fits) there.forEach(({ i }, j) => {
+              if (i !== slots[j]) { uncertain.add(i); uncertain.add(slots[j]!); }
+            });
+          }
+        }
         scene.whole = random.shuffled(there.map(({ x }) => row(name, boxAt(x, 0.5, size), 0.9)));
         const outlines = await eyes.look(square);
         story.push(`${there.map(({ i, x }) => `${i + 1} at ${x.toFixed(3)}`).join(", ")} gives ${outlines.map(({ id, box }) => `${id} at ${middle(box).x.toFixed(3)}`).join(", ")}`);
@@ -1154,12 +1175,20 @@ describe("a row of the same things that moves on steadily", () => {
           const [best] = outlines.filter(({ box }) => overlap(box, boxAt(x, 0.5, size)) > 0.95);
           if (!best) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: ${i + 1} has no outline`;
           const before = numbers.get(i);
-          if (before !== undefined && before !== best.id) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: ${i + 1} was ${before}, is ${best.id}`;
+          if (before !== undefined && before !== best.id) {
+            if (!uncertain.has(i) || owner.has(best.id)) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: ${i + 1} was ${before}, is ${best.id}`;
+            reset = true;
+            newIds++;
+          }
+          uncertain.delete(i);
+          owner.set(best.id, i);
           numbers.set(i, best.id);
         }
       }
+      if (reset) resets++;
       return "";
     });
+    console.log(`Rule 30: ${resets}/${SCENES} stories with new ids, ${newIds} new ids`);
   });
 });
 
@@ -1298,6 +1327,8 @@ describe("what stands in for something else", () => {
 
 describe("a thing that is seen all the time", () => {
   it("keeps its number from one like it that is missing and was heading for its place (S2.2)", async () => {
+    let resets = 0;
+    let newIds = 0;
     await always(36, async (random) => {
       const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
       const size = random.between(0.08, 0.14);
@@ -1311,6 +1342,9 @@ describe("a thing that is seen all the time", () => {
       const eyes = eyesOn(scene);
       const story: string[] = [];
       let first: number | undefined;
+      const approaching: number[] = [];
+      const used = new Set<number>();
+      let reset = false;
       for (let look = 0; look < before + missed; look++) {
         const x = still + random.between(-0.03, 0.03) * size;
         const other = start + look * step + random.between(-0.03, 0.03) * size;
@@ -1319,11 +1353,26 @@ describe("a thing that is seen all the time", () => {
         const outlines = await eyes.look(square);
         const id = outlines.filter(({ box }) => overlap(box, boxAt(x, 0.5, size)) > 0.9).map((one) => one.id);
         story.push(`${there.map((at) => at.toFixed(3)).join(", ")} gives ${outlines.map((one) => `${one.id} at ${middle(one.box).x.toFixed(3)}`).join(", ")}`);
+        // Project only from actual sightings before the omission. The moving
+        // thing could have stopped on any of the intervening looks.
+        if (look < before) approaching.push(other);
+        const last = approaching.at(-1)!;
+        const stepSeen = last - approaching.at(-2)!;
+        const fits = look >= before && Array.from({ length: look - before + 2 }, (_, k) =>
+          Math.abs(last + stepSeen * k - x) <= size * 0.06 * (1 + k)).some(Boolean);
+        if (id[0] !== undefined && first !== undefined && id[0] !== first && fits && !used.has(id[0])) {
+          first = id[0];
+          newIds++;
+          reset = true;
+        }
+        for (const one of outlines) used.add(one.id);
         first ??= id[0];
         if (first === undefined || !id.includes(first)) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: the still one was ${first}, is ${id.join()}`;
       }
+      if (reset) resets++;
       return "";
     });
+    console.log(`Rule 36: ${resets}/${SCENES} stories with new ids, ${newIds} new ids`);
   });
 });
 
@@ -1460,4 +1509,154 @@ describe("unlike things that change places", () => {
       return "";
     });
   });
+});
+
+describe("when two paths can reach the only outline (S2.2)", () => {
+  function watches(width: number) {
+    const scene = { whole: [] as Row[], closer: [] as Row[] };
+    const eyes = eyesOn(scene);
+    return {
+      async look(xs: number[], scores: number[] = []) {
+        scene.whole = xs.map((x, j) => row("Watch", boxAt(x, 0.5, width), scores[j] ?? 0.9));
+        const boxes = await eyes.look(square);
+        return xs.map(x => boxes.find(one => Math.abs(middle(one.box).x - x) < width * 0.05)?.id);
+      },
+      async tap(x: number) {
+        const answer = await eyes.tap(square, { x, y: 0.5 });
+        return "thing" in answer ? answer.thing.id : undefined;
+      },
+    };
+  }
+
+  it("retires both numbers when the moving watch reaches the still one after two misses", async () => {
+    const { look, tap } = watches(0.125);
+    for (const x of [0.125, 0.25, 0.375]) expect(await look([x, 0.625])).toEqual([1, 2]);
+    expect(await look([0.625])).toEqual([2]);
+    expect(await look([0.625], [0.91])).toEqual([3]);
+    expect(await tap(0.625)).toBe(3);
+    expect(await look([0.375, 0.625])).toEqual([4, 3]);
+  });
+
+  it("remembers a 35% neighbour as a separate watch through three misses", async () => {
+    const { look } = watches(0.1);
+    for (let i = 0; i < 2; i++) expect(await look([0.25, 0.53], [0.9, 0.35])).toEqual([1, undefined]);
+    for (let i = 0; i < 2; i++) expect(await look([0.53], [0.35])).toEqual([undefined]);
+    expect(await look([0.53])).toEqual([2]);
+    expect(await look([0.25, 0.53])).toEqual([1, 2]);
+  });
+
+  it("keeps both numbers when the whole row stops during an empty look", async () => {
+    const { look } = watches(0.1);
+    expect(await look([0.1, 0.26])).toEqual([1, 2]);
+    expect(await look([0.18, 0.34])).toEqual([1, 2]);
+    await look([]);
+    for (let i = 0; i < 2; i++) expect(await look([0.18, 0.34])).toEqual([1, 2]);
+  });
+
+  it("excludes a watch in the exact box of a person even on a closer look", async () => {
+    const at = { x: 0.5, y: 0.5 };
+    const box = boxAt(at.x, at.y, 0.2);
+    const watch = row("Watch", box, 0.9);
+    const eyes = eyesOn({ whole: [row("Person", box, 0.99), watch], closer: inLook(watch, lookOf({ at, picture: square })) });
+    expect(await eyes.choose(square)).toEqual([]);
+    expect(await eyes.tap(square, at)).toEqual({ result: "nothing" });
+  });
+
+  it("follows a crossing cup through a tap even when a watch stops", async () => {
+    const scene = { whole: [] as Row[], closer: [] as Row[] };
+    const eyes = eyesOn(scene);
+    let first: number | undefined;
+    for (const x of [0.1875, 0.3125, 0.4375, 0.5625, 0.6875]) {
+      scene.whole = [row("Cup", boxAt(x, 0.3, 0.125)), row("Cup", boxAt(1 - x, 0.3, 0.125)),
+        row("Watch", boxAt(x < 0.4375 ? 0.25 : 0.375, 0.7, 0.125))];
+      const boxes = await eyes.look(square);
+      first ??= boxes.find(one => middle(one.box).x === x)?.id;
+      expect(first).toBeDefined();
+      expect(boxes.find(one => one.id === first)?.box.x).toBeCloseTo(x - 0.0625);
+      const answer = await eyes.tap(square, { x, y: 0.3 });
+      expect("thing" in answer && answer.thing.id).toBe(first);
+    }
+  });
+
+  it("keeps an outline but neither old price when .41 fits a stop or one more step", async () => {
+    const { look, tap } = watches(0.1);
+    for (const x of [0.1, 0.2, 0.3]) expect(await look([x, x + 0.11])).toEqual([1, 2]);
+    expect(await look([0.41])).toEqual([3]);
+    expect(await tap(0.41)).toBe(3);
+    for (let i = 0; i < 2; i++) expect(await look([0.3, 0.41])).toEqual([4, 3]);
+  });
+});
+
+describe("ownership through one to three misses (S2.2)", () => {
+  for (const [seed, motion] of [[41, "steady"], [42, "still"], [43, "stop"], [44, "cross"]] as const) {
+    it(`never transfers a number when things of one kind ${motion}`, async () => {
+      let resets = 0;
+      let newIds = 0;
+      await always(seed, async random => {
+        const width = random.between(0.045, 0.065);
+        const crossing = motion === "cross";
+        const n = crossing ? 2 : random.whole(2, 4);
+        const gap = random.whole(1, GAP);
+        const missing = random.whole(0, n - 1);
+        const spacing = width * random.between(1.05, 1.9);
+        const speed = width * (motion === "still" ? 0 : random.between(crossing ? 0.65 : 0.15, 1.1)) * random.one([-1, 1]);
+        const stop = motion === "stop" ? random.whole(2, 2 + gap) : Infinity;
+        const meet = random.between(2.35, 2.65 + gap - 1);
+        const labels = Array.from({ length: n }, (_, i) => i);
+        const frames = Array.from({ length: gap + 5 }, (_, k) => {
+          const shake = random.between(-0.01, 0.01) * width;
+          return labels.map(i => 0.5 + shake + (crossing
+            ? (i ? -1 : 1) * speed * (k - meet)
+            : (i - (n - 1) / 2) * spacing + speed * (Math.min(k, stop) - 3)));
+        });
+        const { follow } = startFollowing();
+        const owner = new Map<number, number>();
+        const previous = new Map<number, number>();
+        const disputed = new Set<number>();
+        const story: string[] = [];
+        const name = random.one(["Cup", "Watch", "Bottle"] as const);
+        let changed = 0;
+        for (const [k, xs] of frames.entries()) {
+          const partial = k >= 3 && k < 3 + gap;
+          const visible = labels.filter(i => !partial || i !== missing);
+          if (partial) {
+            // Enumerate complete competing histories from the last full
+            // frame using the true positions and every possible stopping time.
+            for (const absent of visible) {
+              const others = labels.filter(i => i !== absent);
+              for (let steps = 0; steps <= k - 2; steps++) {
+                const fits = others.every((i, j) => {
+                  const predicted = frames[2]![i]! + steps * (frames[2]![i]! - frames[1]![i]!);
+                  return Math.abs(predicted - xs[visible[j]!]!) <= width * 0.06 * (1 + steps);
+                });
+                if (fits) others.forEach((i, j) => {
+                  const actual = visible[j]!;
+                  if (i !== actual) { disputed.add(actual); disputed.add(i); }
+                });
+              }
+            }
+          }
+          const boxes = follow(random.shuffled(visible.map(i => seen(name, boxAt(xs[i]!, 0.5, width), random.between(0.8, 0.98)))));
+          story.push(visible.map(i => `${i}@${xs[i]!.toFixed(4)}`).join(",") + " gives " +
+            boxes.map(b => `${b.id}@${middle(b.box).x.toFixed(4)}`).join(","));
+          for (const i of visible) {
+            const id = boxes.find(b => Math.abs(middle(b.box).x - xs[i]!) <= width * 0.05)?.id;
+            if (!id || (owner.has(id) && owner.get(id) !== i)) return `missing or transferred: ${story.join("; ")}`;
+            if (previous.has(i) && previous.get(i) !== id) {
+              if (!disputed.has(i) || owner.has(id)) return `unjustified reset: ${story.join("; ")}`;
+              changed++;
+            }
+            disputed.delete(i);
+            owner.set(id, i);
+            previous.set(i, id);
+          }
+        }
+        if (changed) resets++;
+        newIds += changed;
+        return "";
+      });
+      console.log(`Round 2 ${motion}: ${resets}/${SCENES} stories with new ids, ${newIds} new ids`);
+      if (motion === "steady" || motion === "still") expect(resets).toBeLessThan(SCENES / 100);
+    });
+  }
 });

@@ -4,18 +4,15 @@ import { ABOUT, believed, clip, cover, holds, inOrder, isClear, isShown, isUnsur
 export const MOST = 6;
 /** A thing may be missing in this many pictures in a row and keep its number. */
 export const GAP = 3;
-/** More things than this in one picture are not followed, and this many tracks are asked how the whole picture moved. So a crowded picture costs no more time than a full one. */
+/** More things than this in one picture are not followed, including alternate detections. So a crowded picture costs no more time than a full one. */
 const FOLLOWED = 64;
-const ASKED = 8;
+/** Uncertainty of one observed centre, as a fraction of the box on each axis. */
+const ERROR = 0.03;
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const close = (a: Point, b: Point, box: Box, by: number) =>
+  Math.abs(a.x - b.x) <= by * box.w && Math.abs(a.y - b.y) <= by * box.h;
 const area = (box: Box) => box.w * box.h;
 const NONE: Point = { x: 0, y: 0 };
-/** How much better each thing must fit where it was than where it was heading, 0 to 1, before all of them count as stopped. */
-const STOPS = 0.11;
-/** Things whose moves differ by less than this, in boxes, move together. */
-const TOGETHER = 0.6;
-/** How much better something must fit that moves by its own width in each picture, compared with something that stands still. */
-const CALM = 0.15;
-
 function overlapGrown(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w * 1.5, b.x + b.w * 1.5) - Math.max(a.x - a.w * 0.5, b.x - b.w * 0.5);
   if (w <= 0) return 0;
@@ -24,12 +21,18 @@ function overlapGrown(a: Box, b: Box): number {
   return (w * h) / (a.w * a.h * 4 + b.w * b.h * 4 - w * h);
 }
 
+/** Layouts still consistent with a partial view. Empty slots have no public
+ * number. Only tracks created after the ambiguity may be referenced here. */
+type Layout = { age: number; slots: { box: Box; track?: Track }[]; step: Point };
+
 type Track = {
+  layouts?: Layout[];
+
   /** 0 for something that was only seen faintly. It has no number and no box yet, but it is known to be another thing than the ones beside it. */
   id: number;
   kind: number;
   sure: number;
-  /** Where the model last saw it. */
+  /** Last raw box, or its position carried along by a visible row. */
   last: Box;
   /** The same, made smooth. This is what people see. */
   shown: Box;
@@ -37,8 +40,14 @@ type Track = {
   pace: Point;
   /** The same, between the last two times it was seen. Unknown after one time. */
   step?: Point;
+  interval: number;
+  /** Position inferred from a row whose other members were seen. */
+  carried?: { box: Box; step: Point };
   missed: number;
-  /** The same, but a tap on it counts as seen. After more than GAP the number is gone. */
+  inferred?: number;
+  /** Last measured step before the current one, for an uneven row. */
+  previousStep?: Point;
+  /** Misses counting a tap as a sighting. After more than GAP the number is gone. */
   gone: number;
   /** Made by a tap since the last look. The next look gives it only what no other track is, so a tap cannot change that match. */
   fresh: boolean;
@@ -63,6 +72,7 @@ type Track = {
   was?: { kind: number; box: Box; ago: number };
 };
 
+const ageOf = (t: Track) => t.missed - (t.inferred ?? 0) + 1;
 const moved = (box: Box, by: Point, times = 1): Box => ({ ...box, x: box.x + by.x * times, y: box.y + by.y * times });
 
 /** Small shakes are damped. The further the thing really moved, the less it is held back. */
@@ -111,40 +121,31 @@ export function startFollowing() {
   let taps: { thing: Seen; track: Track }[] = [];
 
   /** 0 for no match. The same kind comes first, and the place where a thing was heading before the place where it was. */
-  function fitPair(track: Track, seen: Seen, shift: Point = NONE, stopped = 0): { score: number; share: number } {
+  function fitPair(track: Track, seen: Seen): number {
     // Alone, it may have jumped. But where a tap saw something beside it, that is what a look finds there.
-    if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return { score: 0, share: 0 };
+    if (track.crowded && !track.inWhole && farFrom(track, seen) === undefined) return 0;
     const same = alike(track.kind, seen.kind);
     // One odd answer for the same thing gives a kind that was not here before. What has a number itself did not turn into something else, also when it was missing just now.
-    if (!same && tracks.some((other) => other.id && !other.fresh && alike(other.kind, seen.kind))) return { score: 0, share: 0 };
+    if (!same && tracks.some((other) => other.id && !other.fresh && alike(other.kind, seen.kind))) return 0;
     // A small thing can jump further than its own width between two pictures, so things of one kind are compared with room around them.
-    const compare = (box: Box) => {
-      const shifted = shift.x === 0 && shift.y === 0 ? box : moved(box, shift);
-      return same ? overlapGrown(shifted, seen.box) : overlap(shifted, seen.box);
-    };
+    const compare = (box: Box) => same ? overlapGrown(box, seen.box) : overlap(box, seen.box);
     // With that room, a jump of its own width is 0.33 straight on and 0.27 at an angle.
     // Another kind may be one odd answer for the same thing, but only in one place with it, as in `samePlace`.
     const least = same ? 0.25 : 0.65;
-    const ahead = compare(moved(track.last, track.pace, Math.max(0, track.missed + 1 - stopped)));
+    const ahead = compare(moved(track.last, track.step ?? track.pace, ageOf(track)));
     // It may just have started to move, or have slowed down or stopped anywhere on its way while it was missing. But in a
     // row of the same things that moves, each soon stands where the next one was, so this only counts for what is left.
-    let back = compare(moved(track.last, track.step ?? track.pace, track.missed + 1));
+    let back = ahead;
     for (let steps = 0; steps <= track.missed; steps++) back = Math.max(back, compare(moved(track.last, track.pace, steps)));
     // Missing for a picture or more, it had time for more than one jump, also when it stood still before. What only a tap
     // found may simply not be seen by a look, so there something else is more likely.
-    if (same && track.missed && track.inWhole) {
+    if (same && ageOf(track) > 1 && track.inWhole) {
       const [from, to] = [middle(track.last), middle(seen.box)];
-      const left = track.missed / (track.missed + 1);
+      const left = (ageOf(track) - 1) / ageOf(track);
       back = Math.max(back, compare(moved(track.last, { x: to.x - from.x, y: to.y - from.y }, left)));
     }
-    const best = Math.max(ahead, back);
-    // Where it was heading counts for half. When one of a moving row is missed, the others stand exactly where their
-    // neighbours were, as if the row had stopped, and only the way they moved tells them apart.
-    // Of two that fit about as well, the one that stands still is there, and not the one that was on its way to that place.
-    const haste = CALM * Math.min(1, Math.hypot(track.pace.x / track.last.w, track.pace.y / track.last.h));
-    const share = best >= least ? Math.max(0.01, (ahead + best) / 2 - haste) : 0;
-    const ranked = ahead >= least ? 1 + ahead - haste : share;
-    return { score: ranked && same ? 2 + ranked : ranked, share };
+    if (back <= least + 1e-9) return 0;
+    return (same ? 2 : 0) + (ahead >= least ? 1 + ahead : back);
   }
 
   /**
@@ -167,214 +168,358 @@ export function startFollowing() {
   const isBack = ({ kind, was }: Track, one: Seen, things: Seen[]) => !!was && was.ago <= GAP && alike(was.kind, one.kind) && !alike(kind, one.kind) &&
     overlapGrown(was.box, one.box) >= 0.25 && things.some((other) => alike(other.kind, kind) && !samePlace(other, one));
 
+  /** Find a largest one-to-one reading. An occupied place can be freed by
+   * moving its owner along a chain of other possible places. */
+  function assign(edges: number[][], count: number) {
+    const owner = new Int32Array(count).fill(-1);
+    const used = new Int32Array(count).fill(-1);
+    function put(i: number, pass: number): boolean {
+      for (const j of edges[i]!) {
+        if (owner[j] === -1) {
+          owner[j] = i;
+          return true;
+        }
+      }
+      for (const j of edges[i]!) {
+        if (used[j] === pass) continue;
+        used[j] = pass;
+        if (put(owner[j]!, pass)) {
+          owner[j] = i;
+          return true;
+        }
+      }
+      return false;
+    }
+    for (let i = 0; i < edges.length; i++) put(i, i);
+    return owner;
+  }
+
+  /** Once every detection has an owner, an edge i -> k means i could
+   * take k's place. A chain starting at a free track can change who is
+   * missing. A cycle can exchange owners without changing who is missing. */
+  function possible(edges: number[][], count: number) {
+    const owner = assign(edges, count);
+    const size = owner.filter(i => i >= 0).length;
+    const options = Array.from(owner, i => new Set([i]));
+    if (size !== count) return { size, options };
+    const reach = edges.map(places => new Set(places.map(j => owner[j]!)));
+    for (const [k, dest] of reach.entries()) {
+      for (const set of reach) if (set.has(k)) for (const i of dest) set.add(i);
+    }
+    const free = new Set<number>();
+    for (const [i, path] of reach.entries()) if (!owner.includes(i)) {
+      free.add(i);
+      for (const k of path) free.add(k);
+    }
+    edges.forEach((places, i) => {
+      for (const j of places) if (free.has(i) || reach[owner[j]!]!.has(i)) options[j]!.add(i);
+    });
+    return { size, options };
+  }
+
   function matchAll(things: Seen[], next: boolean): Map<Seen, Track> {
+    const matched = new Map<Seen, Track>();
     if (things.length === latest.length && things.every((thing, i) => inOrder(thing, latest[i]!.thing) === 0)) {
-      const swapped = next && crossed(things);
-      if (swapped) return swapped;
-      return new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
+      const same = new Map(things.flatMap((thing, i) => { const { track } = latest[i]!; return track ? [[thing, track] as const] : []; }));
+      if (next) {
+        // Only a closed permutation of predicted landings can exchange
+        // places in an otherwise identical picture.
+        const lands = new Map<Track, Seen>();
+        for (const track of same.values()) {
+          const one = landing(track, things);
+          if (one) lands.set(track, one);
+        }
+        for (const [start, track] of [...same]) {
+          let at = lands.get(track);
+          for (let n = 0; at && at !== start && n < lands.size; n++) at = lands.get(same.get(at)!);
+          if (at === start) matched.set(lands.get(track)!, track);
+        }
+        for (const [one, track] of matched) same.set(one, track);
+        // A missing path can arrive here even when the box did not move.
+        if (tracks.some(t => t.missed && t.step && !close(t.step, NONE, t.last, 2 * ERROR) && landing(t, things))) return solve(things);
+      }
+      return same;
     }
+    return solve(things);
+  }
+
+  function landing(t: Track, here: Seen[]) {
+    const at = moved(t.last, t.step ?? NONE, ageOf(t));
+    return here.filter(one => alike(t.kind, one.kind) && close(middle(at), middle(one.box), t.last, 4 * ERROR))
+      .sort((a, b) => overlap(at, b.box) - overlap(at, a.box))[0];
+  }
+
+  function solve(things: Seen[]) {
     const old = tracks.filter(({ fresh }) => !fresh);
-    const base = matchWithShift(things, old, NONE);
-    let best = { matched: base.matched, value: base.value, dist: 0 };
-    if (old.length <= 1) return best.matched;
-    // Everything may also have stopped at once, in this picture or in one before it in which nothing or not all of it was seen. When a row moves by about one place and one is missed, both fit, and then
-    // it moves on: so this must fit clearly better.
-    // Only things that move together stop together, as when the camera does. Two that come towards each other do not.
-    const asked = old.length <= ASKED ? old : [...old].sort((a, b) => Number(b.picked) - Number(a.picked) || rankOf(b) - rankOf(a) || a.id - b.id).slice(0, ASKED);
-    const stops = new Map<Track, number>();
-    const grouped = new Set<Track>();
-    for (const first of asked) {
-      if (grouped.has(first) || (first.pace.x === 0 && first.pace.y === 0)) continue;
-      const group = old.filter((track) => !grouped.has(track) && Math.hypot((track.pace.x - first.pace.x) / first.last.w, (track.pace.y - first.pace.y) / first.last.h) < TOGETHER);
-      for (const track of group) grouped.add(track);
-      if (group.length < 2) continue;
-      const longest = Math.max(...group.map(({ missed }) => missed));
-      const tries = Array.from({ length: longest + 1 }, (_, i) => new Map([...stops, ...group.map((track) => [track, i + 1] as const)]));
-      const [still] = tries.map((tried) => ({ ...matchWithShift(things, old, NONE, tried), tried })).sort((a, b) => b.value - a.value);
-      const size = [...still!.matched.values()].filter((track) => group.includes(track)).length;
-      if (still!.value <= best.value + STOPS * size) continue;
-      best = { matched: still!.matched, value: still!.value, dist: 0 };
-      for (const [track, stopped] of still!.tried) stops.set(track, stopped);
+    const matched = new Map<Seen, Track>();
+    // Connected components of tracks and their possible observations.
+    const links = old.map(track => things.filter(one => alike(track.kind, one.kind) &&
+      (fitPair(track, one) || track.layouts?.some(layout => layout.slots.some(slot =>
+        overlapGrown(moved(slot.box, layout.step), one.box) >= 0.25)))));
+
+    const visited = new Set<Track>();
+    for (const [i, first] of old.entries()) {
+      if (!links[i]!.length || visited.has(first)) continue;
+      const group = [first];
+      const boxes = new Set(links[i]!);
+      visited.add(first);
+      for (const box of boxes) {
+        old.forEach((track, k) => {
+          if (visited.has(track)) return;
+          // Even an entirely missed member constrains a translating row.
+          const row = first.step && track.step && alike(first.kind, track.kind)
+            && close(first.step, track.step, first.last, 4 * ERROR)
+            && Math.abs((first.last.x - track.last.x) * first.step.y - (first.last.y - track.last.y) * first.step.x)
+              < Math.hypot(first.step.y * first.last.w, first.step.x * first.last.h);
+          if (!row && !(first.layouts && first.layouts === track.layouts) && !links[k]!.includes(box)) return;
+          visited.add(track);
+          group.push(track);
+          for (const other of links[k]!) boxes.add(other);
+        });
+      }
+      const here = [...boxes];
+      if (!first.layouts && group.length === 1 && here.length === 1) matched.set(here[0]!, first);
+      else matchGroup(group, here, matched);
     }
-    if (things.length <= 1) return best.matched;
-    const seenMoves = new Set<string>();
-    for (const track of asked) {
-      const to = middle(moved(track.last, track.pace, track.missed + 1));
-      for (const thing of things) {
-        if (!alike(track.kind, thing.kind) || fitPair(track, thing).score <= 0) continue;
-        const from = middle(thing.box);
-        const shift = { x: from.x - to.x, y: from.y - to.y };
-        if (shift.x === 0 && shift.y === 0) continue;
-        const key = `${shift.x},${shift.y}`;
-        if (seenMoves.has(key)) continue;
-        seenMoves.add(key);
-        const { matched, value } = matchWithShift(things, old, shift);
-        const net = value - 1;
-        const dist = shift.x * shift.x + shift.y * shift.y;
-        if (net > best.value + 1e-9 || (Math.abs(net - best.value) <= 1e-9 && dist < best.dist - 1e-9)) {
-          best = { matched, value: net, dist };
+    // A one-off change of kind can explain only a box with no same-kind match.
+    const taken = new Set(matched.values());
+    for (const [thing, track] of matchBest(things.filter(one => !matched.has(one)), old.filter(t => !taken.has(t) && tracks.includes(t)))) {
+      matched.set(thing, track);
+    }
+    return matched;
+  }
+
+  function matchGroup(group: Track[], here: Seen[], matched: Map<Seen, Track>) {
+    const first = group[0]!;
+    const layouts = group.find(t => t.layouts)?.layouts;
+    if (layouts && resolveLayouts(group, here, layouts, matched)) return;
+    if (group.length === here.length) {
+      const ahead = group.map(t => landing(t, here));
+      if (!ahead.includes(undefined) && new Set(ahead).size === here.length) {
+        ahead.forEach((one, i) => matched.set(one!, group[i]!));
+        return;
+      }
+      // If the whole group fits where it stood, none has to trade places.
+      const still = group.map(t => here.flatMap((one, j) => close(middle(t.last), middle(one.box), t.last, 2 * ERROR) ? [j] : []));
+      const stayed = assign(still, here.length);
+      if (stayed.every(i => i >= 0)) {
+        stayed.forEach((i, j) => matched.set(here[j]!, group[i]!));
+        return;
+      }
+    }
+    const together = group.every(t => close(t.step ?? NONE, first.step ?? NONE, t.last, 4 * ERROR));
+    // When nothing is missing, two sightings per path tell us how to pass
+    // through a crossing. The positions can repeat even when the ids move.
+    if (group.length === here.length && together && group.every(t => ageOf(t) === ageOf(first))) {
+      const shift = { x: 0, y: 0 };
+      group.forEach((t, i) => {
+        const a = middle(t.last), b = middle(here[i]!.box);
+        shift.x += (b.x - a.x) / group.length;
+        shift.y += (b.y - a.y) / group.length;
+      });
+      // A whole row has one translation even when it stopped between looks.
+      const edges = group.map(t => here.flatMap((one, j) =>
+        close(middle(moved(t.last, shift)), middle(one.box), t.last, 2 * ERROR) && fitPair(t, one) ? [j] : []));
+      const owners = assign(edges, here.length);
+      if (owners.every(i => i >= 0)) {
+        owners.forEach((i, j) => matched.set(here[j]!, group[i]!));
+        return;
+      }
+    }
+    if (group.length > here.length && group.every(t => t.inWhole)) {
+      const longest = Math.max(...group.map(ageOf));
+      // A rigid row gives a shared reference for a stop. An isolated
+      // observation has two noisy ends, as does each measured step.
+      const row = together && first.step && !close(first.step, NONE, first.last, 2 * ERROR);
+      const inferred = together ? Math.max(...group.map(t => t.inferred ?? 0)) : 0;
+      // Carrying an unseen slot can only bound the displacement. Keep the
+      // prior measured step as well when the row has changed speed.
+      const variation = together ? Math.max(...group.map(t => t.previousStep && t.step
+        ? distance(t.step, t.previousStep) / t.last.w : Infinity)) : 0;
+      const drift = row ? Math.max(...here.map(one =>
+        Math.min(...group.map(t => distance(middle(t.last), middle(one.box)) / t.last.w)))) : 0;
+      // If the apparent stop itself drifts farther than the measured
+      // variation, check the preceding step too. Neither reading gets a vote
+      // based on confidence, speed, input order or which id was drawn.
+      const checkPrior = row && (inferred > 0 || (drift > variation && drift + variation > ERROR));
+      const extra = variation > ERROR ? ERROR * Math.max(1, 2 * inferred) : 0;
+      const readings: (ReturnType<typeof possible> & { stopped: number })[] = [];
+      // A row stops at the same time. Independent paths can stop separately.
+      for (let stopped = 0; stopped <= (together ? longest : 0); stopped++) {
+        const edges = group.map(t => here.flatMap((one, j) => {
+          const age = ageOf(t);
+          // Before a second sighting there is no measured direction. A
+          // one-width jump is still possible even if another box stayed put.
+          if (!t.step && group.every(other => other.boxed && !other.step && !other.missed) && close(middle(t.last), middle(one.box), t.last, 1)) return [j];
+          for (let k = together ? Math.max(0, age - stopped) : 0; k <= age; k++) {
+            const prediction = moved(t.last, t.step ?? NONE, k);
+            const error = row && !k ? ERROR : 2 * ERROR * (1 + k / t.interval) + (k ? extra : 0);
+            if (close(middle(prediction), middle(one.box), t.last, error)) return [j];
+            if (checkPrior && k && t.previousStep && close(middle(moved(t.last, t.previousStep, k)), middle(one.box), t.last, 4 * ERROR + Math.min(drift, ERROR))) return [j];
+            if (together) break;
+          }
+          return [];
+        }));
+        readings.push({ ...possible(edges, here.length), stopped });
+      }
+      const best = Math.max(...readings.map(r => r.size));
+      if (best === here.length) {
+        const disputed = new Set<Track>();
+        const replace: Seen[] = [];
+        here.forEach((one, j) => {
+          const options = new Set(readings.filter(r => r.size === best).flatMap(r => [...r.options[j]!]));
+          const candidates = [...options].map(i => group[i]!);
+          if (candidates.length === 1) matched.set(one, candidates[0]!);
+          else {
+            replace.push(one);
+            for (const t of candidates) disputed.add(t);
+          }
+        });
+        if (!disputed.size && together) carry(group, here, matched);
+        if (disputed.size) {
+          tracks = tracks.filter(t => !disputed.has(t));
+          for (const one of replace) {
+            const show = isShown(one) || [...disputed].some(t => t.boxed);
+            const track = add(one, false, undefined, !show);
+            matched.set(one, track);
+          }
+          if (together && disputed.size === group.length) {
+            // Preserve each common displacement, including the blank slots.
+            const layouts: Layout[] = [];
+            for (const r of readings) {
+              if (r.size !== best || r.options.some(o => o.size !== 1)) continue;
+              const owners = r.options.map(o => [...o][0]!);
+              const from = middle(group[owners[0]!]!.last), to = middle(here[0]!.box);
+              const by = { x: to.x - from.x, y: to.y - from.y };
+              const slots = group.map((t, i) => {
+                const j = owners.indexOf(i);
+                return j < 0 ? { box: moved(t.last, by) } : { box: here[j]!.box, track: matched.get(here[j]!) };
+              });
+              layouts.push({ age: 1, slots, step: r.stopped ? NONE : by });
+            }
+            if (layouts.length) for (const one of replace) matched.get(one)!.layouts = layouts;
+          }
+        }
+        return;
+      }
+    }
+    // If an uneven camera step lies outside the error bounds, estimate it
+    // from the whole row. A hole in the middle rules out either end missing.
+    if (together && first.step && group.length > here.length && group.every(t => ageOf(t) === 1)) {
+      const to = middle(here[0]!.box);
+      const shifts = group.map(t => {
+        const from = middle(t.last);
+        return { x: to.x - from.x, y: to.y - from.y };
+      }).sort((a, b) => distance(a, first.step!) - distance(b, first.step!));
+      for (const shift of shifts) {
+        const edges = group.map(t => here.flatMap((one, j) =>
+          close(middle(moved(t.last, shift)), middle(one.box), t.last, 2 * ERROR) && fitPair(t, one) ? [j] : []));
+        const owners = assign(edges, here.length);
+        if (owners.every(i => i >= 0)) {
+          owners.forEach((i, j) => matched.set(here[j]!, group[i]!));
+          carry(group, here, matched);
+          return;
         }
       }
     }
-    return best.matched;
+    for (const [one, t] of matchBest(here, group)) matched.set(one, t);
+    if (together && group.length > here.length) carry(group, here, matched);
   }
 
-  /**
-   * Things of one kind that cross can stand exactly where the others were, so the picture seems to be the last one again.
-   * Then each lands on the place of another when it moves on as it did, and somebody lands on its own. In a picture that
-   * really comes twice that cannot be: a row that moves on always leaves one place empty. What others do says nothing about it.
-   */
-  function crossed(things: Seen[]): Map<Seen, Track> | undefined {
-    const lands = latest.map(({ track }) => {
-      if (!track) return -1;
-      const ahead = moved(track.last, track.pace, track.missed + 1);
-      const [there] = things.map((thing, i) => ({ i, by: alike(track.kind, thing.kind) ? overlap(ahead, thing.box) : 0 })).filter(({ by }) => by >= 0.7).sort((a, b) => b.by - a.by);
-      return there ? there.i : -1;
-    });
-    const matched = new Map<Seen, Track>();
-    let any = false;
-    for (const [i, { track }] of latest.entries()) {
-      if (!track) continue;
-      // From place to place, until it comes back to where it began or ends where nothing goes on.
-      let place = lands[i]!;
-      for (let steps = 0; place >= 0 && place !== i && steps < latest.length; steps++) place = lands[place]!;
-      const swaps = place === i && lands[i] !== i;
-      any ||= swaps;
-      matched.set(things[swaps ? lands[i]! : i]!, track);
+  /** Match the row including its anonymous slots. A newly visible end
+   * distinguishes a row that kept going from one that had already stopped.
+   * Compare the surviving layouts by public id, never by slot index. */
+  function resolveLayouts(group: Track[], here: Seen[], layouts: Layout[], matched: Map<Seen, Track>) {
+    const readings: { layout: Layout; indices: Int32Array; shift: Point; error: number; owners: (Track | undefined)[] }[] = [];
+    for (const layout of layouts) {
+      const { slots, step } = layout;
+      if (here.length > slots.length) continue;
+      const to = middle(here[0]!.box);
+      for (const slot of slots) {
+        const from = middle(slot.box);
+        const shift = { x: to.x - from.x, y: to.y - from.y };
+        const error = Math.min(distance(shift, step), distance(shift, NONE));
+        const edges = slots.map(s => here.flatMap((one, j) =>
+          close(middle(moved(s.box, shift)), middle(one.box), s.box, 2 * ERROR) ? [j] : []));
+        const owners = assign(edges, here.length);
+        if (owners.some(i => i < 0)) continue;
+        readings.push({ layout, indices: owners, shift, error, owners: Array.from(owners, i => slots[i]!.track) });
+      }
     }
-    return any ? matched : undefined;
+    if (!readings.length) return false;
+    const best = Math.min(...readings.map(r => r.error));
+    const viable = readings.filter(r => r.error <= Math.max(best, 4 * ERROR * here[0]!.box.w));
+    const uncertain = new Set<Track>();
+    const chosen = viable.find(r => r.error === best)!;
+    const visible = new Set<Track>();
+    for (const [j, one] of here.entries()) {
+      const owners = new Set(viable.map(r => r.owners[j]));
+      if (owners.size > 1) for (const t of owners) if (t) uncertain.add(t);
+      const known = owners.size === 1 && chosen.owners[j];
+      const track = known || add(one, false, undefined, !isShown(one) && ![...owners].some(t => t?.boxed));
+      if (!known) track.last = moved(one.box, chosen.shift, -1);
+      matched.set(one, track);
+      visible.add(track);
+    }
+    tracks = tracks.filter(t => !uncertain.has(t));
+    for (const t of group) {
+      t.layouts = undefined;
+      if (!visible.has(t) && !uncertain.has(t)) t.carried = { box: moved(t.last, chosen.shift), step: chosen.shift };
+    }
+    // Keep distinct layouts until a complete view or the three-look
+    // limit. A change of which member is absent must not move even a new id.
+    const next: Layout[] = [];
+    for (const { layout, indices, shift } of viable) {
+      if (layout.age >= GAP || layout.slots.length === here.length) continue;
+      const slots = layout.slots.map((slot, i) => {
+        const j = indices.indexOf(i);
+        if (j >= 0) return { box: here[j]!.box, track: matched.get(here[j]!) };
+        return { box: moved(slot.box, shift), track: slot.track && !uncertain.has(slot.track) ? slot.track : undefined };
+      });
+      next.push({ slots, age: layout.age + 1, step: shift });
+    }
+    if (next.length) for (const track of visible) track.layouts = next;
+    return true;
+  }
+
+  function carry(group: Track[], here: Seen[], matched: Map<Seen, Track>) {
+    const anchor = matched.get(here[0]!);
+    if (!anchor || !anchor.step || !group.every(t => ageOf(t) === ageOf(anchor))) return;
+    const a = middle(anchor.last), b = middle(here[0]!.box);
+    const step = { x: b.x - a.x, y: b.y - a.y };
+    const found = new Set(matched.values());
+    for (const t of group) if (!found.has(t)) t.carried = { box: moved(t.last, step), step };
   }
 
   function matchBest(things: Seen[], among: Track[]): Map<Seen, Track> {
-    return matchWithShift(things, among, NONE).matched;
-  }
-
-  function matchWithShift(things: Seen[], among: Track[], shift: Point, stops?: Map<Track, number>): { matched: Map<Seen, Track>; value: number } {
-    const n = among.length;
-    const m = things.length;
-    const shares = new Float64Array(n * m);
-    const sames = new Uint8Array(n * m);
-    const pairs: { track: number; thing: number; score: number; share: number }[] = [];
-    for (let i = 0; i < n; i++) {
-      const track = among[i]!;
-      for (let j = 0; j < m; j++) {
-        const { score, share } = fitPair(track, things[j]!, shift, stops?.get(track));
-        if (score > 0) {
-          pairs.push({ track: i, thing: j, score, share });
-          shares[i * m + j] = share;
-          sames[i * m + j] = score > 2 ? 1 : 0;
-        }
-      }
-    }
-    pairs.sort((a, b) => b.score - a.score);
-    const matchTrack = new Int32Array(n).fill(-1);
-    const matchThing = new Int32Array(m).fill(-1);
-    let value = 0;
-    for (const { track, thing, share } of pairs) {
-      if (matchTrack[track] !== -1 || matchThing[thing] !== -1) continue;
-      matchTrack[track] = thing;
-      matchThing[thing] = track;
-      value += share;
-    }
-    const better = (sameDelta: number, shareDelta: number) =>
-      sameDelta > 0 || (sameDelta === 0 && shareDelta > 1e-9);
-    let changed = n > 1 && m > 1;
-    let passes = 0;
-    while (changed && passes++ < n + m) {
-      changed = false;
-      for (let t1 = 0; t1 < n; t1++) {
-        const h1 = matchTrack[t1]!;
-        if (h1 === -1) continue;
-        const c1 = t1 * m;
-        for (let t2 = t1 + 1; t2 < n; t2++) {
-          const h2 = matchTrack[t2]!;
-          if (h2 === -1) continue;
-          const c2 = t2 * m;
-          const s12 = shares[c1 + h2]!;
-          const s21 = shares[c2 + h1]!;
-          if (s12 === 0 || s21 === 0) continue;
-          const dSame = sames[c1 + h2]! + sames[c2 + h1]! - sames[c1 + h1]! - sames[c2 + h2]!;
-          const dShare = s12 + s21 - shares[c1 + h1]! - shares[c2 + h2]!;
-          if (better(dSame, dShare)) {
-            matchTrack[t1] = h2;
-            matchTrack[t2] = h1;
-            matchThing[h2] = t1;
-            matchThing[h1] = t2;
-            value += dShare;
-            changed = true;
-            break;
-          }
-        }
-        if (changed) break;
-        for (let h2 = 0; h2 < m; h2++) {
-          if (matchThing[h2] !== -1) continue;
-          const s12 = shares[c1 + h2]!;
-          if (s12 === 0) continue;
-          let took = false;
-          for (let t2 = 0; t2 < n; t2++) {
-            if (matchTrack[t2] !== -1 || shares[t2 * m + h1]! === 0) continue;
-            value += s12 + shares[t2 * m + h1]! - shares[c1 + h1]!;
-            matchTrack[t1] = h2;
-            matchThing[h2] = t1;
-            matchTrack[t2] = h1;
-            matchThing[h1] = t2;
-            took = true;
-            break;
-          }
-          if (took) { changed = true; break; }
-          const dSame = sames[c1 + h2]! - sames[c1 + h1]!;
-          const dShare = s12 - shares[c1 + h1]!;
-          if (better(dSame, dShare)) {
-            matchThing[h1] = -1;
-            matchTrack[t1] = h2;
-            matchThing[h2] = t1;
-            value += dShare;
-            changed = true;
-            break;
-          }
-        }
-        if (changed) break;
-        for (let t2 = 0; t2 < n; t2++) {
-          if (matchTrack[t2] !== -1) continue;
-          const s21 = shares[t2 * m + h1]!;
-          if (s21 === 0) continue;
-          const dSame = sames[t2 * m + h1]! - sames[c1 + h1]!;
-          const dShare = s21 - shares[c1 + h1]!;
-          if (better(dSame, dShare)) {
-            matchTrack[t1] = -1;
-            matchTrack[t2] = h1;
-            matchThing[h1] = t2;
-            value += dShare;
-            changed = true;
-            break;
-          }
-        }
-        if (changed) break;
-      }
-    }
     const matched = new Map<Seen, Track>();
-    for (let i = 0; i < n; i++) {
-      const j = matchTrack[i]!;
-      if (j !== -1) matched.set(things[j]!, among[i]!);
-    }
-    return { matched, value };
+    if (!among.length || !things.length) return matched;
+    const rows = among.map(track => {
+      const choices = things.map((one, j) => ({ j, fit: fitPair(track, one) })).filter(c => c.fit > 0).sort((a, b) => b.fit - a.fit);
+      return { track, choices };
+    }).sort((a, b) => (b.choices[0]?.fit ?? 0) - (a.choices[0]?.fit ?? 0));
+    const owner = assign(rows.map(row => row.choices.map(c => c.j)), things.length);
+    owner.forEach((i, j) => { if (i >= 0) matched.set(things[j]!, rows[i]!.track); });
+    return matched;
   }
 
   /** A new thing, with a number unless it is only `faint`. `fresh` when a tap made it, and no look has seen it yet. */
   function add(one: Seen, fresh: boolean, holder?: Box, faint = false): Track {
     const { kind, sure, box } = one;
-    const track: Track = { id: faint ? 0 : next++, kind, sure, now: sure, last: box, shown: box, pace: NONE, missed: 0, gone: 0, fresh, boxed: !fresh && !faint, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
+    const track: Track = { id: faint ? 0 : next++, kind, sure, now: sure, last: box, shown: box, pace: NONE, interval: 1, missed: 0, gone: 0, fresh, boxed: !fresh && !faint, picked: false, covered: false, unsure: isUnsure(one), holder, inWhole: !fresh, crowded: false };
     tracks.push(track);
     return track;
   }
 
   function take(track: Track, seen: Seen) {
     const [from, to] = [middle(track.last), middle(seen.box)];
-    const steps = track.missed + 1;
+    const steps = ageOf(track);
     const step = { x: (to.x - from.x) / steps, y: (to.y - from.y) / steps };
     // Seen twice, the difference is all we know. Only from the third time on there is something to smooth.
     track.pace = track.step ? { x: (track.pace.x + step.x) / 2, y: (track.pace.y + step.y) / 2 } : step;
+    track.previousStep = track.step;
     track.step = step;
+    track.interval = steps;
     // One odd answer does not change what a thing is. A surer one does, and an old one fades.
     const old = track.sure * 0.9;
     if (track.kind === seen.kind) track.sure = Math.max(old, seen.sure);
@@ -384,6 +529,9 @@ export function startFollowing() {
     track.last = seen.box;
     track.shown = smooth(track.shown, seen.box);
     track.unsure = isUnsure(seen);
+
+    track.inferred = 0;
+    track.carried = undefined;
     track.missed = track.gone = 0;
     track.hidden = false;
     track.inWhole = true;
@@ -429,6 +577,14 @@ export function startFollowing() {
         track.missed += 1;
         track.gone += 1;
         track.shown = moved(track.shown, track.pace);
+        if (track.carried) {
+          track.shown = track.last = track.carried.box;
+          track.previousStep = track.step;
+          track.pace = track.step = track.carried.step;
+          track.interval = 1;
+          track.inferred = track.missed;
+          track.carried = undefined;
+        }
         // It turned out to be a person, an animal or a paper: or one is in front of it: the box goes at once, except what a clearly
         // larger person holds. A hand may be no larger than the phone in it. Then it looks more like that hand than like the phone.
         const [from, to] = [middle(track.last), middle(track.shown)];
@@ -476,9 +632,24 @@ export function startFollowing() {
     },
     /** Whether it is one of the things with these numbers, or another answer for the same thing. */
     isOneOf(ids: ReadonlySet<number>, one: Seen, seen: Seen[]): boolean {
-      const matched = match(followed(seen));
-      const itself = matched.get(one);
-      return (!!itself && ids.has(itself.id)) || [...matched].some(([thing, track]) => ids.has(track.id) && overlap(thing.box, one.box) >= ONE);
+      // Checking whether a closer look is needed must not consume an id or
+      // advance a layout. A tap may see a different subset of detections.
+      const before = tracks;
+      const number = next;
+      const pending = tracks.map(t => ({ track: t, carried: t.carried, layouts: t.layouts }));
+      tracks = tracks.slice();
+      try {
+        const matched = match(followed(seen));
+        const itself = matched.get(one);
+        return (!!itself && ids.has(itself.id)) || [...matched].some(([thing, track]) => ids.has(track.id) && overlap(thing.box, one.box) >= ONE);
+      } finally {
+        tracks = before;
+        next = number;
+        for (const { track, carried, layouts } of pending) {
+          track.carried = carried;
+          track.layouts = layouts;
+        }
+      }
     },
     /**
      * The number of what was tapped: the one it has in a look at the same picture, where `seen` is. A new thing keeps its
@@ -501,7 +672,7 @@ export function startFollowing() {
       const before = samest(taps.filter((other) => !apart(other)))?.track;
       const taken = new Set([...matched.values(), ...taps.map(({ track }) => track)]);
       const all = tracks.flatMap((track) => {
-        const far = taken.has(track) || !fitPair(track, one).score ? undefined : farFrom(track, one);
+        const far = taken.has(track) || !fitPair(track, one) ? undefined : farFrom(track, one);
         return far === undefined ? [] : [{ track, far, same: Number(alike(track.kind, one.kind)) }];
       }).sort((a, b) => b.same - a.same || a.far - b.far).map(({ track }) => track);
       // What was only seen faintly comes last, and then the tap gives it its number.

@@ -477,8 +477,33 @@ describe("following", () => {
     const row = (xs: number[]) => ids(follow(xs.map((x) => seen("Watch", boxAt(x, 0.5, 0.14)))));
     const [id1, id2, id3] = row([0.1, 0.25, 0.4]);
     expect(row([0.24, 0.39, 0.54])).toEqual([id1, id2, id3]);
-    expect(row([0.39, 0.54]).slice(0, 2)).toEqual([id1, id2]);
-    expect(row([0.54, 0.69, 0.84])).toEqual([id1, id2, id3]);
+    // A stop with the first watch absent and a step with the last absent fit equally well.
+    const ownOrNew = (actual: number[], expected: (number | undefined)[]) => {
+      expect(actual).toHaveLength(expected.length);
+      expect(new Set(actual).size).toBe(actual.length);
+      actual.forEach((id, i) => expect(id === expected[i] || id > 3).toBe(true));
+    };
+    ownOrNew(row([0.39, 0.54]).slice(0, 2), [id1, id2]);
+    ownOrNew(row([0.54, 0.69, 0.84]), [id1, id2, id3]);
+  });
+
+  it("keeps all three numbers when a row moves by 60% of its spacing and one is missed", () => {
+    const { follow } = startFollowing();
+    const row = (xs: number[]) => follow(xs.map(x => seen("Watch", boxAt(x, 0.5, 0.14))));
+    const first = ids(row([0.1, 0.25, 0.4]));
+    expect(ids(row([0.19, 0.34, 0.49]))).toEqual(first);
+    expect(ids(row([0.28, 0.43])).slice(0, 2)).toEqual(first.slice(0, 2));
+    expect(ids(row([0.37, 0.52, 0.67]))).toEqual(first);
+  });
+
+  it("does not guess between staying and a one-width jump, even on a faint look", () => {
+    const { follow, isOneOf, idOf } = startFollowing();
+    const watches = [0.25, 0.375].map(x => seen("Watch", boxAt(x, 0.5, 0.125)));
+    expect(ids(follow(watches))).toEqual([1, 2]);
+    const one = seen("Watch", boxAt(0.375, 0.5, 0.125), 0.35);
+    expect(isOneOf(new Set([1, 2]), one, [one])).toBe(false);
+    expect(ids(follow([one]))).toEqual([3]);
+    expect(idOf(one, [one])).toBe(3);
   });
 
   it("forgets a track made by a tap after more than GAP empty looks", () => {
