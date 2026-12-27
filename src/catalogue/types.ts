@@ -23,15 +23,28 @@ const secretLabel = new RegExp([
 const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test|svcacct|admin|or-v1)-|[srp]k_(?:live|test)_|gh[pousr]_|github_pat_|x(?:ox[abprs]|app)-|A[SKIB]IA[0-9A-Z]{12}|AIza[\w-]{16}|GOCSPX-[\w-]{10}|gl(?:pat|oas|dt|ft|cbt)-|npm_|hf_|pypi-|do[por]_v1_|npg_|sbp_|vcp_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
 /** What a license key looks like: three or more groups of four or five, with letters and digits. */
 const licenseKey = /(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*(?:[A-Za-z][A-Za-z0-9-]*\d|\d[A-Za-z0-9-]*[A-Za-z]))[A-Za-z0-9]{4,5}(?:-[A-Za-z0-9]{4,5}){2,}(?![A-Za-z0-9-])/;
+/** Across two fields joined with "-", require an adjacent letter and digit inside a group so "Alpha 1234" + "5678" stays allowed. */
+const splitLicenseKey = /(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*(?:[A-Za-z]\d|\d[A-Za-z]))[A-Za-z0-9]{4,5}(?:-[A-Za-z0-9]{4,5}){2,}(?![A-Za-z0-9-])/;
 /** A single piece of 16+ letters and digits with both kinds is a key, not a word or a decimal shop number. */
 const keyLike = /(?<![A-Za-z0-9])(?![\da-f]+(?![A-Za-z0-9]))(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}(?![A-Za-z0-9])/;
+const looksLikeTokenHalf = (part: string) => { const trimmed = part.trim(); return !!trimmed && !/\s/.test(trimmed) && /[A-Za-z]\d|\d[A-Za-z]|[a-z][A-Z]/.test(trimmed); };
+/** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
+const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
+const pinAndNumber = /(?<![a-z])(?:pins?|puk|pass-?codes?|pin-?codes?|passwords?)(?![a-z]).*?(?<![a-z\d])\d[\d .-]*\d(?![a-z\d])|(?<![a-z\d])\d[\d .-]*\d(?![a-z\d]).*?(?<![a-z])(?:pins?|puk|pass-?codes?|pin-?codes?|passwords?)(?![a-z])/i;
+const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${codeNumber}|${codeNumber}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 function hasSecret(...parts: string[]): boolean {
-  const all = parts.join(" ").normalize("NFKC");
-  // One key may stand in two fields, with or without the sign that was between its halves.
-  return secretValue.test(all) || licenseKey.test(all) || ["", "-", "_"].some((sign) => secretValue.test(parts.join(sign).normalize("NFKC"))) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
+  const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}\.){2,}\p{L}?(?!\p{L})/gu, (initials) => initials.replaceAll(".", "")); // "P.I.N."
+  const joined = (group: string[]) =>
+    splitLicenseKey.test(group.join("-").normalize("NFKC"))
+    || (group.length > 1 && group.every(looksLikeTokenHalf) && keyLike.test(group.join("").normalize("NFKC")))
+    || ["", "-", "_"].some((sign) => secretValue.test(group.join(sign).normalize("NFKC")));
+  // One key may stand in two adjacent fields (or all fields together), with or without the sign that was between its halves.
+  const split = parts.length > 1 && (joined(parts) || parts.slice(0, -1).some((_, i) => joined(parts.slice(i, i + 2))));
+  return secretValue.test(all) || licenseKey.test(all) || split || labelAndNumber.test(all) || pinAndNumber.test(all) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
 }
 const SECRET = "has a password or a key in it";
 /** After a ":" a name has a title ("Zelda: Tears") or a number ("4:3"); anything else follows a label. No word of a product is this long or has a key shape. */
+const badColonOrEquals = /\d:\s(?!\d)|:(?!(?<=\d:)\d|\s\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=/u;
 const notInName = /\d:\s(?!\d)|:(?!(?<=\d:)\d|\s\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=|[A-Za-z0-9]{20}|(?<![A-Za-z0-9])(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}(?![A-Za-z0-9])/u;
 /** A word without vowels before a ":" is a short form of a label ("PSWD:"), except the few that titles have. */
 const shortLabel = /(?<!\p{L})(?!(?:mr|mrs|dr|st|vs|tv|pc|ps|nba|nfl|nhl|mlb)(?!\p{L}))[b-df-hj-np-tv-xz]{2,}\s*:(?!\d)/iu;
@@ -40,7 +53,7 @@ const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
   if (hasSecret(...parts) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
-  return parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
+  return badColonOrEquals.test(all) || parts.some((part) => notInName.test(part.normalize("NFKC"))) ? "has something in it that a name does not need: a \"=\", a \":\" without a title after it, or a very long word" : undefined;
 }
 /** Everything that keeps a name out of the catalogue. All its parts are read together. */
 export const problemWith = (...parts: string[]) => nameNeedsLess(...parts) ?? nameProblem(...parts);
@@ -198,8 +211,28 @@ function isPlain(words: string): boolean {
   return !otherProblems.includes(nameProblem(spaced) ?? "") && !nameProblem(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
 }
 
-/** Whether a piece of a path is the label of the next one ("/key/…") or a webhook path ("/services/T…/B…/…"). */
-const labelPiece = new RegExp(`(?:^|/)(?:${labelWord}|hooks?|webhooks?|session|cookies?|activation|licen[cs]es?|serial|recovery|backup|psk|otp|totp|2fa|mfa|jwt|bearer|invites?|invitation|verify|verification|confirm|reset|unsubscribe|magic-?link)/+[^/]|/services/[A-Z0-9]+/[A-Z0-9]+/[^/]`, "i");
+/** Every separator between words in a path segment becomes "-", lowercased, after decoding %20. */
+const normSegment = (seg: string) => sameSigns(seg).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const privatePathLabel = new RegExp(`^(?:(?:${labelWord})(?:-|$)|(?:magic-link|one-time|sign-in|sign-up|log-in|api-key|reset|invite|invites|invitation|join|accept|activate|activation|share|shared|verify|verification|confirm|confirmation|unsubscribe|oauth|sso|hook|hooks|webhook|webhooks|session|sessions|cookie|cookies|licen[cs]es?|serial|recovery|backup|psk|otp|totp|2fa|mfa|jwt|bearer|creds?|credentials?|password|passcode|passphrase|callback|authorize|revoke|redeem|claim|enroll)(?:-|$))`);
+/** Whether a piece of a path is a private label for the next one ("/key/…", "/magic_link/…") or a Slack webhook path ("/services/T…/B…/…"). */
+const hasPrivatePathLabel = (path: string) => /\/services\/[A-Z0-9]+\/[A-Z0-9]+\/[^/]/i.test(path) || path.split("/").filter(Boolean).slice(0, -1).some((seg) => privatePathLabel.test(normSegment(seg)));
+
+const hasLabelWord = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
+/** A path without the years in pieces that have no label: "/mx-keys/launch-2025/" names no code, "/pin-1984/" does. */
+const withoutYears = (path: string) => path.split("/").map((piece) => (hasLabelWord.test(normSegment(piece)) ? piece : piece.replace(/(?<!\d)(?:19|20)\d\d(?!\d)/g, ""))).join("/");
+
+/** A UUID, or 16 or more of 0 to 9 and a to f: the name of a picture, or the key of a private page. */
+const longCode = /(?<![a-z\d])(?:[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}|(?=[\da-f]*[a-f])(?=[\da-f]*\d)[\da-f]{16,})(?![a-z\d])/i;
+const pictureFile = /\.(?:jpe?g|png|webp|avif|gif)$/i;
+const privateWord = new RegExp(`(?:^|-)(?:${labelWord}|magic|one-time|sign|join|accept|activate|reset|invit\\w*|share|shared|verify|verification|confirm|confirmation|unsubscribe|sso|session|recovery|access|private|\\w*login|\\w*token\\w*)(?:-|$)`);
+/** Whether a long code stands where only pictures have one: before a last piece in words or in the name of a picture file, and beside no word for a private page. */
+function longCodeIsPublic(hostname: string, path: string, values: string[]): boolean {
+  if (values.some((value) => longCode.test(value))) return false;
+  if (!longCode.test(path)) return true;
+  const last = path.split("/").filter(Boolean).at(-1) ?? "";
+  if (!pictureFile.test(last) && (longCode.test(last) || !/\p{L}{3}/u.test(last))) return false;
+  return ![...hostname.split("."), ...path.split("/")].some((piece) => privateWord.test(normSegment(piece)));
+}
 
 /** A long piece of letters and digits is a key, unless it is one word or the number of a file (only 0 to 9 and a to f). */
 const longPiece = /(?<![A-Za-z0-9])(?![a-z]+(?![A-Za-z0-9])|[\da-f]+(?![A-Za-z0-9]))[A-Za-z0-9]{20,}/;
@@ -228,7 +261,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !callHost.test(hostname) && !labelPiece.test(path) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 

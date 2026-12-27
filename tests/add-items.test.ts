@@ -2917,6 +2917,21 @@ describe("nothing private is saved or shown (S5.5)", () => {
     for (const [maker, model] of [["sk", "ant-made-up"], ["glpat", "made-up"], ["npg", "madeup123456"], ["AKIA", "X".repeat(16)]] as const) expect(problemWith(maker, model), maker).toBeTruthy();
   });
 
+  it("refuses a PIN as people write one, and a long code outside the address of a picture", () => {
+    for (const line of ["PIN for ATM 1984", "1999 is the PIN", "PIN for ATM 47 11", "ATM P.I.N. 4711", "PIN for ATM 47", "Passcode 4-7-1-1"]) {
+      expect(problemWith("Demo", line), line).toBeTruthy();
+      expect(credit(200).safeParse(`Photo: ${line}`).success, line).toBe(false);
+    }
+    const code = "123e4567-e89b-12d3-a456-426614174000";
+    for (const word of ["magic_link", "team-invite", "autologin", "access", "private", "tokenized", "e/invite", "demo"]) {
+      for (const link of [`${word}/${code}`, `${word}?id=${code}`, `p/${word}-${code}`]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(false);
+      if (word !== "demo") expect(sourceLink.safeParse(`https://example.com/${code}/${word}`).success, word).toBe(false);
+    }
+    for (const link of ["pin-1984", "pin/1984", "atm-pin-1984/demo.jpg"]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(false);
+    expect(sourceLink.safeParse("https://example.com/keyboards/demo-keys-s/launch-2025/demo-keys-s-top.png").success).toBe(true);
+    for (const link of [`files/demo_black_${code}.jpg`, `images/${code}/DEMO+SHOE.png`, `transform/${code}/Demo_Black_x2_2`, "images/0123456789abcdef0123.webp"]) expect(sourceLink.safeParse(`https://cdn.example.com/${link}`).success, link).toBe(true);
+  });
+
   it("still takes a long user name in a credit and the size of a picture in a link", () => {
     expect(credit(200).safeParse("JustAnotherPhotographer, CC0, Wikimedia Commons").success).toBe(true);
     const link = "https://assets.example.com/transform/315d0d30-1503-4a3a-9105-a228150d9bbb/Demo_Black_x2_2?quality=90&io=";
@@ -2937,6 +2952,28 @@ describe("nothing private is saved or shown (S5.5)", () => {
     // Split well-known key across maker/model and sourceName/sourceCredit.
     expect((await addItems(db, [goodItem({ maker: "AKIA", model: "X".repeat(16) })], TODAY)).refused.length).toBeGreaterThan(0);
     expect((await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName: "AKIA", sourceCredit: "X".repeat(16) })] }] })], TODAY)).refused.length).toBeGreaterThan(0);
+  });
+
+  it("refuses label with number in either order, split keys across fields, and normalized private link labels (round 17b)", async () => {
+    // A: label word and number with words between, in either order.
+    for (const line of ["PIN for ATM 4711", "4711 is the PIN", "code of the safe: 4711", "ATM PIN 4711", "pass for router 987654"]) {
+      expect(problemWith("Demo", line), line).toBeTruthy();
+      expect(credit(200).safeParse(line).success, line).toBe(false);
+      expect(sourceLink.safeParse(`https://example.com/${line.toLowerCase().replace(/[^a-z\d]+/g, "/")}`).success, line).toBe(false);
+    }
+    expect(problemWith("Logitech", "Pebble Keys 2 K380s")).toBeUndefined();
+    // B: split license key and split token across maker+model, model+edition, and sourceName+sourceCredit.
+    for (const [first, second] of [["AB12-CD34", "EF56-GH78"], ["ABCD-1234", "EF56-7890"], ["aB3dE5gH", "7jK9mN1p"], ["AKIA", "X".repeat(16)]] as const) {
+      expect(problemWith(first, second), `${first} + ${second}`).toBeTruthy();
+      expect(problemWith("Demo", first, second), `Demo + ${first} + ${second}`).toBeTruthy();
+      expect((await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName: first, sourceCredit: second })] }] })], TODAY)).refused.length, `source: ${first}`).toBeGreaterThan(0);
+    }
+    expect(problemWith("Alpha 1234", "5678")).not.toBe("has a password or a key in it");
+    expect(problemWith("Alpha 1234", "Beta 5678")).toBeUndefined();
+    // C: private link labels normalized across separators, case, and %20.
+    for (const seg of ["magic_link", "MAGIC_LINK", "magic%20link", "magic.link", "magic~link", "sign_in", "SIGN%20IN", "one_time", "invite_code", "join_team", "accept_invite", "activate_account", "share_link", "verify_email", "confirm_token", "reset_token", "api_key"]) {
+      expect(sourceLink.safeParse(`https://example.com/${seg}/123e4567-e89b-12d3-a456-426614174000`).success, seg).toBe(false);
+    }
   });
 
   it("refuses something private that is split over two fields, and any label or key in a name", async () => {
