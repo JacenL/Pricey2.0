@@ -12,6 +12,8 @@ const area = (box: Box) => box.w * box.h;
 const NONE: Point = { x: 0, y: 0 };
 /** How much better each thing must fit where it was than where it was heading, 0 to 1, before all of them count as stopped. */
 const STOPS = 0.11;
+/** Things whose moves differ by less than this, in boxes, move together. */
+const TOGETHER = 0.6;
 /** How much better something must fit that moves by its own width in each picture, compared with something that stands still. */
 const CALM = 0.15;
 
@@ -178,12 +180,25 @@ export function startFollowing() {
     if (old.length <= 1) return best.matched;
     // Everything may also have stopped at once, in this picture or in one before it in which nothing or not all of it was seen. When a row moves by about one place and one is missed, both fit, and then
     // it moves on: so this must fit clearly better.
-    const longest = Math.max(...old.map(({ missed }) => missed));
-    const still = Array.from({ length: longest + 1 }, (_, i) => matchWithShift(things, old, NONE, i + 1)).reduce((a, b) => (b.value > a.value ? b : a));
-    if (still.value > best.value + STOPS * still.matched.size) best = { ...still, dist: 0 };
+    // Only things that move together stop together, as when the camera does. Two that come towards each other do not.
+    const asked = old.length <= ASKED ? old : [...old].sort((a, b) => Number(b.picked) - Number(a.picked) || rankOf(b) - rankOf(a) || a.id - b.id).slice(0, ASKED);
+    const stops = new Map<Track, number>();
+    const grouped = new Set<Track>();
+    for (const first of asked) {
+      if (grouped.has(first) || (first.pace.x === 0 && first.pace.y === 0)) continue;
+      const group = old.filter((track) => !grouped.has(track) && Math.hypot((track.pace.x - first.pace.x) / first.last.w, (track.pace.y - first.pace.y) / first.last.h) < TOGETHER);
+      for (const track of group) grouped.add(track);
+      if (group.length < 2) continue;
+      const longest = Math.max(...group.map(({ missed }) => missed));
+      const tries = Array.from({ length: longest + 1 }, (_, i) => new Map([...stops, ...group.map((track) => [track, i + 1] as const)]));
+      const [still] = tries.map((tried) => ({ ...matchWithShift(things, old, NONE, tried), tried })).sort((a, b) => b.value - a.value);
+      const size = [...still!.matched.values()].filter((track) => group.includes(track)).length;
+      if (still!.value <= best.value + STOPS * size) continue;
+      best = { matched: still!.matched, value: still!.value, dist: 0 };
+      for (const [track, stopped] of still!.tried) stops.set(track, stopped);
+    }
     if (things.length <= 1) return best.matched;
     const seenMoves = new Set<string>();
-    const asked = old.length <= ASKED ? old : [...old].sort((a, b) => Number(b.picked) - Number(a.picked) || rankOf(b) - rankOf(a) || a.id - b.id).slice(0, ASKED);
     for (const track of asked) {
       const to = middle(moved(track.last, track.pace, track.missed + 1));
       for (const thing of things) {
@@ -207,27 +222,35 @@ export function startFollowing() {
 
   /**
    * Things of one kind that cross can stand exactly where the others were, so the picture seems to be the last one again.
-   * Then every track lands on a thing when it moves on as it did. In a picture that really comes twice that cannot be,
-   * unless nothing moves: a row that moves on always leaves one place empty.
+   * Then each lands on the place of another when it moves on as it did, and somebody lands on its own. In a picture that
+   * really comes twice that cannot be: a row that moves on always leaves one place empty. What others do says nothing about it.
    */
   function crossed(things: Seen[]): Map<Seen, Track> | undefined {
-    const matched = new Map<Seen, Track>();
-    for (const { track } of latest) {
-      if (!track) continue;
+    const lands = latest.map(({ track }) => {
+      if (!track) return -1;
       const ahead = moved(track.last, track.pace, track.missed + 1);
-      const there = things.filter((thing) => alike(track.kind, thing.kind) && !matched.has(thing) && overlap(ahead, thing.box) >= 0.7)
-        .sort((a, b) => overlap(ahead, b.box) - overlap(ahead, a.box))[0];
-      if (!there) return undefined;
-      matched.set(there, track);
+      const [there] = things.map((thing, i) => ({ i, by: alike(track.kind, thing.kind) ? overlap(ahead, thing.box) : 0 })).filter(({ by }) => by >= 0.7).sort((a, b) => b.by - a.by);
+      return there ? there.i : -1;
+    });
+    const matched = new Map<Seen, Track>();
+    let any = false;
+    for (const [i, { track }] of latest.entries()) {
+      if (!track) continue;
+      // From place to place, until it comes back to where it began or ends where nothing goes on.
+      let place = lands[i]!;
+      for (let steps = 0; place >= 0 && place !== i && steps < latest.length; steps++) place = lands[place]!;
+      const swaps = place === i && lands[i] !== i;
+      any ||= swaps;
+      matched.set(things[swaps ? lands[i]! : i]!, track);
     }
-    return matched;
+    return any ? matched : undefined;
   }
 
   function matchBest(things: Seen[], among: Track[]): Map<Seen, Track> {
     return matchWithShift(things, among, NONE).matched;
   }
 
-  function matchWithShift(things: Seen[], among: Track[], shift: Point, stopped = 0): { matched: Map<Seen, Track>; value: number } {
+  function matchWithShift(things: Seen[], among: Track[], shift: Point, stops?: Map<Track, number>): { matched: Map<Seen, Track>; value: number } {
     const n = among.length;
     const m = things.length;
     const shares = new Float64Array(n * m);
@@ -236,7 +259,7 @@ export function startFollowing() {
     for (let i = 0; i < n; i++) {
       const track = among[i]!;
       for (let j = 0; j < m; j++) {
-        const { score, share } = fitPair(track, things[j]!, shift, stopped);
+        const { score, share } = fitPair(track, things[j]!, shift, stops?.get(track));
         if (score > 0) {
           pairs.push({ track: i, thing: j, score, share });
           shares[i * m + j] = share;
