@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withoutAddress, type Db } from "../db/client.ts";
 import type { Whole } from "../db/whole.ts";
 import { storedFingerprint } from "./fingerprint.ts";
-import { categories, credit, label as catalogueLabel, lookInput, problemWith, priceInput, sourceLink, splitsKey, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
+import { categories, credit, label as catalogueLabel, lookInput, problemWith, priceInput, linksSplitKey, sourceLink, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
 
 // A file is saved completely or not at all. First every entry is read without the database (`readEntry`), and everything that
 // is wrong with it is listed. Then one transaction works through the file in order, so each question sees what was saved
@@ -234,7 +234,7 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     const { sha256 } = picture;
     const part = sha256 ? pictureName(sha256) : `picture ${i + 1} of the file`;
     if (issues.length > 0) refuse(part, sentence(issues));
-    if (picture.url && picture.credit && splitsKey(picture.url, picture.credit)) refuse(part, "the link and the credit together have a password or a key in them");
+    if (linksSplitKey([picture.url], [picture.credit])) refuse(part, "the link and the credit together have a password or a key in them");
     const { vector, problem } = readNumbers(picture.fingerprint);
     if (problem && isObject(rawPicture)) refuse(part, `fingerprint ${problem}`);
     if (!sha256) continue;
@@ -249,6 +249,10 @@ function readEntry(raw: unknown, index: number, today: string, checking: boolean
     const part = `twin ${name ? nameOf(name) : `${i + 1} of the file`}`;
     const wrong = [...twin.issues, ...issues];
     if (wrong.length > 0) refuse(part, sentence(wrong));
+    if (name && linksSplitKey([twin.values.sourceUrl], [name.maker, name.model])) {
+      refuse(`twin ${i + 1} of the file`, "the link and the name together have a password or a key in them");
+      continue;
+    }
     if (name) entry.twins!.push({ ...name, label: `${label}, ${part}`, sourceUrl: twin.values.sourceUrl });
   }
 
@@ -439,7 +443,7 @@ async function saveItem(db: Db, entry: Entry, report: Report): Promise<string[]>
       continue;
     }
     const by = credit ?? old?.credit ?? null; // a saved credit is never lost
-    if (by && splitsKey(url, by)) { refused.push(`${part}: The link and the saved credit together have a password or a key in them.`); continue; }
+    if (linksSplitKey([url], [by])) { refused.push(`${part}: The link and the saved credit together have a password or a key in them.`); continue; }
     const moved = old && (old.url !== url || old.credit !== by);
     if (old?.numbers && !moved) { report.unchanged.push(part); continue; }
     if (old) await db.query("delete from reference_pictures where id = $1", [old.id]);

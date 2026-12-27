@@ -3063,6 +3063,24 @@ describe("nothing private is saved or shown (S5.5)", () => {
     for (const name of ["Born in the USA 1984", "Animal Crossing May Day", "256 GB Ultra Slim Metal Flash Drive", "2 TB Rugged Mini Black External Hard Drive", "Happy Birthday Barbie"]) expect(problemWith("Sample", name), name).toBeUndefined();
   });
 
+  it("refuses a key split between any link and any text that is saved beside it", async () => {
+    const key = "X".repeat(16), start = "https://example.com/AKIA", other = "https://example.com/page";
+    const priced = (price: Record<string, unknown>) => goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice(price)] }] });
+    const items = [
+      priced({ sourceUrl: start, sourceCredit: key }), priced({ sourceUrl: start, sourceName: key }),
+      priced({ moreSourceUrls: [start], sourceCredit: key }), priced({ moreSourceUrls: [other, start], sourceCredit: key }), priced({ moreSourceUrls: [start], sourceName: key }),
+      priced({ sourceUrl: `https://example.com/${key}`, sourceCredit: "Photo AKIA" }),
+      goodItem({ versions: [], twins: [{ maker: "Demo", model: key, sourceUrl: start }] }), goodItem({ versions: [], twins: [{ maker: key, model: "Demo", sourceUrl: start }] }),
+      goodItem({ versions: [], pictures: [goodPicture(0, { url: start, credit: key })] }),
+    ];
+    for (const item of items) {
+      const report = await addItems(db, [item], TODAY);
+      expect(report.refused.length, JSON.stringify(item).slice(0, 400)).toBeGreaterThan(0);
+      expect(formatReport(report)).not.toContain(key);
+    }
+    expect(JSON.stringify(await db.query("select source_url, more_source_urls from prices"))).not.toContain("AKIA");
+  });
+
   it("does not join a new link to a saved credit when the two make a key", async () => {
     const key = "X".repeat(16);
     const first = await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { credit: key })] })], TODAY);

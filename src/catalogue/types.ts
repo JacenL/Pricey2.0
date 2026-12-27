@@ -67,7 +67,10 @@ function hasCardNumber(text: string): boolean {
     [...number].reverse().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0);
 }
 /** Whether two fields that are stored apart have one key of a well-known service between them. */
-export const splitsKey = (first: string, second: string) => ["", "-", "_"].some((sign) => secretValue.test(`${first.replace(/^.*\//, "")}${sign}${second}`.normalize("NFKC")));
+const splitsKey = (first: string, second: string) => ["", "-", "_"].some((sign) => secretValue.test(`${first.replace(/^.*\//, "")}${sign}${second}`.normalize("NFKC")));
+/** The same for every link of a thing with every text that is saved beside it, in both orders. */
+export const linksSplitKey = (links: (string | null | undefined)[], texts: (string | null | undefined)[]) =>
+  links.some((link) => !!link && texts.some((text) => !!text && (splitsKey(link, text) || splitsKey(text, link.replace(/^https?:\/\/(?:[^/]*\/)*/i, "")))));
 /** No product or credit needs one of these words, so whatever stands beside it, also plain letters, may be the PIN or the password. "Ai Pin" is a product. */
 const pinWord = /(?<![a-z])(?:pin(?=[^\p{L}\p{N}]+[\p{L}\p{N}])|(?<=\bis (?:the|my|our) )pin|puk|pass-?code|password|cvv|cvc)(?![a-z])/iu;
 function hasSecret(...parts: string[]): boolean {
@@ -375,7 +378,8 @@ export function priceInput(category: Category, today: string) {
     if (price.highCents < price.lowCents) problem("highCents", "is below the low price");
     if (price.lowCents < least * 100 || price.highCents > most * 100) problem("lowCents", `is not sensible for a ${category}: expected $${least} to $${most}`);
     // Half a phone number or key in each of the two is still private. The name of a shop may end in ".com".
-    if (price.sourceCredit && (hasSecret(price.sourceName, price.sourceCredit) || splitsKey(price.sourceUrl, price.sourceCredit) || [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success))) problem("sourceCredit", "has something private in it together with the name of the source");
+    if (price.sourceCredit && (hasSecret(price.sourceName, price.sourceCredit) || [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success))) problem("sourceCredit", "has something private in it together with the name of the source");
+    if (linksSplitKey([price.sourceUrl, ...price.moreSourceUrls], [price.sourceName, price.sourceCredit])) problem("sourceUrl", "has a password or a key in it together with the name or the credit of the source");
     if (price.pricedOn > today) problem("pricedOn", "is in the future");
     if (price.provider !== "auto.dev" && [price.sourceUrl, ...price.moreSourceUrls].some((url) => /^https:\/\/(?:[a-z0-9-]+\.)*auto\.dev(?:\/|$)/i.test(url))) {
       problem("provider", "Auto.dev sources must use the auto.dev provider");
