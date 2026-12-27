@@ -2885,7 +2885,10 @@ describe("nothing private is saved or shown (S5.5)", () => {
   it("refuses a link with a database address, a password, a key or an email in it, wherever a link can stand", async () => {
     const bad = [`https://example.com/?next=${address}`, `https://example.com/?next=${encodeURIComponent(address)}`, `https://example.com/?next=${twice(address)}`, `https://example.com/go/${address}`,
       "https://example.com/?next=https://demo:made-up@example.org/", "https://example.com/?next=https%3A%2F%2Fdemo%3Amade-up%40example.org", "https://example.com/?password=made-up", "https://example.com/?a=1&access_token=made-up",
-      "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org"];
+      "https://example.com/?api_key=made-up", "https://example.com/?X-Amz-Signature=made-up", "https://example.com/#token=made-up", "https://example.com/?to=demo@example.org", "https://example.com/demo%40example.org",
+      "https://example.com/?userPassword=made-up", "https://example.com/?accessToken=made-up", "https://example.com/?user%5Bpassword%5D=made-up", "https://example.com/?contact=%2B1-202-555-0142", "https://example.com/?id=%2B1-202-555-0142",
+      "https://example.com/?id=202.555.0142", "https://example.com/call/(202)%20555-0142", "https://example.com/202_555_0142", "https://example.com/?ID=userPassword:made-up", "https://example.com/userPassword/made-up", "https://example.com/access_token:made-up",
+      "https://example.com/?anything=made-up", "https://example.com/p#made-up", "https://example.com/?id=demo%2540example.org", "https://example.com/a%252Fb", "https://example.com/%FF", "https://example.com/;made-up=1"];
     const places: [string, (link: string) => Record<string, unknown>][] = [
       ["price", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceUrl: link })] }] })],
       ["more sources", (link) => ({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ moreSourceUrls: [link] })] }] })],
@@ -2895,12 +2898,13 @@ describe("nothing private is saved or shown (S5.5)", () => {
     for (const [place, put] of places) for (const link of bad) {
       const report = await addItems(db, [goodItem(put(link))], TODAY);
       expect(report.refused, `${place}: ${link}`).toHaveLength(2);
-      expect(report.refused[1], `${place}: ${link}`).toMatch(/has something private in it/);
-      expect(formatReport(report)).not.toMatch(/made-up|demo/);
+      expect(report.refused[1], `${place}: ${link}`).toMatch(/has more in it than a product link needs/);
+      expect(formatReport(report)).not.toMatch(/made-up|demo|0142/);
     }
     expect(await db.query("select count(*)::int as n from looks")).toEqual([{ n: 0 }]);
-    const plain = ["https://example.com/@shop/watch-2?wid=1200&fmt=jpeg", "https://example.com/p/passport-case?tokens=2&design=1&signal=x", "https://example.com/a:b/c?time=10:30&q=50%25%20off", "https://example.com/%E6%9D%B1?key=red"];
-    for (const link of plain) expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: link })] })], TODAY)).refused.filter((line) => line.includes("private")), link).toEqual([]);
+    const plain = ["https://example.com/shop/product/mxk53am/a/magic-mouse-usb%E2%80%91c-white", "https://example.com/is/image/x_1?wid=1200&hei=900&fmt=jpeg&qlt=90", "https://example.com/wiki/File:Phone_(2)_09-04-2022.jpg",
+      "https://example.com/p/A-91106334?variant=40512345678901", "https://example.com/%E6%9D%B1%E4%BA%AC?color=red", "https://example.com/upload/00069055138045_C1N0__97355.1785769449.jpg", "https://example.com/33533fe2-1157-4001-896e-1803b30659c8/passport-case"];
+    for (const link of plain) expect((await addItems(db, [goodItem({ versions: [], pictures: [goodPicture(0, { url: link })] })], TODAY)).refused.filter((line) => line.includes("product link")), link).toEqual([]);
   });
 
   it("keeps the names out of what the fingerprint script says", async () => {

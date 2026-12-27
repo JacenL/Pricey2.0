@@ -3,7 +3,7 @@ import { withoutAddress, type Db } from "../db/client.ts";
 import type { Whole } from "../db/whole.ts";
 import { storedFingerprint } from "./fingerprint.ts";
 import { credit, label as catalogueLabel, problemWith } from "./names.ts";
-import { categories, lookInput, priceInput, versionInput, webLink, type Category, type PriceInput, type VersionDetails } from "./types.ts";
+import { categories, lookInput, priceInput, sourceLink, versionInput, type Category, type PriceInput, type VersionDetails } from "./types.ts";
 
 // A file is saved completely or not at all. First every entry is read without the database (`readEntry`), and everything that
 // is wrong with it is listed. Then one transaction works through the file in order, so each question sees what was saved
@@ -103,8 +103,8 @@ const itemFields = z.strictObject({
 });
 // Not z.record: it silently drops "__proto__". The object goes on as it is, so the strict schema sees every key.
 const versionFields = z.strictObject({ details: z.custom<object>(isObject, "must be an object"), prices: list });
-const twinFields = z.strictObject({ maker: anything, model: anything, sourceUrl: webLink.optional() });
-const pictureFields = z.strictObject({ url: webLink, credit: credit(200).optional(), sha256: sha256Schema, width: side, height: side, fingerprint: anything });
+const twinFields = z.strictObject({ maker: anything, model: anything, sourceUrl: sourceLink.optional() });
+const pictureFields = z.strictObject({ url: sourceLink, credit: credit(200).optional(), sha256: sha256Schema, width: side, height: side, fingerprint: anything });
 
 /** Reads each field on its own, so a wrong or unknown one hides no other. `values` has only those that are right. */
 function readFields<S extends z.ZodRawShape>(fields: z.ZodObject<S, z.core.$strict>, raw: unknown) {
@@ -149,7 +149,7 @@ function readNumbers(numbers: unknown): { vector?: string; problem?: string } {
 /** The rules for a price of this category, and those for each of its fields alone. */
 function priceRules(category: Category | undefined, today: string) {
   const rules = priceInput(category ?? "other", today);
-  return { category, today, rules, fields: z.strictObject(rules.shape) };
+  return { category, today, rules, fields: z.strictObject({ ...rules.shape, sourceUrl: sourceLink, moreSourceUrls: z.array(sourceLink).max(20).default([]) }) };
 }
 type PriceRules = ReturnType<typeof priceRules>;
 
@@ -161,7 +161,7 @@ function readPrice(raw: unknown, { category, today, rules, fields }: PriceRules)
   const { values, issues } = readFields(fields, raw);
   if (!isObject(raw)) return { issues };
   const given = Array.isArray(raw.moreSourceUrls) ? raw.moreSourceUrls : [];
-  const readable = given.flatMap((link) => webLink.safeParse(link).data ?? []);
+  const readable = given.flatMap((link) => sourceLink.safeParse(link).data ?? []);
   // The rules look only at the site of a link. One of each is enough, and every site is checked in batches that fit the limit.
   const links = [...new Map(readable.map((link) => [new URL(link).hostname, link])).values()];
   const groups = links.length > 18 ? Array.from({ length: Math.ceil(links.length / 18) }, (_, i) => links.slice(i * 18, (i + 1) * 18)) : [links];
