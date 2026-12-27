@@ -1309,6 +1309,43 @@ describe("a thing that is seen all the time", () => {
   });
 });
 
+describe("a row of the same things that is out of sight for a moment", () => {
+  it("keeps its numbers wherever it stopped on its way (S2.2)", async () => {
+    await always(38, async (random) => {
+      const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
+      const size = random.between(0.08, 0.12);
+      const apart = size * random.between(1.05, 1.9);
+      const many = random.whole(2, 4);
+      const step = size * random.between(0.2, 1) * random.one([-1, 1]);
+      const [before, missed] = [random.whole(2, 4), random.whole(1, GAP)];
+      // It moves on for none, some or all of the pictures in which nothing is seen, and then stands still.
+      const stop = before - 1 + random.whole(0, missed);
+      const first = random.between(0.1, 0.9);
+      const at = (i: number, look: number) => first + i * apart + step * Math.min(look, stop);
+      const all = Array.from({ length: many }, (_, i) => i);
+      if (![0, stop].every((look) => all.every((i) => at(i, look) > size / 2 && at(i, look) < 1 - size / 2))) return undefined;
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      const ids: (number | undefined)[] = [];
+      for (let look = 0; look < before + missed + 2; look++) {
+        const there = look < before || look >= before + missed;
+        const places = all.map((i) => at(i, look) + random.between(-0.02, 0.02) * size);
+        scene.whole = there ? random.shuffled(places.map((x) => row(name, boxAt(x, 0.5, size), random.between(0.85, 0.95)))) : [];
+        const outlines = await eyes.look(square);
+        story.push(there ? `${places.map((x) => x.toFixed(3)).join(", ")} gives ${outlines.map((one) => `${one.id} at ${middle(one.box).x.toFixed(3)}`).join(", ")}` : "nothing");
+        if (!there) continue;
+        for (const i of all) {
+          const id = [...outlines].sort((a, b) => Math.abs(middle(a.box).x - places[i]!) - Math.abs(middle(b.box).x - places[i]!))[0]?.id;
+          ids[i] ??= id;
+          if (id === undefined || ids[i] !== id) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: number ${i + 1} was ${ids[i]}, is ${id}`;
+        }
+      }
+      return "";
+    });
+  });
+});
+
 describe("a thing that is only seen faintly", () => {
   it("is known as another one, so it never gets the number of one like it that is missing (S2.2)", async () => {
     await always(37, async (random) => {
