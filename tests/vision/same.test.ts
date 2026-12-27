@@ -1008,6 +1008,27 @@ describe("a tap where no box is", () => {
   });
 });
 
+describe("a small thing on something larger", () => {
+  it("is not lost when the closer look is surer of it and has it a little beside the finger (S2.3)", async () => {
+    await always(29, async (random) => {
+      const [large, small] = [random.one(["Laptop", "Tablet", "Monitor/TV", "Desk", "Book"] as const), thingKind(random)];
+      if (isBig(kindOf(small)) || alike(kindOf(large), kindOf(small))) return undefined;
+      const at = { x: random.between(0.35, 0.65), y: random.between(0.35, 0.65) };
+      const size = random.between(0.08, 0.2);
+      const box = boxAt(at.x + random.between(-0.5, 0.5) * size, at.y + random.between(-0.5, 0.5) * size, size);
+      const [sure, surer] = [random.between(SEEN, 0.6), random.between(0.6, 0.98)];
+      const under = row(large, boxAt(0.5, 0.5, 0.9), random.between(KNOWN, 0.98));
+      const look = lookOf({ at, picture: square });
+      const scene = (place: Box): Scene => ({ whole: [under, row(small, box, sure)], closer: [...inLook(under, look), ...inLook(row(small, place, surer), look)], at, picture: square });
+      const one = await tap(scene(box));
+      const beside = { ...box, x: box.x + random.between(-0.12, 0.12) * size, y: box.y + random.between(-0.12, 0.12) * size };
+      const other = await tap(scene(beside));
+      if (!insideLook(box, look) || !insideLook(beside, look)) return undefined;
+      return other.result === one.result && (!one.box || overlap(one.box, other.box!) > 0.5) ? "" : `${show(scene(beside))}: ${told(other)}, but with both in one place ${told(one)}`;
+    });
+  });
+});
+
 describe("a finger just beside something", () => {
   it("never gets what a finger on it would not get (S2.3, S2.6)", async () => {
     await always(27, async (random) => {
@@ -1103,10 +1124,16 @@ describe("unlike things that change places", () => {
       const eyes = eyesOn(scene);
       const kindAt = (at: number[], { box }: { box: Box }) => names[at.findIndex((x) => holds(box, { x, y: 0.5 }))];
       const before = new Map((await eyes.look(camera)).map((one) => [one.id, kindAt(spots, one)]));
+      // In between, up to three pictures may have nothing or only some of them. Those seen there are still where they were.
+      const missed = random.chance(0.5) ? random.whole(1, GAP) : 0;
+      for (let i = 0; i < missed; i++) {
+        scene.whole = random.chance(0.5) ? [] : picture(spots).filter(() => random.chance(0.5));
+        await eyes.look(camera);
+      }
       scene.whole = picture(after);
       for (const one of await eyes.look(camera)) {
         const [was, is] = [before.get(one.id), kindAt(after, one)];
-        if (was && is && was !== is) return `${names.join(", ")} at ${spots.join()} then ${after.join()}: ${one.id} was ${was}, is ${is}`;
+        if (was && is && was !== is) return `${names.join(", ")} at ${spots.join()}, ${missed} missed, then ${after.join()}: ${one.id} was ${was}, is ${is}`;
       }
       return "";
     });
