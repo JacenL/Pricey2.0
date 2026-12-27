@@ -1278,6 +1278,37 @@ describe("what stands in for something else", () => {
   });
 });
 
+describe("a thing that is seen all the time", () => {
+  it("keeps its number from one like it that is missing and was heading for its place (S2.2)", async () => {
+    await always(36, async (random) => {
+      const name = random.one(["Watch", "Cup", "Bottle", "Sneakers", "Cell Phone"] as const);
+      const size = random.between(0.08, 0.14);
+      const step = size * random.between(0.5, 1.1);
+      const [before, missed] = [random.whole(2, 4), random.whole(1, GAP)];
+      const still = 0.7;
+      // While it is missing it comes just as far as the other one, or a little less or further.
+      const start = still - step * (before - 1 + random.whole(1, missed)) + random.between(-0.15, 0.15) * size;
+      if (start < size / 2 || still - (start + step * (before - 1)) < size * 0.8) return undefined;
+      const scene = { whole: [] as Row[], closer: [] as Row[] };
+      const eyes = eyesOn(scene);
+      const story: string[] = [];
+      let first: number | undefined;
+      for (let look = 0; look < before + missed; look++) {
+        const x = still + random.between(-0.03, 0.03) * size;
+        const other = start + look * step + random.between(-0.03, 0.03) * size;
+        const there = look < before ? [other, x] : [x];
+        scene.whole = random.shuffled(there.map((at) => row(name, boxAt(at, 0.5, size), random.between(0.85, 0.95))));
+        const outlines = await eyes.look(square);
+        const id = outlines.filter(({ box }) => overlap(box, boxAt(x, 0.5, size)) > 0.9).map((one) => one.id);
+        story.push(`${there.map((at) => at.toFixed(3)).join(", ")} gives ${outlines.map((one) => `${one.id} at ${middle(one.box).x.toFixed(3)}`).join(", ")}`);
+        first ??= id[0];
+        if (first === undefined || !id.includes(first)) return `${name} ${size.toFixed(3)} wide: ${story.join("; ")}: the still one was ${first}, is ${id.join()}`;
+      }
+      return "";
+    });
+  });
+});
+
 describe("unlike things that change places", () => {
   it("never take each other's numbers, however fast (S2.2)", async () => {
     await always(24, async (random) => {
