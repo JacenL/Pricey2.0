@@ -2913,6 +2913,32 @@ describe("nothing private is saved or shown (S5.5)", () => {
     await db.query("truncate looks, look_twins cascade");
   });
 
+  it("refuses a key whose halves stand in the maker and the model, whatever was between them", () => {
+    for (const [maker, model] of [["sk", "ant-made-up"], ["glpat", "made-up"], ["npg", "madeup123456"], ["AKIA", "X".repeat(16)]] as const) expect(problemWith(maker, model), maker).toBeTruthy();
+  });
+
+  it("still takes a long user name in a credit and the size of a picture in a link", () => {
+    expect(credit(200).safeParse("JustAnotherPhotographer, CC0, Wikimedia Commons").success).toBe(true);
+    const link = "https://assets.example.com/transform/315d0d30-1503-4a3a-9105-a228150d9bbb/Demo_Black_x2_2?quality=90&io=";
+    for (const size of ["width:1200,height:900,transform:fit", "width:1200"]) expect(sourceLink.safeParse(link + size).success, size).toBe(true);
+    for (const other of ["width:made-up", "transform:fit,key:made-up", "demo:madeup", "width:1200,555:0142", "transform:Made1Up2"]) expect(sourceLink.safeParse(link + other).success, other).toBe(false);
+  });
+
+  it("refuses license keys, random tokens, more service prefixes, and new label or link shapes", async () => {
+    for (const model of ["AB12-CD34-EF56", "AB12-CD34-EF56-GH78", "Tag aB3dE5gH7jK9mN1p", "Tag a1b2c3d4e5f6g7h8i9", `ASIA${"X".repeat(16)}`, "GOCSPX-xxxxxxxxxxxx", "sk-or-v1-xxxxxxxxxx", "gloas-xxxxxxxxxx", "xapp-xxxxxxxxxx", "pypi-xxxxxxxxxxxx", "npg_xxxxxxxxxxxx", "sbp_xxxxxxxxxxxx", "vcp_xxxxxxxxxxxx", "redis://demo:madeup@h/0", "Door:Made-Up", "Door1: Made-Up", "Pass / Made-Up", "Door - Made-Up", "WiFi - Made-Up", "SSID - Made-Up", "Door – Made-Up", "githubtoken made-up", "deploykey made-up", "smtppass made-up"]) {
+      expect(problemWith("Demo", model), model).toBeTruthy();
+    }
+    for (const line of ["Photo: Demo, AB12-CD34-EF56-GH78", `Photo: ASIA${"X".repeat(16)}`, "Photo: npg_xxxxxxxxxxxx", "Photo: aB3dE5gH7jK9mN1pQ2r", "Photo: Demo Key -> Made-Up", `Photo: ${"madeup1234".repeat(2)}ab`]) {
+      expect(credit(200).safeParse(line).success, line).toBe(false);
+    }
+    for (const link of ["https://example.com/services/T00000000/B00000000/abcd1234efgh5678", "https://example.com/hook/made-up", "https://example.com/oauth/made-up", "https://example.com/session/made-up", "https://example.com/recovery/made-up", "https://example.com/license/made-up", "https://example.com/item/AB12-CD34-EF56-GH78", "https://example.com/item/a1b2-c3d4-e5f6-g7h8-i9j0", "https://example.com/item/aB3dE5gH7jK9mN1p", "https://example.com/npg_xxxxxxxxxxxx", "https://example.com/?id=demo:made-up", "https://example.com/?id=key_made-up", "https://example.com/?id=pass-made-up", "https://example.com/?id=tok_made-up", "https://npg-madeup.example.com/", "https://secret-made-up.example.com/"]) {
+      expect(sourceLink.safeParse(link).success, link).toBe(false);
+    }
+    // Split well-known key across maker/model and sourceName/sourceCredit.
+    expect((await addItems(db, [goodItem({ maker: "AKIA", model: "X".repeat(16) })], TODAY)).refused.length).toBeGreaterThan(0);
+    expect((await addItems(db, [goodItem({ versions: [{ details: { storage: "256 GB" }, prices: [goodPrice({ sourceName: "AKIA", sourceCredit: "X".repeat(16) })] }] })], TODAY)).refused.length).toBeGreaterThan(0);
+  });
+
   it("refuses something private that is split over two fields, and any label or key in a name", async () => {
     // Half of it in the name of the source and half in its credit.
     for (const [sourceName, sourceCredit] of [["Phone 202-555", "0142"], ["Demo 202", "555-0142"], ["Demo API", "Key 1"], ["Demo Password", "Made-Up"]] as const) {

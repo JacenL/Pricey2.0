@@ -2,9 +2,9 @@ import { z } from "zod";
 import { credit as anyCredit, label as anyLabel, problemWith as nameProblem, text, watchCode } from "./names.ts";
 
 /** What a password, a key or a code may be for. */
-const lock = "api|secret|private|access|auth|signing|encryption|decryption|ssh|vpn|ftp|sql|db|database|server|cloud|admin|master|root|host|service|webhook|licen[cs]e|activation|product|account|user|login|recovery|backup|bitlocker|wi-?fi|wlan|wpa\\d?|wep|network|router|hotspot|guest|app|e?mail|bank|wallet|vault|site|web|system|computer|pc|laptop|phone|door|gate|alarm|unlock|entry|garage|safe|house|home|office|locker";
+const lock = "api|secret|private|access|auth|oauth|bearer|signing|encryption|decryption|ssh|vpn|ftp|smtp|imap|rdp|sql|db|database|server|cloud|admin|master|root|host|service|webhook|deploy|bot|client|github|gitlab|slack|discord|stripe|licen[cs]e|activation|product|serial|account|user|login|recovery|backup|bitlocker|wi-?fi|wlan|wpa\\d?|wep|network|router|hotspot|guest|app|e?mail|bank|wallet|vault|site|web|system|computer|pc|laptop|phone|door|gate|alarm|unlock|entry|garage|safe|house|home|office|locker";
 /** Words that may stand in a name, but not as the label of what comes next. */
-const labelWord = "keys?|ky|pass(?:es)?|pins?|puk|codes?|tokens?|log-?ins?|sign-?ins?|user-?(?:name|id)|users?|accounts?|auth|secrets?|combo|combination";
+const labelWord = "keys?|ky|pass(?:es)?|pins?|puk|codes?|tokens?|tok|log-?ins?|lgn|sign-?ins?|user-?(?:name|id)|users?|accounts?|auth|oauth|secrets?|creds?|credentials?|combo|combination";
 /** In a name or a credit these are no label either. In a link they are ordinary pieces of a path. */
 const moreLabels = "wi-?fi|ssid|networks?|usr|ids?|acct|members?|hint|answer|seed|mnemonic|phrase|private|signature|api|session|certs?|certificates?|licen[cs]es?|serial|activation|safe|door|gate|alarm|e?mail|address|phone|birthday|born";
 /** Words for a password or a key, however they are joined: "APIKey", "access_token", "api/key". A "secret" alone is a brand as well. */
@@ -17,21 +17,26 @@ const secretLabel = new RegExp([
   `(?<![a-z])(?:${lock})-?(?:pass|pin|login|codes?|tokens?|secrets?)(?![a-z])`, "(?<![a-z])(?:pass|pin|code|token|secret|login)-(?=[a-z]*\\d)(?=\\d*[a-z])[a-z\\d]{6,}(?![a-z\\d])", `(?<![a-z])(?:${labelWord}|${moreLabels}|cvv|cvc|ssn)-(?:is|was|equals)-`, "(?<![a-z])(?:key|pass|code)-?\\d{4,}(?![a-z\\d])",
   // "Token Ring" begins with the word. After another word it is the token of something.
   "[a-z\\d]-tokens?-[a-z\\d]",
-  "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql",
+  "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql|rediss?|amqps?|mssql|sqlite",
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
-const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test)-|[sr]k_(?:live|test)_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA[0-9A-Z]{12}|AIza[\w-]{20}|glpat-|npm_|hf_|dop_v1_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
+const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test|svcacct|admin|or-v1)-|[srp]k_(?:live|test)_|gh[pousr]_|github_pat_|x(?:ox[abprs]|app)-|A[SKIB]IA[0-9A-Z]{12}|AIza[\w-]{16}|GOCSPX-[\w-]{10}|gl(?:pat|oas|dt|ft|cbt)-|npm_|hf_|pypi-|do[por]_v1_|npg_|sbp_|vcp_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
+/** What a license key looks like: three or more groups of four or five, with letters and digits. */
+const licenseKey = /(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*(?:[A-Za-z][A-Za-z0-9-]*\d|\d[A-Za-z0-9-]*[A-Za-z]))[A-Za-z0-9]{4,5}(?:-[A-Za-z0-9]{4,5}){2,}(?![A-Za-z0-9-])/;
+/** A single piece of 16+ letters and digits with both kinds is a key, not a word or a decimal shop number. */
+const keyLike = /(?<![A-Za-z0-9])(?![\da-f]+(?![A-Za-z0-9]))(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}(?![A-Za-z0-9])/;
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC");
-  return secretValue.test(all) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
+  // One key may stand in two fields, with or without the sign that was between its halves.
+  return secretValue.test(all) || licenseKey.test(all) || ["", "-", "_"].some((sign) => secretValue.test(parts.join(sign).normalize("NFKC"))) || secretLabel.test(all.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-"));
 }
 const SECRET = "has a password or a key in it";
-/** After a ":" a name has a title ("Zelda: Tears of the Kingdom") or a number ("4:3"); anything else there follows a label. No word of a product is this long, but a key is. */
-const notInName = /:(?!(?<=\d:)\d|\s?\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=|[A-Za-z0-9]{20}/u;
+/** After a ":" a name has a title ("Zelda: Tears") or a number ("4:3"); anything else follows a label. No word of a product is this long or has a key shape. */
+const notInName = /\d:\s(?!\d)|:(?!(?<=\d:)\d|\s\p{Lu}[\p{L}'’.&-]*(?:[\s,:!?)]|$))|=|[A-Za-z0-9]{20}|(?<![A-Za-z0-9])(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}(?![A-Za-z0-9])/u;
 /** A word without vowels before a ":" is a short form of a label ("PSWD:"), except the few that titles have. */
 const shortLabel = /(?<!\p{L})(?!(?:mr|mrs|dr|st|vs|tv|pc|ps|nba|nfl|nhl|mlb)(?!\p{L}))[b-df-hj-np-tv-xz]{2,}\s*:(?!\d)/iu;
-/** A label with its ":" or, right after it, a dash with spaces. */
-const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +\\p{Pd} )|(?:${moreLabels})\\s*:(?!\\d))`, "iu");
+/** A label with its ":", arrow, slash with spaces, or right after it a dash with spaces. */
+const asLabel = new RegExp(`(?<![a-z])(?:(?:${labelWord})(?![a-z])(?:[^:]*:(?!\\d)| +[\\p{Pd}/] |\\s*(?:->|=>))|(?:${moreLabels})(?![a-z])(?:\\s*:(?!\\d)| +\\p{Pd} |\\s*(?:->|=>)))`, "iu");
 function nameNeedsLess(...parts: string[]): string | undefined {
   const all = parts.join(" ").normalize("NFKC");
   if (hasSecret(...parts) || asLabel.test(all) || shortLabel.test(all)) return SECRET;
@@ -45,7 +50,10 @@ export const label: typeof anyLabel = (...rules) => anyLabel(...rules).superRefi
 });
 /** A credit names people, shops and licences. What stands before a ":" must say so: anything else there could be a label for something private. */
 const creditLabel = /(?:^|[,;(|] ?)(?:photo(?:graph)?|picture|image|source|credits?|courtesy|via|licen[cs]e)s?(?: credits?| source| by)?$/i;
-const isCredit = (name: string) => !hasSecret(name) && !asLabel.test(name.normalize("NFKC")) && !/=|[A-Za-z0-9]{24}/.test(name.normalize("NFKC")) && name.normalize("NFKC").split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+const isCredit = (name: string) => {
+  const plain = name.normalize("NFKC");
+  return !hasSecret(name) && !asLabel.test(plain) && !/=|[A-Za-z0-9]{24}|[\da-f]{20}/i.test(plain) && !keyLike.test(plain) && plain.split(":").slice(0, -1).every((before) => creditLabel.test(before.trim()));
+};
 export const credit: typeof anyCredit = (max) => anyCredit(max).refine(isCredit, "has something in it that a credit does not need: a password, a key, or a label that is not for a photo, a source or a licence");
 
 /** What sets versions apart in each category (docs/decisions/0003), and prices outside which we suspect a mistake, in dollars. */
@@ -153,8 +161,10 @@ export const webLink = z.string().trim().transform((value, context) => {
 const linkFields = new Set(["id", "pid", "sku", "skuid", "itemid", "productid", "variant", "v", "color", "colour", "size", "storage", "w", "h", "wid", "hei", "width", "height", "fmt", "format", "qlt", "quality", "io"]);
 /** The words and signs of a path. No "@", "=", "%" or another link. */
 const pathText = /^(?!.*:\/)[\p{L}\p{M}\p{N}\p{Pd}/._~,()'!+&: ]*$/u;
-const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._,: -]{0,59}$/u;
-const secretWord = /pass-?(?:word|wd|phrase|code)|secret|credential|(?:access|auth|session|bearer|refresh|id)-?token|api-?key|postgres|mongodb|mysql/;
+const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._, -]{0,59}$/u;
+/** The size of a picture in one value ("io=width:1200,height:900,transform:fit"). Before any other ":" there could be a label. */
+const pictureSize = /^(?:(?:width|height|quality):\d{1,5}|(?:transform|format):[a-z]{2,10})(?:,(?:(?:width|height|quality):\d{1,5}|(?:transform|format):[a-z]{2,10}))*$/;
+const secretWord = /pass-?(?:word|wd|phrase|code)|secret|credential|(?:access|auth|session|bearer|refresh|id)-?token|api-?key|postgres|mongodb|mysql|rediss?|amqps?|mssql|sqlite/;
 /** Digits in groups that belong to a file or a product: a day, a UUID, a Nike style code and the number of a Shopify shop. */
 const harmlessDigits = /(?<!\d)(?:(?:19|20)\d\d([-/])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])-(?:0?[1-9]|[12]\d|3[01])-(?:19|20)\d\d)(?!\d)|(?<![\da-f])[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?![\da-f])|(?<![a-z])[a-z]{2}\d{4}-\d{3}(?!\d)|\/s\/files\/1(?:\/\d{4}){3}(?=\/)/gi;
 const otherProblems = ["has an email or web address", "looks like an address", "looks like a personal detail", "reads like an instruction"];
@@ -188,15 +198,16 @@ function isPlain(words: string): boolean {
   return !otherProblems.includes(nameProblem(spaced) ?? "") && !nameProblem(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
 }
 
-/** Whether a piece of a path is the label of the next one ("/key/…"). */
-const labelPiece = new RegExp(`(?:^|/)(?:${labelWord}|invites?|invitation|verify|verification|confirm|reset|unsubscribe|magic-?link)/+[^/]`, "i");
+/** Whether a piece of a path is the label of the next one ("/key/…") or a webhook path ("/services/T…/B…/…"). */
+const labelPiece = new RegExp(`(?:^|/)(?:${labelWord}|hooks?|webhooks?|session|cookies?|activation|licen[cs]es?|serial|recovery|backup|psk|otp|totp|2fa|mfa|jwt|bearer|invites?|invitation|verify|verification|confirm|reset|unsubscribe|magic-?link)/+[^/]|/services/[A-Z0-9]+/[A-Z0-9]+/[^/]`, "i");
 
 /** A long piece of letters and digits is a key, unless it is one word or the number of a file (only 0 to 9 and a to f). */
 const longPiece = /(?<![A-Za-z0-9])(?![a-z]+(?![A-Za-z0-9])|[\da-f]+(?![A-Za-z0-9]))[A-Za-z0-9]{20,}/;
-/** Addresses that are made to be called with a key in them, and not for people to read. */
-const callHost = /^(?:hooks?|api|webhooks?)\./;
-/** The same inside one value ("id=key:…"). */
-const labelledValue = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])[^a-z\\d]*(?:[:=,]|[-_ ]{2})`, "i");
+/** Addresses that are made to be called with a key in them, or carry a secret prefix, and not for people to read. */
+const callHost = /(?:^|\.)(?:hooks?|api|webhooks?|oauth|secrets?|tokens?|npg|sbp|vcp)(?:[-.]|$)/i;
+/** The same inside one value ("id=key:…"), or inside a query value ("?id=key_…"). */
+const labelledValue = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])[^a-z\\d]*(?:[:=,~]|[-_ ]{2})`, "i");
+const labelledQueryValue = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z])[-_.:~ ]+\\S`, "i");
 
 /** Whether the pieces of a path are a street address together ("/123/Example/Street"). */
 function hasStreet(path: string): boolean {
@@ -217,8 +228,8 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !callHost.test(hostname) && !labelPiece.test(path) && ![path, ...searchParams.values()].some((value) => longPiece.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
-    && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
+  return !hash && !hasSecret(hostname + path, ...searchParams.values()) && !callHost.test(hostname) && !labelPiece.test(path) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+    && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
 export const lookInput = z.strictObject({ category: z.enum(categoryNames), maker: label(60, 8, true), model: label(120, 16) }).superRefine(({ maker, model }, context) => {
@@ -267,8 +278,8 @@ export function priceInput(category: Category, today: string) {
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (price.highCents < price.lowCents) problem("highCents", "is below the low price");
     if (price.lowCents < least * 100 || price.highCents > most * 100) problem("lowCents", `is not sensible for a ${category}: expected $${least} to $${most}`);
-    // Half a phone number in each of the two is still a phone number. The name of a shop may end in ".com".
-    if (price.sourceCredit && [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success)) problem("sourceCredit", "has something private in it together with the name of the source");
+    // Half a phone number or key in each of the two is still private. The name of a shop may end in ".com".
+    if (price.sourceCredit && (hasSecret(price.sourceName, price.sourceCredit) || [" ", ", "].every((joined) => !credit(300).safeParse(`${price.sourceName.replaceAll(".", " ")}${joined}${price.sourceCredit}`).success))) problem("sourceCredit", "has something private in it together with the name of the source");
     if (price.pricedOn > today) problem("pricedOn", "is in the future");
     if (price.provider !== "auto.dev" && [price.sourceUrl, ...price.moreSourceUrls].some((url) => /^https:\/\/(?:[a-z0-9-]+\.)*auto\.dev(?:\/|$)/i.test(url))) {
       problem("provider", "Auto.dev sources must use the auto.dev provider");
