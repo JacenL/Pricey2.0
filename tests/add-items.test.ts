@@ -3012,6 +3012,12 @@ describe("nothing private is saved or shown (S5.5)", () => {
       expect(problemWith("Demo", `Model ${number}`), number).toBeTruthy();
     }
     for (const label of ["credit-card", "debit-card", "visa"]) for (const number of ["4000000000000000006", "123456789012", "4111-1111-1111-1112"]) expect(sourceLink.safeParse(`https://example.com/${label}-${number}`).success, `${label} ${number}`).toBe(false);
+    for (const number of [luhn("6759", 16), luhn("50", 16), luhn("58", 19)]) expect(sourceLink.safeParse(`https://example.com/p/${number}`).success, number).toBe(false);
+    for (const label of ["card", "cards", "maestro"]) expect(sourceLink.safeParse(`https://example.com/${label}-6759000000000001`).success, label).toBe(false);
+    for (const text of ["PIN тест", "PIN: 密码", "PIN é", ...["glrt", "glptt", "glagent"].map((start) => `${start}-${"x".repeat(20)}`)]) expect(credit(200).safeParse(text).success, text).toBe(false);
+    for (const link of [`glrt-${"x".repeat(20)}`, "birthday/2001-02-03", "DOB-2001-02-03", "birth-date/2001/02/03", "born-3-feb-2001", "dob/20010203", "2001-02-03-dob"]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(false);
+    for (const link of ["2024/05/10/birthday-gifts", "blog/2001-02-03/phone"]) expect(sourceLink.safeParse(`https://example.com/${link}`).success, link).toBe(true);
+    for (const model of ["Key 7", "Keys abc123", "Key: 7", "Codes 4711", "PIN 7"]) expect(problemWith("Demo", model), model).toBeTruthy();
     for (const host of ["atm-pin-qwerty", "password-letmein", "pin-b7q4"]) expect(sourceLink.safeParse(`https://${host}.example.com/demo`).success, host).toBe(false);
     for (const model of ["Router 12 Key Hunter2", "Router 12-Key Hunter2", "Router 12 Key 4711"]) expect(problemWith("Demo", model), model).toBeTruthy();
     for (const model of ["61-Key Keyboard", "88-Key Digital Piano P-45", "49 Key MIDI Controller MK3", "Keyboard 61-Key"]) expect(problemWith("Demo", model), model).toBeUndefined();

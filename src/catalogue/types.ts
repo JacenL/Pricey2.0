@@ -20,7 +20,7 @@ const secretLabel = new RegExp([
   "(?:access|auth|authentication|authorization|session|bearer|refresh|security|(?<![a-z])api|(?<![a-z])id)-?token", "postgres|mongodb|mysql|rediss?|amqps?|mssql|sqlite",
 ].join("|"));
 /** How the keys of well-known services begin, also without any word before them. */
-const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test|svcacct|admin|or-v1)-|[srp]k_(?:live|test)_|gh[pousr]_|github_pat_|x(?:ox[abprs]|app)-|A[SKIB]IA[0-9A-Z]{12}|AIza[\w-]{16}|GOCSPX-[\w-]{10}|gl(?:pat|oas|dt|ft|cbt)-|npm_|hf_|pypi-|do[por]_v1_|npg_|sbp_|vcp_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
+const secretValue = /(?<![A-Za-z0-9])(?:sk-(?:ant|proj|live|test|svcacct|admin|or-v1)-|[srp]k_(?:live|test)_|gh[pousr]_|github_pat_|x(?:ox[abprs]|app)-|A[SKIB]IA[0-9A-Z]{12}|AIza[\w-]{16}|GOCSPX-[\w-]{10}|gl(?:pat|oas|dt|rtr?|ptt|ft|cbt|imt|agent|soat|ffct|wt)-|npm_|hf_|pypi-|do[por]_v1_|npg_|sbp_|vcp_|shp(?:at|ss|ca)_|ya29\.|SG\.|whsec_|eyJ[\w-]{4,}\.eyJ|-----BEGIN )/;
 /** What a license key looks like: three or more groups of four or five, with letters and digits, alone or after its label. In a longer word two groups must mix both themselves ("left-front-view" is no key). */
 const keyGroups = /(?<![a-z\d])[a-z\d]{4,5}(?:-[a-z\d]{4,5}){2,}(?![a-z\d])/gi;
 const keyLabel = new RegExp(`(?<![a-z])(?:${labelWord}|licen[cs]e|serial|product|activation)-`, "gi");
@@ -46,20 +46,22 @@ const asDigits = (s: string) => s.normalize("NFKC").replace(/\p{Nd}/gu, toAsciiD
 /** A label word and a number of 3+ digits anywhere in the same text, in either order but not a model code like K380s. A PIN may be shorter, or written in groups. */
 const codeNumber = "(?<![a-z\\d])\\d{3,}(?![a-z\\d])";
 /** "61-Key Keyboard" counts its keys: a two-digit number before the word, and nothing or a word for such a keyboard after it. */
-const countedKeys = "(?<=(?<!\\d[ .-]?)\\d\\d[ -])key(?=$|[ ,)-]+(?:keyboards?|numpad|keypad|digital|piano|midi|usb|mini|portable|wireless|compact|mechanical|gaming|weighted|semi|fully|hammer|synth(?:esizer)?|controller|full|touch|electric|electronic|stage)(?![a-z]))";
-const strongLabel = "(?<![a-z])(?:pins?|puk|(?!" + countedKeys + ")key|code|pass|login|account|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
+const countedKeys = "(?<=(?<!\\d[ .-]?)\\d\\d[ -])keys?(?=$|[ ,)-]+(?:keyboards?|numpad|keypad|digital|piano|midi|usb|mini|portable|wireless|compact|mechanical|gaming|weighted|semi|fully|hammer|synth(?:esizer)?|controller|full|touch|electric|electronic|stage)(?![a-z]))";
+const strongLabel = "(?<![a-z])(?:pins?|puk|(?!" + countedKeys + ")key|codes?|pass|logins?|accounts?|(?:pass|pin|key|gate|door)[- ]?codes?|pass-?w(?:or)?ds?|pwd?|secrets?|tokens?|combo|combination|cv[vc]2?|csc|expiry|expiration|expires|iban|(?:swift|card|security|account|routing|sort|bank)[- ]?(?:numbers?|no|code))(?![a-z])";
 const shortNumber = "(?<![a-z\\d])\\d[\\d ./-]*\\d(?![a-z\\d])";
 const mixedWord = "(?<![a-z\\d])(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{2,}(?![a-z\\d])";
 /** Letters and digits that change places more than once ("X7m9k4"). A model code does so once or twice ("K380s"). */
 const codeWord = "(?<![a-z\\d])(?:(?:[a-z]+\\d+){2,}[a-z]*|(?:\\d+[a-z]+){2,}\\d*)(?![a-z\\d])";
-const pinAndNumber = new RegExp(`${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
+/** One digit may be a key or a PIN as well, but only right after its label. "Keys" is a word of many keyboards ("Pebble Keys 2 K380s"), so only a code of four or more right after it counts. */
+const oneDigit = "(?<![a-z])(?:(?:key|pins?|puk|codes?|logins?|pass-?codes?|pass-?words?)[^a-z\\d]+\\d(?![a-z\\d])|keys[^a-z\\d]+(?=[a-z]*\\d)[a-z\\d]{4,}(?![a-z\\d]))";
+const pinAndNumber = new RegExp(`${oneDigit}|${strongLabel}.*?(?:${shortNumber}|${mixedWord})|(?:${shortNumber}|${mixedWord}).*?${strongLabel}`, "i");
 /** Four digits or more, also in groups ("47 11", "4-7-1-1"). */
 const groupedNumber = "(?<![a-z\\d])\\d(?:[ ./-]?\\d){3,}(?![a-z\\d])";
 const anyCode = `(?:${codeNumber}|${codeWord}|${groupedNumber})`;
 const labelAndNumber = new RegExp(`(?<![a-z])(?:${labelWord})(?![a-z]).*?${anyCode}|${anyCode}.*?(?<![a-z])(?:${labelWord})(?![a-z])`, "i");
 /** A number that begins, is as long and adds up as only that of a payment card does, or any number of such a length beside the words for a card. */
-const cardStart = /^(?:3[47]\d{13}|4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|(?:6[0245]|35)\d{14,17}|3(?:0[0-5]|[689]\d)\d{11})$/;
-const besideCard = /(?<![a-z])(?:(?:credit|debit|payment|bank)[ _-]?cards?|visa|master-?card|amex|american[ _-]express)(?![a-z]).*?(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d)|(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d).*?(?<![a-z])(?:(?:credit|debit|payment|bank)[ _-]?cards?|visa|master-?card|amex|american[ _-]express)(?![a-z])/i;
+const cardStart = /^(?:3[47]\d{13}|4(?:\d{12}|\d{15}|\d{18})|(?:5[1-5]|2[2-7])\d{14}|(?:6\d|5[0678]|35)\d{14,17}|3(?:0[0-5]|[689]\d)\d{11})$/;
+const besideCard = /(?<![a-z])(?:cards?|visa|master-?card|maestro|discover|union-?pay|amex|american[ _-]express)(?![a-z]).*?(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d)|(?<!\d)\d(?:[ ._-]?\d){11,18}(?!\d).*?(?<![a-z])(?:cards?|visa|master-?card|maestro|discover|union-?pay|amex|american[ _-]express)(?![a-z])/i;
 function hasCardNumber(text: string): boolean {
   return besideCard.test(text) || [...text.matchAll(/(?<!\d)\d{13,19}(?!\d)/g)].some(([number]) => cardStart.test(number) &&
     [...number].reverse().reduce((sum, digit, i) => sum + (i % 2 ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][Number(digit)]! : Number(digit)), 0) % 10 === 0);
@@ -67,7 +69,7 @@ function hasCardNumber(text: string): boolean {
 /** Whether two fields that are stored apart have one key of a well-known service between them. */
 export const splitsKey = (first: string, second: string) => ["", "-", "_"].some((sign) => secretValue.test(`${first.replace(/^.*\//, "")}${sign}${second}`.normalize("NFKC")));
 /** No product or credit needs one of these words, so whatever stands beside it, also plain letters, may be the PIN or the password. "Ai Pin" is a product. */
-const pinWord = /(?<![a-z])(?:pin(?=[^a-z\d]+[a-z\d])|(?<=\bis (?:the|my|our) )pin|puk|pass-?code|password|cvv|cvc)(?![a-z])/i;
+const pinWord = /(?<![a-z])(?:pin(?=[^\p{L}\p{N}]+[\p{L}\p{N}])|(?<=\bis (?:the|my|our) )pin|puk|pass-?code|password|cvv|cvc)(?![a-z])/iu;
 function hasSecret(...parts: string[]): boolean {
   const all = parts.join(" ").normalize("NFKC").replace(/(?<!\p{L})(?:\p{L}[ .-]{1,3}){2,}(?:\p{L}(?!\p{L}))?/gu, (initials) => `${initials.replace(/[ .-]+/g, "")} `); // "P.I.N.", "P I N"
   const numAll = asDigits(all);
@@ -209,6 +211,9 @@ export const webLink = z.string().trim().transform((value, context) => {
 
 /** What may stand after "?" in a link we save: which product or version, and how large a picture is. */
 const linkFields = new Set(["id", "pid", "sku", "skuid", "itemid", "productid", "variant", "v", "color", "colour", "size", "storage", "w", "h", "wid", "hei", "width", "height", "fmt", "format", "qlt", "quality", "io"]);
+const anyDate = "(?:\\d{1,4}[-/._ ]\\d{1,2}[-/._ ]\\d{1,4}|\\d{6,8}|\\d{0,4}[-/._ ]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/._ ]?\\d{1,4})(?!\\d)";
+/** A day beside a word for a birthday. A day in the folders before it belongs to an article ("/2024/05/10/birthday-gifts"). */
+const birthDate = new RegExp(`(?<![a-z])(?:birth[-_. ]?(?:day|date)|b-?day|d[-_. ]?o[-_. ]?b|date[-_. ]of[-_. ]birth|born)(?![a-z])[^a-z\\d]*(?:(?:is|on|the|in)[^a-z\\d]+)*${anyDate}|(?<!\\d)${anyDate}[-_. ]+(?:birth[-_. ]?(?:day|date)|b-?day|dob|date[-_. ]of[-_. ]birth)(?![a-z])`, "i");
 /** The words and signs of a path. No "@", "=", "%" or another link. */
 const pathText = /^(?!.*:\/)[\p{L}\p{M}\p{N}\p{Pd}/._~,()'!+&: ]*$/u;
 const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._, -]{0,59}$/u;
@@ -299,7 +304,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && ![hostname, path, ...searchParams.values()].some((value) => pinWord.test(value.normalize("NFKC"))) && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
+  return !hash && ![hostname, asDigits(path), ...searchParams.values()].some((value) => birthDate.test(value)) && ![hostname, path, ...searchParams.values()].some((value) => pinWord.test(value.normalize("NFKC"))) && !hasSecret(hostname + withoutYears(path), ...searchParams.values()) && !callHost.test(hostname) && !new RegExp(secretValue.source, "i").test(hostname) && !hasPrivatePathLabel(path) && longCodeIsPublic(hostname, path, [...searchParams.values()]) && ![path, ...searchParams.values()].some((value) => longPiece.test(value) || keyLike.test(value)) && ![path, ...searchParams.values()].some((value) => labelledValue.test(value)) && ![...searchParams.values()].some((value) => labelledQueryValue.test(value)) && !hasWrittenNumber(hostname) && !hasStreet(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && (fieldText.test(value) || pictureSize.test(value)) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
