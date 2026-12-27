@@ -110,8 +110,10 @@ const fieldText = /^[\p{L}\p{N}][\p{L}\p{N}._,: -]{0,59}$/u;
 const secretWord = /pass-?(?:word|wd|phrase|code)|secret|credential|(?:access|auth|session|bearer|refresh|id)-?token|api-?key|postgres|mongodb|mysql/;
 /** Digits in groups that belong to a file or a product: a day, a UUID, a Nike style code and the number of a Shopify shop. */
 const harmlessDigits = /(?<!\d)(?:(?:19|20)\d\d([-/])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])-(?:0?[1-9]|[12]\d|3[01])-(?:19|20)\d\d)(?!\d)|(?<![\da-f])[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?![\da-f])|(?<![a-z])[a-z]{2}\d{4}-\d{3}(?!\d)|\/s\/files\/1(?:\/\d{4}){3}(?=\/)/gi;
-const privateWords = ["has an email or web address", "looks like an address", "looks like a personal detail"];
+const otherProblems = ["has an email or web address", "looks like an address", "looks like a personal detail", "reads like an instruction"];
 
+/** A word that says a phone number comes next, and then at least seven digits, also in one piece. */
+const phoneLabel = /(?<!\p{L})(?:tel|telephone|phone|call|mobile|cell|fax|sms|whatsapp|dial|contact|ssn)(?:[^\p{L}\p{Nd}]*(?:no|number|us|me))?[^\p{L}\p{Nd}]*(?:\p{Nd}[^\p{L}\p{Nd}]*){7}/iu;
 const sameSigns = (text: string) => text.normalize("NFKC").replace(/\p{Pd}/gu, "-");
 /**
  * Whether seven to nineteen digits stand here in several groups, whatever is between them: a phone, card or social security
@@ -119,8 +121,9 @@ const sameSigns = (text: string) => text.normalize("NFKC").replace(/\p{Pd}/gu, "
  */
 function hasWrittenNumber(text: string): boolean {
   const plain = sameSigns(text);
-  if (/\btel:|\+ *\d{7}/i.test(plain)) return true;
-  return [...plain.replace(harmlessDigits, "x").matchAll(/\p{Nd}+(?:[^\p{L}\p{Nd}]+\p{Nd}+)+/gu)].some(([run]) => {
+  const digits = plain.replace(harmlessDigits, "x");
+  if (/\+ *\d{7}/.test(digits) || phoneLabel.test(digits)) return true;
+  return [...digits.matchAll(/\p{Nd}+(?:[^\p{L}\p{Nd}]+\p{Nd}+)+/gu)].some(([run]) => {
     const count = run.replace(/\P{Nd}/gu, "").length;
     // Seven are a phone number only as people write one: three and four, three and two pairs, or one by one.
     if (count === 7) return /^(?:\d{3}\D+\d{4}|\d{3}\D+\d\d\D+\d\d|\d(?:\D+\d){6})$/.test(run);
@@ -132,8 +135,15 @@ function isPlain(words: string): boolean {
   const plain = sameSigns(words);
   if (secretWord.test(plain.toLowerCase().replace(/[_. ]+/g, "-"))) return false;
   const spaced = plain.replace(/[-_.]+/g, " ");
+  if (spaced.toLowerCase() === "upload") return true; // where many shops keep their pictures
   // Without any digits only a number in words is left ("five five five").
-  return !privateWords.includes(problemWith(spaced) ?? "") && !problemWith(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
+  return !otherProblems.includes(problemWith(spaced) ?? "") && !problemWith(spaced.replace(/\p{Nd}+/gu, " "))?.includes("phone");
+}
+
+/** Whether the pieces of a path are a street address together ("/123/Example/Street"). */
+function hasStreet(path: string): boolean {
+  const pieces = sameSigns(path).split(/[/\-_.,: ]+/).filter(Boolean);
+  return pieces.some((piece, i) => /^\d{1,5}[a-z]?$/i.test(piece) && [2, 3, 4].some((length) => problemWith(pieces.slice(i, i + length + 1).join(" ")) === "looks like an address"));
 }
 
 /**
@@ -149,7 +159,7 @@ export const sourceLink = webLink.refine((link) => {
   } catch {
     return false;
   }
-  return !hash && !hasWrittenNumber(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain)
+  return !hash && !hasWrittenNumber(hostname) && pathText.test(path) && !hasWrittenNumber(path) && path.split("/").every(isPlain) && !hasStreet(path)
     && [...searchParams].every(([name, value]) => linkFields.has(name.toLowerCase()) && fieldText.test(value) && !hasWrittenNumber(value) && isPlain(value));
 }, "has more in it than a product link needs. Take out what stands after \"?\" or \"#\", or choose another link");
 
